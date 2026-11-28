@@ -5,6 +5,7 @@
 # 3) 지금 SVTRv2로 모든 행을 읽어, 정답과 너무 다른 행(정답 잘못·행 자르기 잘못일 가능성)을 뺀다
 # 4) 에폭마다 필사본을 6만 행씩 새로 뽑아 경판 자료와 섞어 배운다
 # 5) 시험: 경판 검증, 필사본(유이양문록·명행정의록8), 언간(경주최씨댁한글편지, 흘림체), 심청전, 금향졍긔
+# 2_학습용_행자료/book_lines.zip(prep_book_lines.py로 만든 원문+정답 작품 행)이 있으면 에폭마다 모두 섞는다.
 # 시험용 책은 학습에서 뺀다. 결과는 드라이브 svtrv2_model_p1.pt, result_svtrv2_p1.json
 import os, re, json, random, zipfile, time
 os.environ.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True')   # 메모리 조각남 줄이기(런타임 새로 시작했을 때만 먹힘)
@@ -83,6 +84,17 @@ EXV = {i for i in keep if _book_work(ALL[i][2]) in VWORKS}
 print('검증용 작품과 같은 작품이라 학습에서 뺀 행', len(EXV), sorted({_book_work(ALL[i][2]) for i in EXV}), flush=True)
 PALL = [(ALL[i][0], ALL[i][1]) for i in sorted(keep) if i not in EXV]
 print('정답 점검 통과', len(PALL), '/', len(ALL), '행', flush=True)
+# 원문+정답 작품에서 만든 행(prep_book_lines.py → 2_학습용_행자료/book_lines.zip). 우리 대상 판본과 가장 가까워 에폭마다 모두, 3번씩 넣는다.
+BL = ROOT + '/2_학습용_행자료/book_lines.zip'; BLD = '/content/book_lines'; REP_BOOK = 3; BK = []
+if os.path.exists(BL):
+    if not os.path.exists(BLD + '/lines.jsonl'):
+        with zipfile.ZipFile(BL) as z: z.extractall(BLD)
+    for l in open(BLD + '/lines.jsonl', encoding='utf-8'):
+        r = json.loads(l); t = fixt(r['text'])
+        if _book_work(r['book']) in VWORKS or re.sub(r'\(.*?\)', '', re.sub(r'^\d+\.\s*', '', nfc(r['book'])).split('_')[0]).strip() in VWORKS: continue
+        if len(G(t)) < 2 or any(c not in IDX for c in nfd(t)): continue
+        BK.append((BLD + '/' + r['img'], t))
+    print('원문+정답 작품 행', len(BK), f'행 (에폭마다 모두, x{REP_BOOK})', flush=True)
 
 def val_s(m):
     return (cer(read_s(m, [p for p, _ in KVA]), [t for _, t in KVA]), cer(read_s(m, [p for p, _ in PSV]), [t for _, t in PSV]),
@@ -93,7 +105,7 @@ v0 = val_s(svm); print(f'출발점(v2)  경판 검증 {v0[0]*100:.2f}%  필사�
 EP = SV_EP; NAH = min(len(AHtr), 25000); NPS = min(len(PALL), 60000); REP_IN = 3
 BS = 24 if torch.cuda.get_device_properties(0).total_memory > 20e9 else 12   # T4(16GB)면 12
 gc.collect(); torch.cuda.empty_cache(); n_oom = 0
-per = len(KTR) + REP_IN * len(INTR) + NAH + NPS; steps = EP * (per // BS)
+per = len(KTR) + REP_IN * len(INTR) + REP_BOOK * len(BK) + NAH + NPS; steps = EP * (per // BS)
 opt = torch.optim.AdamW(svm.parameters(), lr=1.5e-4, weight_decay=0.05)
 sch = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=1.5e-4, total_steps=steps, pct_start=0.05)
 ctc = nn.CTCLoss(blank=0, zero_infinity=True)
@@ -105,7 +117,7 @@ if os.path.exists(CKP):
         ep0 = c0['ep'] + 1; best = c0['best']; logs = c0['log']; print('이어서 학습:', ep0, '에폭부터', flush=True)
 print(f'한 에폭 {per}행(필사본 {NPS}), {per // BS}걸음 x {EP}에폭', flush=True)
 for ep in range(ep0, EP + 1):
-    tr = KTR + INTR * REP_IN + random.sample(AHtr, NAH) + random.sample(PALL, NPS)
+    tr = KTR + INTR * REP_IN + BK * REP_BOOK + random.sample(AHtr, NAH) + random.sample(PALL, NPS)
     dl = torch.utils.data.DataLoader(DSS(tr, True), batch_size=BS, shuffle=True, num_workers=4, collate_fn=cols, drop_last=True)
     svm.train(); t0 = time.time(); tot = 0; n = 0
     for x, tg in dl:

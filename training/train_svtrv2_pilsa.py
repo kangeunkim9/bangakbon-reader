@@ -90,8 +90,19 @@ def _book_work(b):
     m = re.match(r'(필사본|목판본)_\d+_[^_]+_(.+?)(?:_\d+)?$', nfc(b))
     if not m: return (nfc(b), '필사본')
     return (re.sub(r'\d+$', '', m.group(2)), '필사본' if m.group(1) == '필사본' else '판본')
+# 여러 권짜리 검증 작품은 검증에 쓸 권만 학습에서 뺀다(정답이 작품 전체라도 검증은 몇 권만 하면 충분하다).
+# 완월회맹연(장서각 K4-6834, 180책): AI허브 필사본에 179책이 들어 있어 통째로 빼면 11만 행이 사라진다. 권1~3만 검증용으로 남긴다.
+VAL_VOLS = {'완월회맹연': {1, 2, 3}}
+def _vol(b):
+    m = re.match(r'필사본_\d+_[^_]+_\D+?(\d+)(?:_\d+)?$', nfc(b))
+    return int(m.group(1)) if m else None
+def _excluded(b):
+    w = _book_work(b)
+    if w not in VWORKS: return False
+    if w[0] in VAL_VOLS: return _vol(b) in VAL_VOLS[w[0]]
+    return True
 VWORKS = _val_works()
-EXV = {i for i in keep if _book_work(ALL[i][2]) in VWORKS}
+EXV = {i for i in keep if _excluded(ALL[i][2])}
 print('검증용 작품과 같은 작품(같은 갈래)이라 학습에서 뺀 행', len(EXV), sorted({_book_work(ALL[i][2]) for i in EXV}), flush=True)
 PALL = [(ALL[i][0], ALL[i][1]) for i in sorted(keep) if i not in EXV]
 print('정답 점검 통과', len(PALL), '/', len(ALL), '행', flush=True)

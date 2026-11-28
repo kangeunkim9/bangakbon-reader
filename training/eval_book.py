@@ -9,6 +9,7 @@
 # 사이트와 같은 행 나누기(seg.py), 같은 판심·광곽 줄 빼기, 같은 언어 모델 보정(빔 탐색)을 쓴다.
 # 필사본은 펼친 면을 필사본 방식(split_spread_paper)으로 나누지만, 사이트의 필사본 행 찾기 모델은 쓰지 않으므로 참고용 수치다.
 # 채점은 한글 글자(옛한글 포함)만 남겨 책 전체를 한 줄로 이어 맞춘다(면 나눔·띄어쓰기·부호·한자·반복 부호는 빼고 셈).
+# 정답에 면 표시(<pb>)가 있으면 '면 맞춰 채점'도 한다: 판독 면을 정답 면에 짝지어, 정답에 있는 면끼리 정답 순서로 맞춘다.
 import os, sys, re, json, time, glob, collections, unicodedata, traceback, requests
 RAWG = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
 ROOT = '/content/drive/MyDrive/방각본_판독기'
@@ -54,24 +55,36 @@ def pages(path):
 # ---- 정답 읽기 ----
 HG = re.compile(r'[ᄀ-ᅟꥠ-꥿]+[ᅠ-ᆧힰ-ퟆ]+[ᆨ-ᇿퟋ-ퟻ]*|[가-힣]')
 toks = lambda s: HG.findall(nfc(s))
+def _gt_raw(gf):
+    b = open(gf, 'rb').read()
+    if b[:2] in (b'\xff\xfe', b'\xfe\xff'): gt = b.decode('utf-16', errors='ignore')
+    elif b[:3] == b'\xef\xbb\xbf': gt = b[3:].decode('utf-8', errors='ignore')
+    else:
+        try: gt = b.decode('utf-8')
+        except UnicodeDecodeError: gt = b.decode('cp949', errors='ignore')
+    if re.search('[\ue000-\uf8ff]', gt):
+        try: import hypua2jamo
+        except ImportError:
+            import subprocess; subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'hypua2jamo'], check=False); import hypua2jamo
+        gt = hypua2jamo.translate(gt, composed=True)
+    gt = re.sub(r'<(title|name|edition|indo|note|date|extent|head|author|publisher)\b[^>]*>.*?</\1>', ' ', gt, flags=re.S)
+    return re.sub(r'<teiHeader>.*?</teiHeader>', ' ', gt, flags=re.S)
+
+
 def read_gt(files):
+    return '\n'.join(re.sub(r'<[^>]*>', ' ', _gt_raw(gf)) for gf in files)
+read_gt.__wrapped_raw__ = _gt_raw
+
+
+def gt_pages(files):
+    """정답에 <pb n='..'> 면 표시가 있으면 [(면 이름, 글자 목록)]을, 없으면 []을 돌려준다."""
     out = []
     for gf in files:
-        b = open(gf, 'rb').read()
-        if b[:2] in (b'\xff\xfe', b'\xfe\xff'): gt = b.decode('utf-16', errors='ignore')
-        elif b[:3] == b'\xef\xbb\xbf': gt = b[3:].decode('utf-8', errors='ignore')
-        else:
-            try: gt = b.decode('utf-8')
-            except UnicodeDecodeError: gt = b.decode('cp949', errors='ignore')
-        if re.search('[-]', gt):
-            try: import hypua2jamo
-            except ImportError:
-                import subprocess; subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'hypua2jamo'], check=False); import hypua2jamo
-            gt = hypua2jamo.translate(gt, composed=True)
-        gt = re.sub(r'<(title|name|edition|indo|note|date|extent|head|author|publisher)\b[^>]*>.*?</\1>', ' ', gt, flags=re.S)
-        gt = re.sub(r'<teiHeader>.*?</teiHeader>', ' ', gt, flags=re.S)
-        out.append(re.sub(r'<[^>]*>', ' ', gt))
-    return '\n'.join(out)
+        raw = read_gt.__wrapped_raw__(gf)
+        parts = re.split(r"<pb\s+n=['\"]([^'\"]*)['\"][^>]*>", raw)
+        for i in range(1, len(parts), 2):
+            out.append((nfc(os.path.basename(gf)) + ':' + parts[i], toks(re.sub(r'<[^>]*>', ' ', parts[i + 1]))))
+    return out if len(out) >= 3 else []
 
 
 # ---- 한 권 읽기 ----
@@ -143,6 +156,35 @@ def eval_one(path, gt_files, name, pilsa=False, outdir=None):
         RES[nm] = {'CER': round(e, 2), '판독 글자': n, '정답 글자': len(GT), '종류': kinds, '자주 틀린 것': [[a, b, k] for (a, b), k in top]}
         print(f'[{name}] {nm}: 글자 오류율 {e:.2f}%  (판독 {n}자 / 정답 {len(GT)}자, 바꿈 {kinds.get("replace", 0)} 뺌 {kinds.get("delete", 0)} 빠뜨림 {kinds.get("insert", 0)})')
         print('  자주 틀린 것(판독→정답):', ', '.join(f'{a}→{b} {k}' for (a, b), k in top[:15]), flush=True)
+    # 면 맞춰 채점: 정답에 면 표시(<pb>)가 있으면 판독 면마다 가장 닮은 정답 면을 찾아,
+    # 정답에 있는 면끼리만 정답 순서대로 이어 다시 맞춘다(원문이 더 많거나 적거나 순서가 달라도 됨).
+    GP = gt_pages(gt_files)
+    if GP:
+        tri = lambda t: set(zip(t, t[1:], t[2:]))
+        GS = [tri(t) for _, t in GP]
+        order, cur = [], None
+        for lab, s in zip(FACE, TB):
+            if lab != cur: order.append([lab, []]); cur = lab
+            order[-1][1].append(s)
+        hit, miss = [], []
+        for k, (lab, ss) in enumerate(order):
+            q = tri([x for s in ss for x in toks(s)])
+            if len(q) < 10: miss.append(lab); continue
+            sc = [len(q & g) / len(q) for g in GS]; j = max(range(len(GS)), key=sc.__getitem__)
+            if sc[j] >= 0.25: hit.append((j, k, lab))
+            else: miss.append(lab)
+        used = sorted({j for j, _, _ in hit})
+        GTa = [x for j in used for x in GP[j][1]]
+        keyl = {lab: (j, k) for j, k, lab in hit}
+        RES['면 맞춰 채점'] = {'정답 면': len(GP), '판독 면과 맞은 정답 면': len(used),
+                          '판독 면 하나도 안 맞은 정답 면': [GP[j][0] for j in range(len(GP)) if j not in used],
+                          '정답에 없는 판독 면': miss,
+                          '정답 면 하나에 두 번 이상 맞은 것': [GP[j][0] for j, c in collections.Counter(j for j, _, _ in hit).items() if c > 1]}
+        for nm, T in (('보정 없음', TG), ('언어 모델 보정', TB)):
+            seq = sorted(((keyl[lab], i, t) for i, (lab, t) in enumerate(zip(FACE, T)) if lab in keyl))
+            e, n, kinds, top = score([t for _, _, t in seq], GTa)
+            RES['면 맞춰 채점'][nm] = {'CER': round(e, 2), '판독 글자': n, '정답 글자': len(GTa), '종류': kinds}
+            print(f'[{name}] 면 맞춰 채점, {nm}: {e:.2f}%  (정답 면 {len(used)}/{len(GP)}, 정답에 없는 판독 면 {len(miss)})', flush=True)
     RES['걸린 초'] = round(time.time() - t0); RES['면별 행'] = FC
     safe = re.sub(r'[\\/:*?"<>|]', '_', name)
     json.dump(RES, open(f'{outdir}/{safe}.json', 'w'), ensure_ascii=False, indent=1)
@@ -191,11 +233,14 @@ def run_all(redo=False, only=None):
             traceback.print_exc()
     # 작품별 한 줄 요약
     with open(ROOT + '/기록/검증_성적표.tsv', 'w', encoding='utf-8') as f:
-        f.write('번호\t작품 폴더\t판본 갈래\t원문 면\t읽은 면\t행\t정답 글자\t판독 글자\t오류율(보정 없음)\t오류율(언어 모델)\n')
+        f.write('번호\t작품 폴더\t판본 갈래\t원문 면\t읽은 면\t행\t정답 글자\t판독 글자\t오류율(보정 없음)\t오류율(언어 모델)\t면 맞춰 오류율(보정 없음)\t면 맞춰 오류율(언어 모델)\t맞은 정답 면\t정답에 없는 판독 면\n')
         for r in sorted(rows, key=lambda r: int(r['이름'].split('.')[0])):
             a, b = r['보정 없음'], r['언어 모델 보정']
             f.write('\t'.join(map(str, [r['이름'].split('.')[0], r['이름'], kind_of(r['이름'].split('. ', 1)[-1]), r['원문 면'], r['읽은 면'], r['행'],
-                                        a['정답 글자'], a['판독 글자'], a['CER'], b['CER']])) + '\n')
+                                        a['정답 글자'], a['판독 글자'], a['CER'], b['CER']]
+                                       + ([r['면 맞춰 채점']['보정 없음']['CER'], r['면 맞춰 채점']['언어 모델 보정']['CER'],
+                                           f"{r['면 맞춰 채점']['판독 면과 맞은 정답 면']}/{r['면 맞춰 채점']['정답 면']}", len(r['면 맞춰 채점']['정답에 없는 판독 면'])]
+                                          if '면 맞춰 채점' in r else ['', '', '', '']))) + '\n')
     print('\n작품별 결과:', outdir, '/ 요약:', ROOT + '/기록/검증_성적표.tsv')
     return rows
 

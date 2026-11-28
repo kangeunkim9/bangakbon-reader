@@ -71,6 +71,7 @@ else:
     if os.path.exists(PART): os.remove(PART)
     print('정답 점검으로 뺀 비율이 높은 책:', sorted(((bad[b] / seen[b], seen[b], b) for b in seen if seen[b] >= 50), reverse=True)[:10], flush=True)
 # 8_검증용_작품에 들어 있는 작품은 학습에서 뺀다. 폴더 이름이 '12. 작품명_판종_소장처'처럼 번호가 붙어 있어도 번호를 떼고 맨 앞을 작품명으로 읽는다.
+# 같은 작품명이라도 필사본과 판본(방각본·활자본)은 텍스트가 전혀 다르므로 갈래가 같을 때만 뺀다(판종미상은 둘 다로 본다).
 # (정답 점검 결과 keep은 ALL의 순서에 묶여 있으므로 ALL은 그대로 두고 여기서 거른다)
 def _val_works():
     vd = [os.path.join(ROOT, d) for d in os.listdir(ROOT) if nfc(d).startswith('8_')]
@@ -78,14 +79,20 @@ def _val_works():
     for dp, dn, fn in (os.walk(vd[0]) if vd else []):
         if nfc(os.path.basename(dp)) == '원문': continue
         for d in dn:
-            if '_' in d: w.add(re.sub(r'\(.*?\)', '', re.sub(r'^\d+\.\s*', '', nfc(d)).split('_')[0]).strip())
+            if '_' not in d: continue
+            parts = re.sub(r'^\d+\.\s*', '', nfc(d)).split('_')
+            name = re.sub(r'\(.*?\)', '', parts[0]).strip(); kind = parts[1] if len(parts) > 1 else ''
+            if '필사본' in kind: w.add((name, '필사본'))
+            elif '미상' in kind or not kind: w.add((name, '필사본')); w.add((name, '판본'))
+            else: w.add((name, '판본'))
     return w
 def _book_work(b):
-    m = re.match(r'(?:필사본|목판본)_\d+_[^_]+_(.+?)(?:_\d+)?$', nfc(b))
-    return re.sub(r'\d+$', '', m.group(1) if m else nfc(b))
+    m = re.match(r'(필사본|목판본)_\d+_[^_]+_(.+?)(?:_\d+)?$', nfc(b))
+    if not m: return (nfc(b), '필사본')
+    return (re.sub(r'\d+$', '', m.group(2)), '필사본' if m.group(1) == '필사본' else '판본')
 VWORKS = _val_works()
 EXV = {i for i in keep if _book_work(ALL[i][2]) in VWORKS}
-print('검증용 작품과 같은 작품이라 학습에서 뺀 행', len(EXV), sorted({_book_work(ALL[i][2]) for i in EXV}), flush=True)
+print('검증용 작품과 같은 작품(같은 갈래)이라 학습에서 뺀 행', len(EXV), sorted({_book_work(ALL[i][2]) for i in EXV}), flush=True)
 PALL = [(ALL[i][0], ALL[i][1]) for i in sorted(keep) if i not in EXV]
 print('정답 점검 통과', len(PALL), '/', len(ALL), '행', flush=True)
 # 원문+정답 작품에서 만든 행(prep_book_lines.py → 2_학습용_행자료/book_lines.zip). 우리 대상 판본과 가장 가까워 에폭마다 모두, 3번씩 넣는다.

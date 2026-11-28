@@ -9,8 +9,12 @@
 # 시험용 책은 학습에서 뺀다. 결과는 드라이브 svtrv2_model_p1.pt, result_svtrv2_p1.json
 import os, re, json, random, zipfile, time
 os.environ.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True')   # 메모리 조각남 줄이기(런타임 새로 시작했을 때만 먹힘)
-SV_TAG = 'p1'; SV_EP = globals().get('SV_EP', 6)
-SV_INIT = '/content/drive/MyDrive/방각본_판독기/1_모델/svtrv2_model_v2.pt'
+# 셀에서 SV_ADD = True 로 주면 '짧은 추가 학습': 지금 사이트 모델(p1)에서 출발해, 새로 넣은 원문+정답 작품 행(book_lines)을
+# 에폭마다 모두 쓰고 기존 자료는 조금만 섞어(잊지 않게) 3에폭만 배운다. 결과는 svtrv2_model_p2.pt (사이트 모델은 안 건드림)
+SV_ADD = globals().get('SV_ADD', False)
+SV_TAG = 'p2' if SV_ADD else 'p1'; SV_EP = globals().get('SV_EP', 3 if SV_ADD else 6)
+SV_INIT = '/content/drive/MyDrive/방각본_판독기/1_모델/' + ('svtrv2_model_p1.pt' if SV_ADD else 'svtrv2_model_v2.pt')
+BASE, NEW = ('p1', 'p2') if SV_ADD else ('v2', 'p1')
 import requests
 RAW = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/'
 _src = requests.get(RAW + 'train_svtrv2.py', timeout=60).text
@@ -91,7 +95,6 @@ if os.path.exists(BL):
         with zipfile.ZipFile(BL) as z: z.extractall(BLD)
     for l in open(BLD + '/lines.jsonl', encoding='utf-8'):
         r = json.loads(l); t = fixt(r['text'])
-        if _book_work(r['book']) in VWORKS or re.sub(r'\(.*?\)', '', re.sub(r'^\d+\.\s*', '', nfc(r['book'])).split('_')[0]).strip() in VWORKS: continue
         if len(G(t)) < 2 or any(c not in IDX for c in nfd(t)): continue
         BK.append((BLD + '/' + r['img'], t))
     print('원문+정답 작품 행', len(BK), f'행 (에폭마다 모두, x{REP_BOOK})', flush=True)
@@ -99,15 +102,18 @@ if os.path.exists(BL):
 def val_s(m):
     return (cer(read_s(m, [p for p, _ in KVA]), [t for _, t in KVA]), cer(read_s(m, [p for p, _ in PSV]), [t for _, t in PSV]),
             cer(read_s(m, [p for p, _ in EGV]), [t for _, t in EGV]))
-v0 = val_s(svm); print(f'출발점(v2)  경판 검증 {v0[0]*100:.2f}%  필사본 {v0[1]*100:.2f}%  언간 {v0[2]*100:.2f}%', flush=True)
+v0 = val_s(svm); print(f'출발점({BASE})  경판 검증 {v0[0]*100:.2f}%  필사본 {v0[1]*100:.2f}%  언간 {v0[2]*100:.2f}%', flush=True)
 
 # ---------------- 4) 학습 (에폭마다 드라이브에 저장, 끊기면 이어서) ----------------
-EP = SV_EP; NAH = min(len(AHtr), 25000); NPS = min(len(PALL), 60000); REP_IN = 3
+EP = SV_EP; NAH = min(len(AHtr), 25000); NPS = min(len(PALL), 60000); REP_IN = 3; NKP = len(KTR); LR = 1.5e-4
+if SV_ADD:   # 새 작품 행이 중심, 기존 자료는 잊지 않을 만큼만
+    assert BK, 'book_lines.zip이 없습니다. prep_book_lines.py를 먼저 돌리세요.'
+    NAH = min(len(AHtr), 1500); NPS = min(len(PALL), 4000); NKP = min(len(KTR), 3000); LR = 5e-5
 BS = 24 if torch.cuda.get_device_properties(0).total_memory > 20e9 else 12   # T4(16GB)면 12
 gc.collect(); torch.cuda.empty_cache(); n_oom = 0
-per = len(KTR) + REP_IN * len(INTR) + REP_BOOK * len(BK) + NAH + NPS; steps = EP * (per // BS)
-opt = torch.optim.AdamW(svm.parameters(), lr=1.5e-4, weight_decay=0.05)
-sch = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=1.5e-4, total_steps=steps, pct_start=0.05)
+per = NKP + REP_IN * len(INTR) + REP_BOOK * len(BK) + NAH + NPS; steps = EP * (per // BS)
+opt = torch.optim.AdamW(svm.parameters(), lr=LR, weight_decay=0.05)
+sch = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=LR, total_steps=steps, pct_start=0.05)
 ctc = nn.CTCLoss(blank=0, zero_infinity=True)
 CKP = ROOT + f'/1_모델/ckpt_svtrv2_{SV_TAG}.pt'; SAVES = ROOT + f'/1_모델/svtrv2_model_{SV_TAG}.pt'; ep0 = 1; best = None; logs = []
 if os.path.exists(CKP):
@@ -117,7 +123,7 @@ if os.path.exists(CKP):
         ep0 = c0['ep'] + 1; best = c0['best']; logs = c0['log']; print('이어서 학습:', ep0, '에폭부터', flush=True)
 print(f'한 에폭 {per}행(필사본 {NPS}), {per // BS}걸음 x {EP}에폭', flush=True)
 for ep in range(ep0, EP + 1):
-    tr = KTR + INTR * REP_IN + BK * REP_BOOK + random.sample(AHtr, NAH) + random.sample(PALL, NPS)
+    tr = random.sample(KTR, NKP) + INTR * REP_IN + BK * REP_BOOK + random.sample(AHtr, NAH) + random.sample(PALL, NPS)
     dl = torch.utils.data.DataLoader(DSS(tr, True), batch_size=BS, shuffle=True, num_workers=4, collate_fn=cols, drop_last=True)
     svm.train(); t0 = time.time(); tot = 0; n = 0
     for x, tg in dl:
@@ -168,10 +174,10 @@ def geum(read_face):
         p = min(op.src_pos, len(own_) - 1); err[own_[p] >= 36] += 1
     return err[True] / nn_[True]
 sm = random.Random(1).sample(AHte, min(800, len(AHte)))
-R = {'v2': {'경판 검증': v0[0], '필사본': v0[1], '언간': v0[2]}, 'p1': {'경판 검증': k, '필사본': q, '언간': e}}
-R['p1']['심청전'] = cer(read_s(svm, [p for p, _ in sm]), [t for _, t in sm]); R['p1']['금향'] = geum(lambda crops: read_s(svm, crops))
+R = {BASE: {'경판 검증': v0[0], '필사본': v0[1], '언간': v0[2]}, NEW: {'경판 검증': k, '필사본': q, '언간': e}}
+R[NEW]['심청전'] = cer(read_s(svm, [p for p, _ in sm]), [t for _, t in sm]); R[NEW]['금향'] = geum(lambda crops: read_s(svm, crops))
 svm.load_state_dict(torch.load(SV_INIT, map_location=DEV, weights_only=False)['state'])
-R['v2']['심청전'] = cer(read_s(svm, [p for p, _ in sm]), [t for _, t in sm]); R['v2']['금향'] = geum(lambda crops: read_s(svm, crops))
-print('\n[언어 모델 없이 글자 오류율]   지금 사이트(v2)   필사본 더 배움(p1)')
-for kk in ('경판 검증', '금향', '심청전', '필사본', '언간'): print(f'  {kk:8s} {R["v2"][kk]*100:8.2f}%  {R["p1"][kk]*100:8.2f}%')
+R[BASE]['심청전'] = cer(read_s(svm, [p for p, _ in sm]), [t for _, t in sm]); R[BASE]['금향'] = geum(lambda crops: read_s(svm, crops))
+print(f'\n[언어 모델 없이 글자 오류율]   출발({BASE})   새로 배움({NEW})')
+for kk in ('경판 검증', '금향', '심청전', '필사본', '언간'): print(f'  {kk:8s} {R[BASE][kk]*100:8.2f}%  {R[NEW][kk]*100:8.2f}%')
 json.dump({'result': R, 'log': logs, 'n_pilsa': len(PALL), 'n_pilsa_all': len(ALL)}, open(ROOT + f'/기록/result_svtrv2_{SV_TAG}.json', 'w'), ensure_ascii=False)

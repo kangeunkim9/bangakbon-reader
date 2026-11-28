@@ -124,9 +124,10 @@ v0 = val_s(svm); print(f'출발점({BASE})  경판 검증 {v0[0]*100:.2f}%  필�
 
 # ---------------- 4) 학습 (에폭마다 드라이브에 저장, 끊기면 이어서) ----------------
 EP = SV_EP; NAH = min(len(AHtr), 25000); NPS = min(len(PALL), 60000); REP_IN = 3; NKP = len(KTR); LR = 1.5e-4
-if SV_ADD:   # 새 작품 행이 중심, 기존 자료는 잊지 않을 만큼만
+if SV_ADD:   # 새 작품 행이 중심, 기존 자료는 잊지 않을 만큼만. 셀에서 SV_NKP·SV_NPS·SV_NAH·SV_LR·SV_REP_BOOK로 바꿀 수 있다
     assert BK, 'book_lines.zip이 없습니다. prep_book_lines.py를 먼저 돌리세요.'
-    NAH = min(len(AHtr), 1500); NPS = min(len(PALL), 4000); NKP = min(len(KTR), 3000); LR = 5e-5
+    NAH = min(len(AHtr), globals().get('SV_NAH', 1500)); NPS = min(len(PALL), globals().get('SV_NPS', 4000))
+    NKP = min(len(KTR), globals().get('SV_NKP', 3000)); LR = globals().get('SV_LR', 5e-5); REP_BOOK = globals().get('SV_REP_BOOK', REP_BOOK)
 BS = 24 if torch.cuda.get_device_properties(0).total_memory > 20e9 else 12   # T4(16GB)면 12
 gc.collect(); torch.cuda.empty_cache(); n_oom = 0
 per = NKP + REP_IN * len(INTR) + REP_BOOK * len(BK) + NAH + NPS; steps = EP * (per // BS)

@@ -1626,7 +1626,6 @@ const EXAMPLES=[
   ['File:CNTS-00047982702 구운몽.pdf', '구운몽'],
   ['File:CNTS-00047982703 퇴별가.pdf', '퇴별가'],
   ['File:CNTS-00047982705 숙영낭자젼.pdf', '숙영낭자전'],
-  ['File:CNTS-00047982707 열여춘향슈졀가.pdf', '열녀춘향수절가'],
   ['File:CNTS-00047982709 양산 젼.pdf', '양산 젼'],
   ['File:CNTS-00047982710 신미녹.pdf', '신미록'],
   ['File:CNTS-00047982711 홍길동전.pdf', '홍길동전'],
@@ -1679,23 +1678,8 @@ const EXAMPLES=[
   ['File:CNTS-00082399746 1 월왕젼.pdf', '월왕전 1'],
   ['File:CNTS-00082399746 2 월왕젼.pdf', '월왕전 2'],
   ['File:CNTS-00082399746 3 월왕젼.pdf', '월왕전 3'],
-  ['File:CNTS-00082399741 1 샤시남졍긔.pdf', '사씨남정기 상'],
-  ['File:CNTS-00082399741 2 샤시남졍긔.pdf', '사씨남정기 하'],
-  ['File:CNTS-00082399892 1 셔유긔.pdf', '서유기 상'],
-  ['File:CNTS-00082399892 2 셔유긔.pdf', '서유기 하'],
-  ['File:CNTS-00047982706 1 곽분양젼.pdf', '곽분양전 상'],
-  ['File:CNTS-00082399731 2 곽분양젼.pdf', '곽분양전 중'],
-  ['File:CNTS-00047982706 2 곽분양젼.pdf', '곽분양전 하'],
-  ['File:CNTS-00082399889 1 삼국지.pdf', '삼국지 1'],
-  ['File:CNTS-00082399889 2 삼국지.pdf', '삼국지 2'],
-  ['File:CNTS-00082399889 3 삼국지.pdf', '삼국지 3'],
-  ['File:CNTS-00047982698 쌍쥬긔연.pdf', '쌍주기연'],
-  ['File:CNTS-00060574838 옥쥬호연.pdf', '옥주호연'],
-  ['File:CNTS-00047982704 장한졀효기.pdf', '장한절효기'],
-  ['File:CNTS-00082399730 3 황운젼.pdf', '황운전 3'],
-  ['File:CNTS-00082399730 1 황운젼.pdf', '황운전 1'],
-  ['File:CNTS-00060574842 월봉긔. 일- -著者未詳-.pdf', '월봉기 1'],
-  ['File:홍길동전.pdf','홍길동전'],['File:심청전(1920).pdf','심청전']];
+  ['File:CNTS-00060574842 월봉긔. 일- -著者未詳-.pdf', '월봉기 1']];
+// 학습에 쓴 책(KOHICO 경판 17책·홍길동전·심청전(1920), AI허브 춘향전과 같은 판본으로 보이는 열녀춘향수절가)은 뺐다. 검증 작품은 넣어 둔다.
 async function commonsPage(title, want){
   const api=q=>fetch('https://commons.wikimedia.org/w/api.php?'+new URLSearchParams({...q,format:'json',origin:'*'})).then(r=>r.json());
   const j=await api({action:'query',titles:title,prop:'imageinfo',iiprop:'size|url',iiurlwidth:'500',iiurlparam:'page3-500px'});
@@ -1727,6 +1711,7 @@ async function openCommons(title,name,want){
     const pre=await preBook(title);
     if (pre && !want){   // 미리 읽어 본 결과로 본문이 제대로 있는 면만 고른다
       const ok=[...new Set(pre.pages.filter(q=>q.status==='ok' && (q.lines||[]).length>=8).map(q=>q.no))];
+      const fresh=ok.filter(no=>!(COUNTS||{})[ckey(title,no)]); if (fresh.length) ok.splice(0,ok.length,...fresh);   // 이미 고쳐 보낸 면(학습에 들어감)은 되도록 피한다
       if (ok.length) want=ok[Math.floor(Math.random()*ok.length)];
     }
     const {blob,page,descr}=await commonsPage(title,want);

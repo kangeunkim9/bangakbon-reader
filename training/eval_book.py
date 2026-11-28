@@ -217,8 +217,10 @@ def run_all(redo=False, only=None):
     rows = []
     for w in works:
         fname = nfc(os.path.basename(w)); num = int(fname.split('.')[0])
-        if only and num not in only: continue
         name = re.sub(r'[\\/:*?"<>|]', '_', fname)
+        if only and num not in only:   # 이번에 안 읽는 작품도 이전 결과가 있으면 요약표에 그대로 넣는다
+            if os.path.exists(f'{outdir}/{name}.json'): rows.append(json.load(open(f'{outdir}/{name}.json')))
+            continue
         if not redo and os.path.exists(f'{outdir}/{name}.json'):
             print('이미 있음, 건너뜀:', fname); rows.append(json.load(open(f'{outdir}/{name}.json'))); continue
         gts = sorted((os.path.join(w, f) for f in os.listdir(w) if f.lower().endswith('.txt') and not re.search('출처|넣는|메모|^_', nfc(f))), key=natkey)

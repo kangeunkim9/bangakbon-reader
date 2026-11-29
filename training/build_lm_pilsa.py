@@ -72,11 +72,14 @@ for u in seqs():
         for n in range(N): LC[(''.join(u[i - n:i]), u[i])] += 1
 LH = collections.Counter(); LTY = collections.Counter()
 for (h, c), n in LC.items(): LH[h] += n; LTY[h] += 1
-ctx = {}
-for (h, c), n in LC.items():
-    if len(h) >= 3 and n < MINC: continue
-    e = ctx.setdefault(h, [LH[h], LTY[h], {}]); e[2][c] = n
-js = {'N': 7, 'V': len(V0), 'ctx': ctx}
-b = gzip.compress(json.dumps(js, ensure_ascii=False, separators=(',', ':')).encode(), 9)
-open(OUT, 'wb').write(b)
-print('저장', OUT, '문맥', len(ctx), f'{len(b) / 1e6:.1f}MB', int(time.time() - t0), '초', flush=True)
+# LMP_MINCS=[3, 5, 8]처럼 주면 한 번 센 것으로 여러 크기를 만든다(드물게 나온 3글자 이상 문맥을 버리는 기준)
+for mc in globals().get('LMP_MINCS', [MINC]):
+    ctx = {}
+    for (h, c), n in LC.items():
+        if len(h) >= 3 and n < mc: continue
+        e = ctx.setdefault(h, [LH[h], LTY[h], {}]); e[2][c] = n
+    js = {'N': 7, 'V': len(V0), 'ctx': ctx}
+    b = gzip.compress(json.dumps(js, ensure_ascii=False, separators=(',', ':')).encode(), 9)
+    out = OUT if mc == MINC and 'LMP_MINCS' not in globals() else OUT.replace('.gz', f'_m{mc}.gz')
+    open(out, 'wb').write(b)
+    print('저장', out, '문맥', len(ctx), f'{len(b) / 1e6:.1f}MB', int(time.time() - t0), '초', flush=True)

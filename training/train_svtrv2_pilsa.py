@@ -4,7 +4,7 @@
 # 2) 필사본 전체 묶음(aihub_pilsa_lines_all.zip)을 풀고, 정답 표기를 맞춘다(옛이응 ᅌ → ᄋ: 일부 책만 ᅌ로 적어 둠)
 # 3) 지금 SVTRv2로 모든 행을 읽어, 정답과 너무 다른 행(정답 잘못·행 자르기 잘못일 가능성)을 뺀다
 # 4) 에폭마다 필사본을 6만 행씩 새로 뽑아 경판 자료와 섞어 배운다
-# 5) 시험: 경판 검증, 필사본(유이양문록·명행정의록8), 언간(경주최씨댁한글편지, 흘림체), 심청전, 금향졍긔
+# 5) 시험: 경판 검증, 필사본(유이양문록·명행정의록8), 언간(경주최씨댁한글편지, 흘림체: 학습에서 빼므로 참고로만), 심청전, 금향졍긔
 # 2_학습용_행자료/book_lines.zip(prep_book_lines.py로 만든 원문+정답 작품 행)이 있으면 에폭마다 모두 섞는다.
 # 시험용 책은 학습에서 뺀다. 결과는 드라이브 svtrv2_model_p1.pt, result_svtrv2_p1.json
 import os, re, json, random, zipfile, time
@@ -103,7 +103,12 @@ def _excluded(b):
     return True
 VWORKS = _val_works()
 EXV = {i for i in keep if _excluded(ALL[i][2])}
+# 언간(한글 편지)은 흘림체라 우리 대상(고소설 필사본·방각본)과 달라 학습에서 뺀다. 경주최씨댁 언간 시험은 참고로만 잰다.
+EONGAN = re.compile(r'편지|언간|간찰|서간|서찰|간독')
+EXE = {i for i in keep if EONGAN.search(nfc(ALL[i][2]))}
+print('언간이라 학습에서 뺀 행', len(EXE), sorted({ALL[i][2].split('_')[3] if ALL[i][2].count('_') >= 3 else ALL[i][2] for i in EXE})[:20], flush=True)
 print('검증용 작품과 같은 작품(같은 갈래)이라 학습에서 뺀 행', len(EXV), sorted({_book_work(ALL[i][2]) for i in EXV}), flush=True)
+EXV |= EXE
 PALL = [(ALL[i][0], ALL[i][1]) for i in sorted(keep) if i not in EXV]
 print('정답 점검 통과', len(PALL), '/', len(ALL), '행', flush=True)
 # 원문+정답 작품에서 만든 행(prep_book_lines.py → 2_학습용_행자료/book_lines.zip). 우리 대상 판본과 가장 가까워 에폭마다 모두, 3번씩 넣는다.

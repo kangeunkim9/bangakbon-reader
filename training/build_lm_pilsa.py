@@ -30,6 +30,7 @@ def val_works():
             if '필사본' in kind or '미상' in kind or not kind: w.add(name)
     return w
 VW = val_works()
+VW.discard('완월회맹연')   # 학습 코드와 같이: 검증 목록에는 있지만 전부 학습에 쓰기로 함(2026-11-29), 검증 세트에도 없음
 def book_work(b):
     m = re.match(r'(필사본|목판본)_\d+_[^_]+_(.+?)(?:_\d+)?$', nfc(b))
     return (re.sub(r'\d+$', '', m.group(2)), m.group(1)) if m else (nfc(b), '필사본')

@@ -524,7 +524,7 @@ function prepCol(g, seg, k){
 }
 async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판독'+(state.kind==='pilsa'?'_필사본':''));
   if (!state.file || state.running) return;
-  const useLM = only ? !!state.useLM : $('lm').checked; if (!only){ state.runKind = state.kind; state.splitAt = {}; }
+  const useLM = only ? !!state.useLM : $('lm').checked; if (!only){ state.runKind = state.kind; state.splitAt = {}; state.force = {}; }
   let ins = -1;   // 한 쪽만 다시 읽을 때(두 면 나눈 곳을 고친 뒤) 그 쪽이 있던 자리
   state.running=true; state.stop=false; $('go').disabled=true; $('stop').hidden=false;
   const prevPages = state.pages, prevName = state.name;
@@ -548,12 +548,19 @@ async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판
         done++; setMsg(`${lab} 불러옴 (${state.imp.resumed?'저장해 둔 결과':'미리 판독한 결과'})`); setBar(done/(state.total||1)); renderPages(); if (state.cur===state.pages.length-1) renderCurrent(); await idle(); continue;
       }
       if (!eng) eng = await loadEngine(useLM);
-      setMsg(`${lab} 행 나누는 중…`); await idle();
+      // 표지·빈 면은 행을 나눠 읽기 전에 걸러 바로 넘어간다: 먹이 거의 없거나(빈 면), 필사본 행 찾기 모델이 본문 행을 거의 못 찾으면(표지·빈 면)
+      let skipped = '';
+      if (!(state.force && state.force[state.file.srcPage||no])){
+        if (KP.inkRatio(g) < 0.003) skipped='빈 면';   // 한 행만 있어도(0.004 안팎) 읽도록 낮게 잡음
+        else if (state.runKind==='pilsa' && meta && Array.isArray(meta.lboxes) && meta.lboxes.length<3) skipped='표지·빈 면';
+      }
+      if (!skipped){ setMsg(`${lab} 행 나누는 중…`); await idle(); }
       let seg;
-      if (meta && meta.lboxes && meta.lboxes.length>=6){ const sc=g.w/ow; seg=segFromBoxes(meta.lboxes.map(b=>b.map(v=>Math.round(v*sc))), g); }
+      if (skipped) seg = {t:0, bt:g.h, cols:[]};
+      else if (meta && meta.lboxes && meta.lboxes.length>=6){ const sc=g.w/ow; seg=segFromBoxes(meta.lboxes.map(b=>b.map(v=>Math.round(v*sc))), g); }
       else { try { seg = KP.segment(g); } catch(e){ seg = {t:0,bt:g.h,cols:[]}; } }
       const P = {no: state.file.srcPage||no, side, ...meta, W:g.w, H:g.h, t:seg.t, bt:seg.bt, cols:seg.cols, lines:[], status:'ok', small: ow<700, url: await previewURL(g), full: await fullJPEG(g)};
-      delete P.lboxes; if (seg.rows) P.rows=seg.rows;
+      delete P.lboxes; if (seg.rows) P.rows=seg.rows; if (skipped) P.skipped=skipped;
       state.pages.push(P); const idx=state.pages.length-1;
       if (seg.cols.length<6){ P.status='empty'; P.cols=[]; }
       else {
@@ -692,7 +699,7 @@ function renderPages(){
   if (state.pages.length<2){ nav.hidden=true; return; } nav.hidden=false;
   state.pages.forEach((p,i)=>{
     const b=document.createElement('button'); b.type='button';
-    b.innerHTML=`${plab(p)} <span class="n">${p.status==='ok'?p.lines.length+'행':p.status==='nomatch'?'표지·빈 면?':'본문 없음'}</span>${sentDoc(p)?'<span class="s">보냄</span>':''}`;
+    b.innerHTML=`${plab(p)} <span class="n">${p.status==='ok'?p.lines.length+'행':p.status==='nomatch'?'표지·빈 면?':p.skipped?'표지·빈 면':'본문 없음'}</span>${sentDoc(p)?'<span class="s">보냄</span>':''}`;
     if (p.status!=='ok') b.classList.add('empty');
     b.setAttribute('aria-current', i===state.cur?'true':'false');
     b.onclick=()=>{ state.cur=i; renderPages(); renderCurrent(); };
@@ -722,7 +729,13 @@ function renderCurrent(partial){
     return;
   }
   body.dataset.no=plab(P);
-  if (P.status==='empty'){ body.innerHTML='<div class="notice">본문 행을 찾지 못했습니다. 표지, 빈 면, 훼손된 면일 수 있습니다.</div>'; return; }
+  if (P.status==='empty'){
+    const can = !state.imp && state.file && !state.running;
+    body.innerHTML = P.skipped
+      ? `<div class="notice">${P.skipped==='빈 면'?'먹이 거의 없는 빈 면':'본문 행이 보이지 않는 표지·빈 면'}이라 읽지 않고 넘어갔습니다.${can?' 본문이 있는 면이면 <button type="button" id="forceRead">그래도 읽기</button>':''}</div>`
+      : '<div class="notice">본문 행을 찾지 못했습니다. 표지, 빈 면, 훼손된 면일 수 있습니다.</div>';
+    const fb=$('forceRead'); if (fb) fb.onclick=()=>{ (state.force=state.force||{})[P.no]=true; gc('빈면그래도읽기'); run(P.no); };
+    return; }
   if (P.status==='nomatch' && !P.reveal && !partial){
     body.innerHTML='<div class="notice">표지나 빈 면처럼 보여서 판독문을 숨겼습니다. 본문이 있는 면이라면 행 나누기가 어긋났을 수 있습니다. <button type="button" id="revealLines">그래도 행 보기</button></div>';
     $('revealLines').onclick=()=>{ P.reveal=true; renderCurrent(); renderTrain(); }; return; }

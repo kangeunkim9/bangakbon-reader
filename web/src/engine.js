@@ -421,8 +421,32 @@ KP.splitSpread = function(g){
 };
 // 필사본 펼친 면: 두 면 사이 틈이 행 사이 틈과 비슷해 골로는 못 찾는다. 대신 종이가 찍힌 폭의 한가운데를
 // 두 면 사이로 보고(두 면 너비가 같다), 그 근처(±2%)에서 먹이 가장 옅은 곳을 고른다. 종이 폭을 못 찾으면 원래 방식.
+// 장서각 등에서 책을 펼쳐 찍은 사진은 위아래 가장자리에 책을 누르는 검은 받침이 두 면 사이에 찍힌다.
+// 위·아래 띠(높이 5%)에서 가운데 근처(30~70%)에 같은 자리로 짙은 덩어리가 있으면 그 가운데를 두 면 사이로 본다. 없으면 -1.
+KP.gutterClamp = function(g){
+  const W=g.w, H=g.h, band=Math.max(4, Math.floor(H*0.05)), lo=Math.floor(W*0.3), hi=Math.floor(W*0.7);
+  const dark=(r0)=>{ const out=[]; let s=-1;
+    for (let x=lo;x<=hi;x++){ let on=false;
+      if (x<hi){ let n=0; for (let y=r0;y<r0+band;y++) if (g.d[y*W+x]<70) n++; on = n>band*0.5; }
+      if (on && s<0) s=x; if (!on && s>=0){ const w=x-s; if (w>=W*0.005 && w<=W*0.08) out.push((s+x)/2); s=-1; } }
+    return out; };
+  const T=dark(0), B=dark(H-band); let best=-1;
+  for (const a of T) for (const b of B) if (Math.abs(a-b)<=W*0.02){ const c=Math.round((a+b)/2); if (best<0 || Math.abs(c-W/2)<Math.abs(best-W/2)) best=c; }
+  return best;
+};
+// 면에 먹이 거의 없는지(빈 면): 가운데 70% 안에서(책 가장자리 그림자는 빼고) 종이 밝기(중앙값)보다 60 넘게 어두운 점의 비율.
+// 장서각 현씨양웅쌍린기로 재면 빈 면 0.0002~0.0013, 뒤표지 0.0045, 본문 몇 행만 있는 면 0.02, 본문 면 0.1 안팎
+KP.inkRatio = function(g){
+  const W=g.w, H=g.h, x0=Math.floor(W*0.15), x1=Math.floor(W*0.85), y0=Math.floor(H*0.15), y1=Math.floor(H*0.85), hist=new Int32Array(256);
+  for (let y=y0;y<y1;y++) for (let x=x0;x<x1;x++) hist[g.d[y*W+x]]++;
+  const n=(x1-x0)*(y1-y0); let need=n>>1, med=0; for (;med<256;med++){ need-=hist[med]; if (need<0) break; }
+  let dk=0; for (let v=0; v<med-60; v++) dk+=hist[v];
+  return n ? dk/n : 0;
+};
 KP.splitSpreadPaper = function(g){
   if (g.w < g.h*1.15) return [g];
+  const cx=KP.gutterClamp(g);
+  if (cx>0){ const W=g.w, H=g.h, crop=(x0,x1)=>{ const w=x1-x0, o=new Uint8Array(w*H); for (let y=0;y<H;y++) o.set(g.d.subarray(y*W+x0, y*W+x1), y*w); return {w, h:H, d:o}; }; return [crop(cx, W), crop(0, cx)]; }
   const W=g.w, H=g.h, y0=Math.floor(H*0.1), y1=Math.floor(H*0.9), paper=new Uint8Array(W);
   const hist=new Int32Array(256);
   for (let x=0;x<W;x++){

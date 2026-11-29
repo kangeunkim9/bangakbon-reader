@@ -42,10 +42,32 @@ def split_spread(im):
     if sm[x] > med * 0.6: return [(im, '', None)]
     return [(im.crop((x, 0, W, Hh)), '오른쪽', [x, W]), (im.crop((0, 0, x, Hh)), '왼쪽', [0, x])]
 
+def gutter_clamp(im):
+    """펼쳐 찍은 사진 위아래 가장자리의 검은 받침(두 면 사이)을 찾아 그 x를, 없으면 -1. (KP.gutterClamp와 같은 규칙)"""
+    W, Hh = im.size; g = np.asarray(im.convert('L')); band = max(4, int(Hh * 0.05)); lo, hi = int(W * 0.3), int(W * 0.7)
+    def dark(rows):
+        on = ((rows[:, lo:hi] < 70).sum(0) > band * 0.5).tolist() + [False]; out = []; s = -1
+        for i, v in enumerate(on):
+            if v and s < 0: s = i
+            if not v and s >= 0:
+                if W * 0.005 <= i - s <= W * 0.08: out.append(lo + (s + i) / 2)
+                s = -1
+        return out
+    best = -1
+    for a in dark(g[:band]):
+        for b in dark(g[Hh - band:]):
+            if abs(a - b) <= W * 0.02:
+                c = round((a + b) / 2)
+                if best < 0 or abs(c - W / 2) < abs(best - W / 2): best = c
+    return best
+
 def split_spread_paper(im):
-    """필사본 펼친 면: 종이가 찍힌 폭의 한가운데 근처(±2%)에서 먹이 가장 옅은 곳으로 나눈다. (KP.splitSpreadPaper와 같은 규칙)"""
+    """필사본 펼친 면: 위아래 검은 받침이 보이면 그 자리에서, 아니면 종이가 찍힌 폭의 한가운데 근처(±2%)에서
+    먹이 가장 옅은 곳으로 나눈다. (KP.splitSpreadPaper와 같은 규칙)"""
     W, Hh = im.size
     if W < Hh * 1.15: return [(im, '', None)]
+    x = gutter_clamp(im)
+    if x > 0: return [(im.crop((x, 0, W, Hh)), '오른쪽', [x, W]), (im.crop((0, 0, x, Hh)), '왼쪽', [0, x])]
     g = np.asarray(im.convert('L'), dtype=np.float32)[int(Hh * 0.1):int(Hh * 0.9)]
     paper = np.percentile(g, 80, axis=0) > 140
     best = (0, 0, -1); s = None

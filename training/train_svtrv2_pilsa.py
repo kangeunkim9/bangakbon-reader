@@ -14,7 +14,8 @@ os.environ.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True')   #
 SV_ADD = globals().get('SV_ADD', False)
 # 결과 파일 이름은 SV_TAG(기본: 짧은 학습 p2, 처음부터 학습 p3). 사이트 모델 p1 파일은 덮어쓰지 않는다.
 SV_TAG = globals().get('SV_TAG', 'p2' if SV_ADD else 'p3'); SV_EP = globals().get('SV_EP', 3 if SV_ADD else 6)
-SV_INIT = '/content/drive/MyDrive/방각본_판독기/1_모델/' + ('svtrv2_model_p1.pt' if SV_ADD else 'svtrv2_model_v2.pt')
+# SV_FROM='p3'처럼 주면 그 모델에서 이어서 배운다(예: SV_FROM='p3'; SV_TAG='p4'; SV_EP=4; SV_LR=5e-5)
+SV_INIT = '/content/drive/MyDrive/방각본_판독기/1_모델/svtrv2_model_' + globals().get('SV_FROM', 'p1' if SV_ADD else 'v2') + '.pt'
 TAG0, TAG1 = 'p1', SV_TAG      # 끝 시험표는 지금 사이트 모델(p1)과 나란히
 SV_CMP = '/content/drive/MyDrive/방각본_판독기/1_모델/svtrv2_model_p1.pt'
 import requests
@@ -127,7 +128,7 @@ def val_s(m):
 v0 = val_s(svm); print(f'출발점({os.path.basename(SV_INIT)[13:-3]})  경판 검증 {v0[0]*100:.2f}%  필사본 {v0[1]*100:.2f}%', flush=True)
 
 # ---------------- 4) 학습 (에폭마다 드라이브에 저장, 끊기면 이어서) ----------------
-EP = SV_EP; NAH = min(len(AHtr), 25000); NPS = min(len(PALL), 60000); REP_IN = 3; NKP = len(KTR); LR = 1.5e-4
+EP = SV_EP; NAH = min(len(AHtr), 25000); NPS = min(len(PALL), 60000); REP_IN = 3; NKP = len(KTR); LR = globals().get('SV_LR', 1.5e-4)
 if SV_ADD:   # 새 작품 행이 중심, 기존 자료는 잊지 않을 만큼만. 셀에서 SV_NKP·SV_NPS·SV_NAH·SV_LR·SV_REP_BOOK로 바꿀 수 있다
     assert BK, 'book_lines.zip이 없습니다. prep_book_lines.py를 먼저 돌리세요.'
     NAH = min(len(AHtr), globals().get('SV_NAH', 1500)); NPS = min(len(PALL), globals().get('SV_NPS', 4000))

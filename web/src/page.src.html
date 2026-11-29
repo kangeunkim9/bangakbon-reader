@@ -234,7 +234,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
       </span>
     </label>
     <div class="opts">
-      <span class="field kind">판본<span class="seg"><label><input type="radio" name="kind" value="bang" checked>경판</label><label><input type="radio" name="kind" value="wan">완판</label><label><input type="radio" name="kind" value="pilsa">필사본</label></span></span>
+      <span class="field kind">판본<span class="seg"><label><input type="radio" name="kind" value="bang" checked>경판본</label><label><input type="radio" name="kind" value="wan">완판본</label><label><input type="radio" name="kind" value="pilsa">필사본</label></span></span>
       <label class="field">시작 쪽<input type="number" id="p0" min="1" value="1"></label>
       <label class="field">끝 쪽 (0 = 끝까지)<input type="number" id="p1" min="0" value="0"></label>
       <button class="primary" id="go" disabled>판독 시작</button>
@@ -305,11 +305,11 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     <div>
       <h3>어떻게 읽나</h3>
       <p>면에서 테두리선을 지우고 세로 행을 자동으로 나눈 뒤, 행마다 판독 모델이 글자를 읽습니다. 판독문은 <b>한 줄이 판본 한 행</b>이고 오른쪽 행부터 차례로 놓입니다.</p>
-      <p class="lmonly">글자를 읽을 때 국어 역사 자료 말뭉치 2023에 전사된 방각본 29종 47권으로 만든 자모 7-gram(자모가 이어지는 빈도표)으로 애매한 글자를 함께 고릅니다. 고른 판본(경판·완판·필사본)에 맞춰 알아서 걸립니다.</p>
+      <p class="lmonly">글자를 읽을 때 자모가 이어지는 빈도표(자모 7-gram)로 애매한 글자를 함께 고릅니다. 경판본과 완판본은 국립국어원 국어 역사 자료 말뭉치 2023에 전사된 방각본 29종 47권으로, 필사본은 AI 허브 옛한글 문자인식 학습용 데이터의 필사본 정답과 장서각 필사본 등의 전사로 만든 빈도표를 씁니다. 고른 판본에 맞춰 알아서 걸립니다.</p>
     </div>
     <div>
       <h3>정확도</h3>
-      <p>글자 오류율은 <b>방각본(경판·완판) 약 3%</b>, <b>궁체 필사본 약 3.6%</b>입니다(언어 모델 보정 전). 방각본 수치에는 학습한 작품의 다른 면도 섞여 있어서 실제보다 조금 좋게 나왔을 수 있습니다. 학습에 전혀 쓰지 않은 작품들로 다시 잰 값은 정리하는 대로 바꿔 올리겠습니다. 흘림 필사본은 아직 잘 못 읽습니다. 판독문은 검토용 초벌로 쓰세요.</p>
+      <p>학습에 쓰지 않은 작품에서 잰 글자 오류율은 <b>경판본 약 3.9%</b>(16종), <b>완판본 약 3.6%</b>(3종), <b>필사본 약 5.8%</b>(6종)입니다. 작품과 원문 상태에 따라 1~11%로 차이가 큽니다. 흘림 필사본은 아직 잘 못 읽습니다. 판독문은 검토용 초벌로 쓰세요.</p>
       <p>지금 판독 모델은 공개 글자 인식 모델 SVTRv2(OpenOCR)를 바탕으로 경판 17종, AI허브 옛한글 목판본 약 14만 행, 장서각 국문장편소설 필사본 약 2만 9천 행을 다시 학습시킨 것입니다.</p>
     </div>
     <div>
@@ -337,9 +337,9 @@ const CFG = {
   pilsa: {...USE, modelLabel: USE.label+'(필사본)',
     layout: ['ndl_layout_0.wasm','ndl_layout_1.wasm','ndl_layout_2.wasm','ndl_layout_3.wasm','ndl_layout_4.wasm'], layoutMB: 40},   // 행 찾기: NDLOCR-Lite(일본 국립국회도서관, CC BY 4.0)의 DEIMv2 모델
   // 언어 모델 보정 세기(alpha, beta)를 판본마다 다르게 건다. 학습에 안 쓴 검증 작품으로 고른 값(검증 작품을 뺀 채점용 언어 모델로 잼)
-  // 경판 16종 4.77→3.85%, 완판 3종 3.72→3.63%, 필사본 6종 6.58→6.16% (보정 없음→이 값)
-  lmAB: {bang: [0.3, 1.0], wan: [0.1, 0.3], pilsa: [0.1, 0.3]},
-  lm: 'lm7.gz.wasm', spacer: 'spacer.wasm', spacerVocab: 'spacer_vocab.json', pdfjs: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/',
+  // 경판 16종 4.77→3.85%, 완판 3종 3.72→3.63%(경판 빈도표), 필사본 6종 6.55→5.76%(필사본 빈도표 lm7p, 0.2·0.6) (보정 없음→이 값)
+  lmAB: {bang: [0.3, 1.0], wan: [0.1, 0.3], pilsa: [0.2, 0.6]},
+  lm: 'lm7.gz.wasm', lmPilsa: 'lm7p.gz.wasm', spacer: 'spacer.wasm', spacerVocab: 'spacer_vocab.json', pdfjs: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/',
   github: false, minConf: 0.85, lineConf: 0.97, inbox: '', issues: 'https://github.com/kangeunkim9/bangakbon-reader/issues/new'
 };
 if (!CFG.lm) document.querySelectorAll('.lmonly').forEach(e=>{ e.hidden=true; });
@@ -372,11 +372,17 @@ async function loadEngine(needLM){
     setMsg('판독 엔진 준비 중…');
     state.eng = state.engs[key] = await makeRunners(buf, cs);
   }
-  if (needLM && !state.eng.LM){
-    setMsg('언어 모델 준비 중…');
-    const r = await fetch(CFG.lm);
-    const txt = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
-    state.eng.LM = KP.makeLM(JSON.parse(txt));
+  // 필사본은 필사본 정답으로 만든 빈도표, 경판본·완판본은 방각본 빈도표를 쓴다. 한 번 받은 것은 다시 받지 않는다
+  const lmUrl = (state.runKind==='pilsa' && CFG.lmPilsa) || CFG.lm;
+  if (needLM){
+    state.lms = state.lms || {};
+    if (!state.lms[lmUrl]){
+      setMsg('언어 모델 준비 중…');
+      const r = await fetch(lmUrl);
+      const txt = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
+      state.lms[lmUrl] = KP.makeLM(JSON.parse(txt));
+    }
+    state.eng.LM = state.lms[lmUrl];
   }
   return state.eng;
 }

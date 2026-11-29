@@ -4,7 +4,7 @@
 # 2) 필사본 전체 묶음(aihub_pilsa_lines_all.zip)을 풀고, 정답 표기를 맞춘다(옛이응 ᅌ → ᄋ: 일부 책만 ᅌ로 적어 둠)
 # 3) 지금 SVTRv2로 모든 행을 읽어, 정답과 너무 다른 행(정답 잘못·행 자르기 잘못일 가능성)을 뺀다
 # 4) 에폭마다 필사본을 6만 행씩 새로 뽑아 경판 자료와 섞어 배운다
-# 5) 시험: 경판 검증, 필사본(유이양문록·명행정의록8), 언간(경주최씨댁한글편지, 흘림체: 학습에서 빼므로 참고로만), 심청전, 금향졍긔
+# 5) 시험: 경판 검증, 필사본(유이양문록·명행정의록8), 심청전, 금향졍긔 (언간은 학습·검증 모두 쓰지 않는다)
 # 2_학습용_행자료/book_lines.zip(prep_book_lines.py로 만든 원문+정답 작품 행)이 있으면 에폭마다 모두 섞는다.
 # 시험용 책은 학습에서 뺀다. 결과는 드라이브 svtrv2_model_p1.pt, result_svtrv2_p1.json
 import os, re, json, random, zipfile, time
@@ -30,17 +30,15 @@ if not os.path.exists(PD + '/lines.jsonl'):
     print('필사본 전체 풀기', int(time.time() - t0), '초', flush=True)
 fixt = lambda s: nfc(nfd(s).replace('ᅌ', 'ᄋ'))      # 옛이응 → 이응
 HOLD = re.compile(r'유이양문록|명행정의록8_|경주최씨댁한글편지')
-ALL, EG_te, drop_ch = [], [], 0
+ALL, drop_ch = [], 0
 for l in open(PD + '/lines.jsonl', encoding='utf-8'):
     r = json.loads(l); pth = PD + '/' + r['img']; t = fixt(r['text'])
     if len(G(t)) < 2 or not os.path.exists(pth): continue
     if any(c not in IDX for c in nfd(t)): drop_ch += 1; continue
-    if '경주최씨댁한글편지' in r['book']: EG_te.append((pth, t)); continue
     if HOLD.search(r['book']): continue
     ALL.append((pth, t, r['book']))
-print('필사본 전체 학습 후보', len(ALL), '행 / 글자표 밖 글자로 뺀 행', drop_ch, '/ 언간 시험(경주최씨댁)', len(EG_te), '행', flush=True)
+print('필사본 전체 학습 후보', len(ALL), '행 / 글자표 밖 글자로 뺀 행', drop_ch, flush=True)
 PS_te = [(p, fixt(t)) for p, t in PS_te]; PSV = random.Random(2).sample(PS_te, min(600, len(PS_te)))
-EGV = random.Random(3).sample(EG_te, min(600, len(EG_te)))
 
 # ---------------- 3) 정답 점검: 지금 모델과 너무 다른 행 빼기 ----------------
 FILT = ROOT + '/2_학습용_행자료/pilsa_all_filter_v2.json'
@@ -105,7 +103,7 @@ def _excluded(b):
     return True
 VWORKS = _val_works()
 EXV = {i for i in keep if _excluded(ALL[i][2])}
-# 언간(한글 편지)은 흘림체라 우리 대상(고소설 필사본·방각본)과 달라 학습에서 뺀다. 경주최씨댁 언간 시험은 참고로만 잰다.
+# 언간(한글 편지)은 흘림체라 우리 대상(고소설 필사본·방각본)과 달라 학습에서 뺀다(경주최씨댁한글편지는 위 HOLD로 이미 빠짐).
 EONGAN = re.compile(r'편지|언간|간찰|서간|서찰|간독')
 EXE = {i for i in keep if EONGAN.search(nfc(ALL[i][2]))}
 print('언간이라 학습에서 뺀 행', len(EXE), sorted({ALL[i][2].split('_')[3] if ALL[i][2].count('_') >= 3 else ALL[i][2] for i in EXE})[:20], flush=True)
@@ -125,9 +123,8 @@ if os.path.exists(BL):
     print('원문+정답 작품 행', len(BK), f'행 (에폭마다 모두, x{REP_BOOK})', flush=True)
 
 def val_s(m):
-    return (cer(read_s(m, [p for p, _ in KVA]), [t for _, t in KVA]), cer(read_s(m, [p for p, _ in PSV]), [t for _, t in PSV]),
-            cer(read_s(m, [p for p, _ in EGV]), [t for _, t in EGV]))
-v0 = val_s(svm); print(f'출발점({os.path.basename(SV_INIT)[13:-3]})  경판 검증 {v0[0]*100:.2f}%  필사본 {v0[1]*100:.2f}%  언간 {v0[2]*100:.2f}%', flush=True)
+    return (cer(read_s(m, [p for p, _ in KVA]), [t for _, t in KVA]), cer(read_s(m, [p for p, _ in PSV]), [t for _, t in PSV]))
+v0 = val_s(svm); print(f'출발점({os.path.basename(SV_INIT)[13:-3]})  경판 검증 {v0[0]*100:.2f}%  필사본 {v0[1]*100:.2f}%', flush=True)
 
 # ---------------- 4) 학습 (에폭마다 드라이브에 저장, 끊기면 이어서) ----------------
 EP = SV_EP; NAH = min(len(AHtr), 25000); NPS = min(len(PALL), 60000); REP_IN = 3; NKP = len(KTR); LR = 1.5e-4
@@ -168,17 +165,17 @@ for ep in range(ep0, EP + 1):
         if sch.last_epoch + 1 < steps: sch.step()
         tot += loss.item(); n += 1
         if n % 1000 == 0: print(f'  {ep}에폭 {n}걸음 loss {tot/n:.3f} {time.time()-t0:.0f}s', flush=True)
-    # 저장 기준: 사이트에서 중요한 경판 검증 + 필사본 오류율 합(언간은 숫자가 커서 합에 넣으면 언간에 끌려 고르게 됨, 기록만 함)
-    k, q, e = val_s(svm); sc = k + q; logs.append((ep, tot / n, k, q, e))
+    # 저장 기준: 경판 검증 + 필사본 오류율 합
+    k, q = val_s(svm); sc = k + q; logs.append((ep, tot / n, k, q))
     if best is None or sc < best:
         print(f'  저장(경판+필사본 {sc*100:.2f}%)', flush=True)
         best = sc; torch.save({'state': svm.state_dict(), 'arch': arch, 'chars': CH, 'H': SH}, SAVES)
     torch.save({'state': svm.state_dict(), 'opt': opt.state_dict(), 'sch': sch.state_dict(), 'ep': ep, 'best': best, 'log': logs, 'chars': CH, 'per': per}, CKP)
-    print(f'epoch {ep}  loss {tot/n:.3f}  경판 검증 {k*100:.2f}%  필사본 {q*100:.2f}%  언간 {e*100:.2f}%  {time.time()-t0:.0f}s', flush=True)
+    print(f'epoch {ep}  loss {tot/n:.3f}  경판 검증 {k*100:.2f}%  필사본 {q*100:.2f}%  {time.time()-t0:.0f}s', flush=True)
 
 # ---------------- 5) 시험: v2(지금 사이트)와 나란히 ----------------
 svm.load_state_dict(torch.load(SAVES, map_location=DEV, weights_only=False)['state'])
-k, q, e = val_s(svm)
+k, q = val_s(svm)
 from rapidfuzz.distance import Levenshtein as Lv
 os.environ['BANGAKBON_NO_MAIN'] = '1'
 B = {'__name__': 'bulk'}; exec(requests.get(RAW + 'bulk_ocr.py', timeout=60).text, B)
@@ -202,11 +199,11 @@ def geum(read_face):
         p = min(op.src_pos, len(own_) - 1); err[own_[p] >= 36] += 1
     return err[True] / nn_[True]
 sm = random.Random(1).sample(AHte, min(800, len(AHte)))
-R = {TAG1: {'경판 검증': k, '필사본': q, '언간': e}}
+R = {TAG1: {'경판 검증': k, '필사본': q}}
 R[TAG1]['심청전'] = cer(read_s(svm, [p for p, _ in sm]), [t for _, t in sm]); R[TAG1]['금향'] = geum(lambda crops: read_s(svm, crops))
 svm.load_state_dict(torch.load(SV_CMP, map_location=DEV, weights_only=False)['state'])
-c0 = val_s(svm); R[TAG0] = {'경판 검증': c0[0], '필사본': c0[1], '언간': c0[2]}
+c0 = val_s(svm); R[TAG0] = {'경판 검증': c0[0], '필사본': c0[1]}
 R[TAG0]['심청전'] = cer(read_s(svm, [p for p, _ in sm]), [t for _, t in sm]); R[TAG0]['금향'] = geum(lambda crops: read_s(svm, crops))
 print(f'\n[언어 모델 없이 글자 오류율]   출발({TAG0})   새로 배움({TAG1})')
-for kk in ('경판 검증', '금향', '심청전', '필사본', '언간'): print(f'  {kk:8s} {R[TAG0][kk]*100:8.2f}%  {R[TAG1][kk]*100:8.2f}%')
+for kk in ('경판 검증', '금향', '심청전', '필사본'): print(f'  {kk:8s} {R[TAG0][kk]*100:8.2f}%  {R[TAG1][kk]*100:8.2f}%')
 json.dump({'result': R, 'log': logs, 'n_pilsa': len(PALL), 'n_pilsa_all': len(ALL)}, open(ROOT + f'/기록/result_svtrv2_{SV_TAG}.json', 'w'), ensure_ascii=False)

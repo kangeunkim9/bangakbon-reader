@@ -3,7 +3,8 @@
 #   EV_PAGES(기본 12): 작품마다 고르게 뽑아 읽을 원문 면(사진·PDF 쪽) 수. 표지·끝 면은 빼고 고른다.
 # 하는 일
 #   1) 드라이브 '8_검증용_작품' 아래에서 아래 WORKS 번호의 작품 폴더를 찾는다(완성본·보완 필요 어디든).
-#   2) 뽑은 면을 사이트와 같은 방식으로 나누고(펼친 면 나누기, 행 나누기) 두 모델로 똑같은 행 그림을 읽는다(언어 모델 보정 없이).
+#   2) 뽑은 면을 사이트와 같은 방식으로 나누고(펼친 면 나누기, 행 나누기) 두 모델로 똑같은 행 그림을 읽는다.
+#      EV_LM(기본 True)이면 사이트 기본 언어 모델 보정(0.3, 1.0)을 켠 판독도 함께 채점한다.
 #      표지·빈 면 거르기와 가장자리 잡행 빼기는 첫 모델(EV_A)의 판독으로 정하고 두 모델에 똑같이 쓴다.
 #   3) 면마다 판독문이 작품 정답 어디에 해당하는지 찾아(앞뒤가 자유로운 편집 거리 정렬) 그 구간과 글자 오류율을 잰다.
 #      구간은 첫 모델로 정하고, 두 모델 모두 같은 구간과 비교한다. 첫 모델 오류율이 40%를 넘는 면은 정답에 없는 면으로 보고 뺀다.
@@ -14,7 +15,8 @@ import numpy as np
 RAWG = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
 ROOT = '/content/drive/MyDrive/방각본_판독기'
 nfc = lambda s: unicodedata.normalize('NFC', s)
-EV_A = globals().get('EV_A', 'p4'); EV_B = globals().get('EV_B', 'p5'); EV_PAGES = globals().get('EV_PAGES', 12)
+EV_A = globals().get('EV_A', 'p4'); EV_B = globals().get('EV_B', 'p5'); EV_PAGES = globals().get('EV_PAGES', 12); EV_LM = globals().get('EV_LM', True)
+KEYS = [EV_A, EV_B] + ([EV_A + '+LM', EV_B + '+LM'] if EV_LM else [])
 
 # 묶음별 작품 번호(검증용_작품_목록 시트의 폴더 번호). 학습에 쓴 판본은 넣지 않는다.
 WORKS = {
@@ -40,7 +42,7 @@ def run_model(E, crops):
             pr = E['svm'](torch.from_numpy(E['prep_s'](cr))[None].to(DEV)).float()[0]
             lp = torch.log(pr.clamp_min(1e-9)).cpu().numpy()
             k = lp.argmax(-1); m = lp.max(-1)
-            out.append((E['greedy'](lp), float(np.exp(m[k > 0]).mean()) if (k > 0).any() else 0.0))
+            out.append((E['greedy'](lp), float(np.exp(m[k > 0]).mean()) if (k > 0).any() else 0.0, lp))
     return out
 
 def face_texts(im):
@@ -49,7 +51,7 @@ def face_texts(im):
     except Exception: return None
     if len(cols) < 6: return None
     crops = [im.crop((max(0, a - 3), t, c + 3, bt)) for a, c in cols]
-    ra = run_model(EA, crops); txt = [x for x, _ in ra]; conf = [c for _, c in ra]
+    ra = run_model(EA, crops); txt = [x[0] for x in ra]; conf = [x[1] for x in ra]
     nn, rm = len(txt), set()
     for k in range(min(2, nn)):
         if not junk(txt[k], conf[k]): break
@@ -61,7 +63,10 @@ def face_texts(im):
     lens = [len(B['G'](txt[k])) for k in keep]
     if not keep or all(x < 3 for x in lens[:6]) or float(np.median(lens)) < 8 or np.mean(conf) < 0.55: return None
     rb = run_model(EB, [crops[k] for k in keep])
-    return [txt[k] for k in keep], [x for x, _ in rb]
+    out = {EV_A: [txt[k] for k in keep], EV_B: [x[0] for x in rb]}
+    if EV_LM:   # 사이트 기본 보정(0.3, 1.0)과 같은 빔 탐색
+        out[EV_A + '+LM'] = [EA['beam'](ra[k][2]) for k in keep]; out[EV_B + '+LM'] = [EB['beam'](x[2]) for x in rb]
+    return out
 
 def locate(O, Gi):
     """O(판독 글자 번호 목록)가 정답 Gi(글자 번호 배열) 어디에 가장 잘 맞는지: 앞뒤가 자유로운 편집 거리. (시작, 끝, 거리)"""
@@ -105,18 +110,19 @@ def eval_work(n, group):
         for im, side, _ in split(g):
             r = face_texts(B['norm_width'](im))
             if not r: continue
-            ta, tb = r; A = [x for s in ta for x in toks(s)]; Bt = [x for s in tb for x in toks(s)]
+            T = {k: [x for s in v for x in toks(s)] for k, v in r.items()}; A = T[EV_A]
             if len(A) < 20: continue
             s, e, d = locate([vocab.get(x, -1) for x in A], Gi)
             ref = GT[s:e]; L = max(1, len(ref))
-            ea = Lv.distance(A, ref); eb = Lv.distance(Bt, ref)
-            rows.append({'면': pname + (' ' + side if side else ''), '정답 글자': len(ref), EV_A: ea, EV_B: eb, '정답에 없음': ea / L > 0.4})
+            row = {'면': pname + (' ' + side if side else ''), '정답 글자': len(ref)}
+            for k in KEYS: row[k] = Lv.distance(T[k], ref)
+            row['정답에 없음'] = row[EV_A] / L > 0.4; rows.append(row)
     ok = [r for r in rows if not r['정답에 없음']]
     n_ref = sum(r['정답 글자'] for r in ok)
     res = {'번호': n, '작품': name, '묶음': group, '읽은 면': len(rows), '채점 면': len(ok), '정답 글자': n_ref,
-           EV_A: round(100 * sum(r[EV_A] for r in ok) / max(1, n_ref), 2), EV_B: round(100 * sum(r[EV_B] for r in ok) / max(1, n_ref), 2),
+           **{k: round(100 * sum(r[k] for r in ok) / max(1, n_ref), 2) for k in KEYS},
            '뺀 면': [r['면'] for r in rows if r['정답에 없음']], '면별': rows, '걸린 초': round(time.time() - t0)}
-    print(f'[{group}] {name}: 면 {len(ok)}/{len(rows)}, 정답 {n_ref}자  {EV_A} {res[EV_A]:.2f}%  {EV_B} {res[EV_B]:.2f}%  ({res["걸린 초"]}초)', flush=True)
+    print(f'[{group}] {name}: 면 {len(ok)}/{len(rows)}, 정답 {n_ref}자  ' + '  '.join(f'{k} {res[k]:.2f}%' for k in KEYS) + f'  ({res["걸린 초"]}초)', flush=True)
     return res
 
 if True:   # 셀에서 exec로 바로 돈다
@@ -128,20 +134,24 @@ if True:   # 셀에서 exec로 바로 돈다
                 if r: R.append(r)
             except Exception as ex:
                 print(f'[{n}] 실패: {ex}', flush=True)
-    print(f'\n[묶음별 글자 오류율, 언어 모델 보정 없이]   {EV_A}   {EV_B}   (작품 수, 채점 글자)')
+    print('\n[묶음별 글자 오류율] 글자 가중 / 작품 평균 / 작품별로 첫 모델보다 나은 작품 수')
     SUM = {}
     for grp in WORKS:
-        rs = [r for r in R if r['묶음'] == grp and r['정답 글자'] > 0]
+        rs = [r for r in R if r['묶음'] == grp and r['정답 글자'] > 0 and r[EV_A] < 15]   # 정답 판본이 어긋난 작품(15% 넘음)은 묶음 합계에서 뺀다
         if not rs: continue
-        na = sum(r[EV_A] * r['정답 글자'] for r in rs) / sum(r['정답 글자'] for r in rs)
-        nb = sum(r[EV_B] * r['정답 글자'] for r in rs) / sum(r['정답 글자'] for r in rs)
-        ma = sum(r[EV_A] for r in rs) / len(rs); mb = sum(r[EV_B] for r in rs) / len(rs)
-        SUM[grp] = {'작품 수': len(rs), '채점 글자': sum(r['정답 글자'] for r in rs), '글자 가중': [round(na, 2), round(nb, 2)], '작품 평균': [round(ma, 2), round(mb, 2)]}
-        print(f'  {grp:4s} 글자 가중 {na:6.2f}% {nb:6.2f}%   작품 평균 {ma:6.2f}% {mb:6.2f}%   ({len(rs)}작품, {SUM[grp]["채점 글자"]}자)', flush=True)
+        tot = sum(r['정답 글자'] for r in rs)
+        SUM[grp] = {'작품 수': len(rs), '채점 글자': tot, '뺀 작품': [r['작품'] for r in R if r['묶음'] == grp and r[EV_A] >= 15]}
+        for k in KEYS:
+            SUM[grp][k] = {'글자 가중': round(sum(r[k] * r['정답 글자'] for r in rs) / tot, 2), '작품 평균': round(sum(r[k] for r in rs) / len(rs), 2)}
+        print(f'  {grp} ({len(rs)}작품, {tot}자)', flush=True)
+        for k in KEYS:
+            ref = EV_A + '+LM' if k.endswith('+LM') else EV_A
+            win = sum(r[k] < r[ref] for r in rs); lose = sum(r[k] > r[ref] for r in rs)
+            print(f'    {k:8s} {SUM[grp][k]["글자 가중"]:6.2f}%  {SUM[grp][k]["작품 평균"]:6.2f}%' + (f'   {ref}보다 나음 {win} / 못함 {lose}' if k != ref else ''), flush=True)
     os.makedirs(ROOT + '/기록', exist_ok=True)
-    out = ROOT + f'/기록/검증세트_{EV_A}_{EV_B}'
-    json.dump({'모델': [EV_A, EV_B], '작품마다 뽑은 면': EV_PAGES, '묶음': SUM, '작품': R}, open(out + '.json', 'w'), ensure_ascii=False, indent=1)
+    out = ROOT + f'/기록/검증세트_{EV_A}_{EV_B}' + ('_LM' if EV_LM else '')
+    json.dump({'모델': KEYS, '작품마다 뽑은 면': EV_PAGES, '묶음': SUM, '작품': R}, open(out + '.json', 'w'), ensure_ascii=False, indent=1)
     with open(out + '.tsv', 'w', encoding='utf-8') as f:
-        f.write(f'묶음\t번호\t작품\t채점 면\t뺀 면\t정답 글자\t{EV_A}\t{EV_B}\n')
-        for r in R: f.write(f"{r['묶음']}\t{r['번호']}\t{r['작품']}\t{r['채점 면']}\t{len(r['뺀 면'])}\t{r['정답 글자']}\t{r[EV_A]}\t{r[EV_B]}\n")
+        f.write('묶음\t번호\t작품\t채점 면\t뺀 면\t정답 글자\t' + '\t'.join(KEYS) + '\n')
+        for r in R: f.write(f"{r['묶음']}\t{r['번호']}\t{r['작품']}\t{r['채점 면']}\t{len(r['뺀 면'])}\t{r['정답 글자']}\t" + '\t'.join(str(r[k]) for k in KEYS) + '\n')
     print('저장', out + '.json / .tsv', flush=True)

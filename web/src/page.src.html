@@ -237,7 +237,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
       <span class="field kind">판본<span class="seg"><label><input type="radio" name="kind" value="bang" checked>방각본</label><label><input type="radio" name="kind" value="pilsa">필사본</label></span></span>
       <label class="field">시작 쪽<input type="number" id="p0" min="1" value="1"></label>
       <label class="field">끝 쪽 (0 = 끝까지)<input type="number" id="p1" min="0" value="0"></label>
-      <label class="check lmonly"><input type="checkbox" id="lm">언어 모델 보정(경판에 권함)</label>
+      <label class="check lmonly"><input type="checkbox" id="lm">언어 모델 보정</label>
       <button class="primary" id="go" disabled>판독 시작</button>
       <button id="stop" class="stopbtn" type="button" hidden>■ 판독 멈추기</button>
       <button id="trySample" type="button">예시 면으로 해 보기</button>
@@ -306,7 +306,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     <div>
       <h3>어떻게 읽나</h3>
       <p>면에서 테두리선을 지우고 세로 행을 자동으로 나눈 뒤, 행마다 판독 모델이 글자를 읽습니다. 판독문은 <b>한 줄이 판본 한 행</b>이고 오른쪽 행부터 차례로 놓입니다.</p>
-      <p class="lmonly">언어 모델 보정은 기본으로 꺼져 있습니다. 켜면 국어 역사 자료 말뭉치 2023에 전사된 방각본 29종 47권으로 만든 자모 7-gram(자모가 이어지는 빈도표)으로 애매한 글자를 고릅니다. 이 자료가 거의 경판이라서 경판에서는 오류가 크게 줄지만, 완판처럼 표기가 다른 판본에서는 원문의 '천'을 '쳔'으로 바꾸는 식으로 오히려 표기를 경판 쪽으로 끌고 갑니다. 경판을 읽을 때만 켜세요.</p>
+      <p class="lmonly">언어 모델 보정은 기본으로 꺼져 있습니다. 켜면 국어 역사 자료 말뭉치 2023에 전사된 방각본 29종 47권으로 만든 자모 7-gram(자모가 이어지는 빈도표)으로 애매한 글자를 고릅니다. 이 자료가 거의 경판이라서 경판에서는 오류가 크게 줄지만, 완판처럼 표기가 다른 판본에서는 원문의 '천'을 '쳔'으로 바꾸는 식으로 오히려 표기를 경판 쪽으로 끌고 갑니다. 경판을 읽을 때는 켜고, 완판은 끄는 편이 낫습니다. 필사본에서는 같은 빈도표를 약하게만 써서 경판 쪽 표기로 바꾸는 일을 줄였습니다. 학습에 쓰지 않은 필사본 6종에서 켜면 오류가 조금 줄었습니다(6.8% → 6.3%).</p>
     </div>
     <div>
       <h3>정확도</h3>
@@ -330,13 +330,14 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 <script>
 // 판독 모델. 되돌릴 때는 아래 USE를 M10으로 바꾼다. 주소 끝에 ?model=10을 붙이면 10차로 읽는다(비교용)
 const M10 = {model: ['model_v10_0.wasm','model_v10_1.wasm','model_v10_2.wasm','model_v10_3.wasm'], charset: 'charset_v10.json', fmt: 'crnn', approxMB: 47, label: '10차 모델'};
-const MSV = {model: [0,1,2,3,4,5,6,7,8].map(i=>`model_vsvtrp4_${i}.wasm`), charset: 'charset_v10.json', fmt: 'svtr', approxMB: 92, label: 'SVTRv2 모델'};   // OpenOCR SVTRv2(Apache-2.0)를 옛한글로 다시 학습, AI허브 필사본과 원문+정답 작품을 더 배운 판(p4)
+const MSV = {model: [0,1,2,3,4,5,6,7,8].map(i=>`model_vsvtrp5_${i}.wasm`), charset: 'charset_v10.json', fmt: 'svtr', approxMB: 92, label: 'SVTRv2 모델'};   // OpenOCR SVTRv2(Apache-2.0)를 옛한글로 다시 학습, AI허브 필사본과 원문+정답 작품(장서각 필사본 6종 더함)을 더 배운 판(p5)
 const USE = new URLSearchParams(location.search).get('model')==='10' ? M10 : MSV;
 const CFG = {
   ...USE, modelLabel: USE.label,
   // 필사본을 고르면 이 모델과 휜 행 나누기를 쓴다
   pilsa: {...USE, modelLabel: USE.label+'(필사본)',
-    layout: ['ndl_layout_0.wasm','ndl_layout_1.wasm','ndl_layout_2.wasm','ndl_layout_3.wasm','ndl_layout_4.wasm'], layoutMB: 40},   // 행 찾기: NDLOCR-Lite(일본 국립국회도서관, CC BY 4.0)의 DEIMv2 모델
+    layout: ['ndl_layout_0.wasm','ndl_layout_1.wasm','ndl_layout_2.wasm','ndl_layout_3.wasm','ndl_layout_4.wasm'], layoutMB: 40,   // 행 찾기: NDLOCR-Lite(일본 국립국회도서관, CC BY 4.0)의 DEIMv2 모델
+    lmAB: [0.1, 0.3]},   // 필사본은 언어 모델(경판 말뭉치)을 약하게 건다. 필사본 6종 검증에서 고른 값(사이트 기본 0.3, 1.0보다 6종 모두 나음)
   lm: 'lm7.gz.wasm', spacer: 'spacer.wasm', spacerVocab: 'spacer_vocab.json', pdfjs: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/',
   github: false, minConf: 0.85, lineConf: 0.97, inbox: '', issues: 'https://github.com/kangeunkim9/bangakbon-reader/issues/new'
 };
@@ -349,7 +350,7 @@ const state = { name:'', fileKey:'', file:null, pages:[], cur:0, running:false, 
 $('boxBtn').addEventListener('click',()=>{ state.showBox=!state.showBox; const b=$('boxBtn'); b.setAttribute('aria-pressed', String(state.showBox)); b.textContent = state.showBox ? '행 상자 숨기기' : '행 상자 보기'; $('facs').dataset.k=''; renderCurrent(); });
 const runLabel = ()=> (state.runKind==='pilsa' ? CFG.pilsa : CFG).modelLabel;
 const kindCfg = ()=> state.kind==='pilsa' ? CFG.pilsa : CFG;
-document.querySelectorAll('input[name=kind]').forEach(r=>r.addEventListener('change',()=>{ state.kind=r.value; if (r.checked && r.value==='pilsa') $('lm').checked=false; }));
+document.querySelectorAll('input[name=kind]').forEach(r=>r.addEventListener('change',()=>{ state.kind=r.value; }));
 
 // ---------- 엔진 내려받기 ----------
 async function fetchBytes(url, onBytes){
@@ -572,7 +573,7 @@ async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판
         const one=async(k)=>{
           const p=prepCol(g,seg,k);
           const tl=performance.now(); const {y,T,C}=await eng.run(p.data,p.shape); lineMs.push((performance.now()-tl)/eng.par);
-          const lp=KP.logSoftmax(y,T,C); const text = useLM ? KP.beam(lp,T,C,eng.cs,eng.LM) : KP.greedy(lp,T,C,eng.cs);
+          const lp=KP.logSoftmax(y,T,C); const ab = state.runKind==='pilsa' && CFG.pilsa.lmAB || []; const text = useLM ? KP.beam(lp,T,C,eng.cs,eng.LM,...ab) : KP.greedy(lp,T,C,eng.cs);
           let sm=0, nn=0; for (let t=0;t<T;t++){ let m=-Infinity, kk=0; for (let c=0;c<C;c++) if (lp[t*C+c]>m){ m=lp[t*C+c]; kk=c; } if (kk){ sm+=Math.exp(m); nn++; } }
           res[k]={text, conf:nn?sm/nn:0}; got++;
           const per = median(lineMs)/1000, remainPages = Math.max(0,(state.total||1)-done-1);

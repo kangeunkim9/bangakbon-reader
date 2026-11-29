@@ -53,6 +53,7 @@ button,.btn{font:500 .9rem var(--f-ui);border-radius:var(--r);border:1px solid v
 button:hover,.btn:hover{border-color:var(--accent)}
 button:focus-visible,.btn:focus-within,input:focus-visible,[contenteditable]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button.stopbtn{background:var(--warn);color:var(--bg);border-color:var(--warn);font-weight:700}
 button:disabled{opacity:.5;cursor:default}
 /* 입력 띠 */
 .teach{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;background:var(--accent-soft);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-bottom:16px}
@@ -238,7 +239,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
       <label class="field">끝 쪽 (0 = 끝까지)<input type="number" id="p1" min="0" value="0"></label>
       <label class="check lmonly"><input type="checkbox" id="lm">언어 모델 보정(경판에 권함)</label>
       <button class="primary" id="go" disabled>판독 시작</button>
-      <button id="stop" hidden>멈추기</button>
+      <button id="stop" class="stopbtn" type="button" hidden>■ 판독 멈추기</button>
       <button id="trySample" type="button">예시 면으로 해 보기</button>
     </div>
     <div class="status">
@@ -1006,10 +1007,11 @@ async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판
   if (!state.file || state.running) return;
   const useLM = only ? !!state.useLM : $('lm').checked; if (!only){ state.runKind = state.kind; state.splitAt = {}; state.force = {}; }
   let ins = -1;   // 한 쪽만 다시 읽을 때(두 면 나눈 곳을 고친 뒤) 그 쪽이 있던 자리
-  state.running=true; state.stop=false; $('go').disabled=true; $('stop').hidden=false;
-  const prevPages = state.pages, prevName = state.name;
+  state.running=true; state.stop=false; $('go').disabled=true; $('stop').hidden=false; $('stop').disabled=false;
+  const prevPages = state.pages, prevName = state.name, runFile = state.file;
   try {
     let eng = state.imp ? null : await loadEngine(useLM);   // 미리 판독한 결과만 띄울 때는 엔진을 받지 않는다
+    if (state.stop){ setMsg('판독을 멈췄습니다. 파일을 다시 고르고 판독 시작을 누르세요.'); return; }   // 엔진을 받는 동안 멈추기를 눌렀으면 읽지 않고 끝낸다
     if (only){ ins = state.pages.findIndex(p=>p.no===only); if (ins<0) ins=state.pages.length; state.pages = state.pages.filter(p=>p.no!==only); }
     else { state.pages=[]; state.name=state.file.srcName||state.file.name.replace(/\.[^.]+$/,''); state.fileKey=fnv(state.file.name+'|'+state.file.size); state.cur=0; state.useLM=useLM; }
     renderPages();
@@ -1100,7 +1102,8 @@ async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판
   } catch(e){
     console.error(e); setMsg('판독하지 못했습니다: '+(e.message||e)+' 파일이 PDF·JPG·PNG인지 확인하고 다시 시도하세요.', true);
     if (!state.pages.length){ state.pages=prevPages; state.name=prevName; renderAll(); }
-  } finally { state.running=false; $('go').disabled=!state.file; $('stop').hidden=true; renderTrain(); }
+  } finally { state.running=false; $('go').disabled=!state.file; $('stop').hidden=true; renderTrain();
+    if (state.file!==runFile) setMsg(`읽던 파일을 멈췄습니다. 새로 고른 ${state.file.name}은 판독 시작을 누르면 읽습니다.`); }
 }
 const idle = ()=>new Promise(r=>setTimeout(r,0));
 // 두 면 나눈 곳 고치기: 펼친 사진 위에 세로선을 끌어 옮기고, 그 쪽을 다시 읽는다
@@ -1163,6 +1166,7 @@ async function* halves(gen){ for await (const [no,g] of gen){
   const parts = fx===undefined ? (state.runKind==='pilsa' ? KP.splitSpreadPaper(g) : KP.splitSpread(g)) : fx<=0 ? [g] : [cropX(g,fx,g.w), cropX(g,0,fx)];
   let lb=null;   // 필사본: 펼친 사진 전체에서 행 상자를 먼저 찾고, 면마다 나눠 준다
   if (state.runKind==='pilsa' && CFG.pilsa.layout && !state.stop){ try { setMsg(`${no}쪽 행 찾는 중…`); await idle(); lb=await layoutBoxes(g); } catch(e){ console.warn('행 찾기 모델을 쓰지 못해 기본 방식으로 나눕니다:', e); lb=null; } }
+  if (state.stop) return;
   const pick=(x0,x1)=> lb ? lb.filter(b=>{ const c=(b[0]+b[2])/2; return c>=x0 && c<x1; }).map(b=>[b[0]-x0,b[1],b[2]-x0,b[3]]) : null;
   if (parts.length<2) yield [no,g,'',null,{split:null, srcW:g.w, lboxes:pick(0,g.w)}];
   else { const x=g.w-parts[0].w; yield [no,parts[0],'오른쪽',null,{split:[x,g.w], srcW:g.w, lboxes:pick(x,g.w)}]; yield [no,parts[1],'왼쪽',null,{split:[0,x], srcW:g.w, lboxes:pick(0,x)}]; } } }
@@ -1650,7 +1654,8 @@ async function pickFiles(fs){
     if (state.imp.src && state.file && !state.file.name.replace(/\.pdf$/i,'').includes(String(state.imp.src).replace(/\.pdf$/i,'').slice(-12))) setMsg(`결과 파일은 「${state.imp.src}」의 것입니다. 넣은 PDF가 같은 책인지 확인해 주세요.`, true);
   }
 }
-function pick(f){ if (!f) return; if (!f.srcPage) state.commons=''; else state.imp=null; setTimeout(()=>{ if (!state.imp && !f.srcPage) offerResume(f); },0); state.file=f; $('fname').textContent=f.name+' · '+(f.size/1e6).toFixed(1)+'MB'; $('go').disabled=state.running; setMsg('준비됐습니다. 쪽 범위를 확인하고 판독 시작을 누르세요.'); }
+function pick(f){ if (!f) return; if (state.running && !f.srcPage){ state.stop=true; $('stop').disabled=true; }   // 읽는 중에 다른 파일을 고르면 읽던 것을 멈춘다
+  if (!f.srcPage) state.commons=''; else state.imp=null; setTimeout(()=>{ if (!state.imp && !f.srcPage) offerResume(f); },0); state.file=f; $('fname').textContent=f.name+' · '+(f.size/1e6).toFixed(1)+'MB'; $('go').disabled=state.running; setMsg('준비됐습니다. 쪽 범위를 확인하고 판독 시작을 누르세요.'); }
 $('file').addEventListener('change',e=>pickFiles(e.target.files));
 const drop=$('drop');
 ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.add('over'); }));
@@ -1790,7 +1795,7 @@ if (CFG.github && CFG.inbox) $('teach').hidden=false;
 // 주소로 특정 면 열기: ?f=File:...pdf&p=쪽&n=이름
 (()=>{ if (!CFG.github) return; const q=new URLSearchParams(location.search), f=q.get('f'), pg=+q.get('p');
   if (f && /^File:[^\/]+\.pdf$/i.test(f) && pg>0) setTimeout(()=>openCommons(f, (q.get('n')||f.replace(/^File:|\.pdf$/gi,'')).slice(0,40), pg), 300); })();
-$('trySample').onclick=async()=>{ if (state.running) return; try { const b=await (await fetch('sample.jpg')).blob(); state.imp=null; pick(new File([b],'금향졍긔 권하 21쪽.jpg',{type:'image/jpeg'})); run(); } catch(e){ setMsg('예시 면을 불러오지 못했습니다.', true); } }; $('stop').onclick=()=>{ state.stop=true; setMsg('지금 읽는 행까지 마치고 멈춥니다…'); };
+$('trySample').onclick=async()=>{ if (state.running) return; try { const b=await (await fetch('sample.jpg')).blob(); state.imp=null; pick(new File([b],'금향졍긔 권하 21쪽.jpg',{type:'image/jpeg'})); run(); } catch(e){ setMsg('예시 면을 불러오지 못했습니다.', true); } }; $('stop').onclick=()=>{ state.stop=true; $('stop').disabled=true; setMsg('멈추는 중입니다. 지금 읽던 행까지만 마치고 멈춥니다…'); };
 
 // ---------- 예시 면 ----------
 state.name = SAMPLE.name; state.useLM = !!CFG.lm;

@@ -12,9 +12,11 @@ os.environ.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True')   #
 # 셀에서 SV_ADD = True 로 주면 '짧은 추가 학습': 지금 사이트 모델(p1)에서 출발해, 새로 넣은 원문+정답 작품 행(book_lines)을
 # 에폭마다 모두 쓰고 기존 자료는 조금만 섞어(잊지 않게) 3에폭만 배운다. 결과는 svtrv2_model_p2.pt (사이트 모델은 안 건드림)
 SV_ADD = globals().get('SV_ADD', False)
-SV_TAG = 'p2' if SV_ADD else 'p1'; SV_EP = globals().get('SV_EP', 3 if SV_ADD else 6)
+# 결과 파일 이름은 SV_TAG(기본: 짧은 학습 p2, 처음부터 학습 p3). 사이트 모델 p1 파일은 덮어쓰지 않는다.
+SV_TAG = globals().get('SV_TAG', 'p2' if SV_ADD else 'p3'); SV_EP = globals().get('SV_EP', 3 if SV_ADD else 6)
 SV_INIT = '/content/drive/MyDrive/방각본_판독기/1_모델/' + ('svtrv2_model_p1.pt' if SV_ADD else 'svtrv2_model_v2.pt')
-TAG0, TAG1 = ('p1', 'p2') if SV_ADD else ('v2', 'p1')
+TAG0, TAG1 = 'p1', SV_TAG      # 끝 시험표는 지금 사이트 모델(p1)과 나란히
+SV_CMP = '/content/drive/MyDrive/방각본_판독기/1_모델/svtrv2_model_p1.pt'
 import requests
 RAW = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/'
 _src = requests.get(RAW + 'train_svtrv2.py', timeout=60).text
@@ -125,7 +127,7 @@ if os.path.exists(BL):
 def val_s(m):
     return (cer(read_s(m, [p for p, _ in KVA]), [t for _, t in KVA]), cer(read_s(m, [p for p, _ in PSV]), [t for _, t in PSV]),
             cer(read_s(m, [p for p, _ in EGV]), [t for _, t in EGV]))
-v0 = val_s(svm); print(f'출발점({TAG0})  경판 검증 {v0[0]*100:.2f}%  필사본 {v0[1]*100:.2f}%  언간 {v0[2]*100:.2f}%', flush=True)
+v0 = val_s(svm); print(f'출발점({os.path.basename(SV_INIT)[13:-3]})  경판 검증 {v0[0]*100:.2f}%  필사본 {v0[1]*100:.2f}%  언간 {v0[2]*100:.2f}%', flush=True)
 
 # ---------------- 4) 학습 (에폭마다 드라이브에 저장, 끊기면 이어서) ----------------
 EP = SV_EP; NAH = min(len(AHtr), 25000); NPS = min(len(PALL), 60000); REP_IN = 3; NKP = len(KTR); LR = 1.5e-4
@@ -200,9 +202,10 @@ def geum(read_face):
         p = min(op.src_pos, len(own_) - 1); err[own_[p] >= 36] += 1
     return err[True] / nn_[True]
 sm = random.Random(1).sample(AHte, min(800, len(AHte)))
-R = {TAG0: {'경판 검증': v0[0], '필사본': v0[1], '언간': v0[2]}, TAG1: {'경판 검증': k, '필사본': q, '언간': e}}
+R = {TAG1: {'경판 검증': k, '필사본': q, '언간': e}}
 R[TAG1]['심청전'] = cer(read_s(svm, [p for p, _ in sm]), [t for _, t in sm]); R[TAG1]['금향'] = geum(lambda crops: read_s(svm, crops))
-svm.load_state_dict(torch.load(SV_INIT, map_location=DEV, weights_only=False)['state'])
+svm.load_state_dict(torch.load(SV_CMP, map_location=DEV, weights_only=False)['state'])
+c0 = val_s(svm); R[TAG0] = {'경판 검증': c0[0], '필사본': c0[1], '언간': c0[2]}
 R[TAG0]['심청전'] = cer(read_s(svm, [p for p, _ in sm]), [t for _, t in sm]); R[TAG0]['금향'] = geum(lambda crops: read_s(svm, crops))
 print(f'\n[언어 모델 없이 글자 오류율]   출발({TAG0})   새로 배움({TAG1})')
 for kk in ('경판 검증', '금향', '심청전', '필사본', '언간'): print(f'  {kk:8s} {R[TAG0][kk]*100:8.2f}%  {R[TAG1][kk]*100:8.2f}%')

@@ -161,8 +161,10 @@ for ep in range(ep0, EP + 1):
         if sch.last_epoch + 1 < steps: sch.step()
         tot += loss.item(); n += 1
         if n % 1000 == 0: print(f'  {ep}에폭 {n}걸음 loss {tot/n:.3f} {time.time()-t0:.0f}s', flush=True)
-    k, q, e = val_s(svm); sc = k + q + e; logs.append((ep, tot / n, k, q, e))
+    # 저장 기준: 사이트에서 중요한 경판 검증 + 필사본 오류율 합(언간은 숫자가 커서 합에 넣으면 언간에 끌려 고르게 됨, 기록만 함)
+    k, q, e = val_s(svm); sc = k + q; logs.append((ep, tot / n, k, q, e))
     if best is None or sc < best:
+        print(f'  저장(경판+필사본 {sc*100:.2f}%)', flush=True)
         best = sc; torch.save({'state': svm.state_dict(), 'arch': arch, 'chars': CH, 'H': SH}, SAVES)
     torch.save({'state': svm.state_dict(), 'opt': opt.state_dict(), 'sch': sch.state_dict(), 'ep': ep, 'best': best, 'log': logs, 'chars': CH, 'per': per}, CKP)
     print(f'epoch {ep}  loss {tot/n:.3f}  경판 검증 {k*100:.2f}%  필사본 {q*100:.2f}%  언간 {e*100:.2f}%  {time.time()-t0:.0f}s', flush=True)

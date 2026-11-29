@@ -16,8 +16,9 @@ SV_ADD = globals().get('SV_ADD', False)
 SV_TAG = globals().get('SV_TAG', 'p2' if SV_ADD else 'p3'); SV_EP = globals().get('SV_EP', 3 if SV_ADD else 6)
 # SV_FROM='p3'처럼 주면 그 모델에서 이어서 배운다(예: SV_FROM='p3'; SV_TAG='p4'; SV_EP=4; SV_LR=5e-5)
 SV_INIT = '/content/drive/MyDrive/방각본_판독기/1_모델/svtrv2_model_' + globals().get('SV_FROM', 'p1' if SV_ADD else 'v2') + '.pt'
-TAG0, TAG1 = 'p1', SV_TAG      # 끝 시험표는 지금 사이트 모델(p1)과 나란히
-SV_CMP = '/content/drive/MyDrive/방각본_판독기/1_모델/svtrv2_model_p1.pt'
+# 끝 시험표는 지금 사이트 모델과 나란히 놓는다. 사이트 모델이 바뀌면 셀에서 SV_BASE='p4'처럼 준다(기본 p1).
+TAG0, TAG1 = globals().get('SV_BASE', 'p1'), SV_TAG
+SV_CMP = '/content/drive/MyDrive/방각본_판독기/1_모델/svtrv2_model_' + TAG0 + '.pt'
 import requests
 RAW = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/'
 _src = requests.get(RAW + 'train_svtrv2.py', timeout=60).text
@@ -92,8 +93,9 @@ def _book_work(b):
     if not m: return (nfc(b), '필사본')
     return (re.sub(r'\d+$', '', m.group(2)), '필사본' if m.group(1) == '필사본' else '판본')
 # 여러 권짜리 검증 작품은 검증에 쓸 권만 학습에서 뺀다(정답이 작품 전체라도 검증은 몇 권만 하면 충분하다).
-# 완월회맹연(장서각 K4-6834, 180책): AI허브 필사본에 179책이 들어 있어 통째로 빼면 11만 행이 사라진다. 권1~3만 검증용으로 남긴다.
-VAL_VOLS = {'완월회맹연': {1, 2, 3}}
+# 완월회맹연(장서각 K4-6834, 180책): AI허브 필사본에 179책이 들어 있다. 검증용 목록에는 있지만 받기로 한 권1~10을
+# 모두 학습에 쓰기로 했으므로(2026-11-29) 검증용으로 남기는 권 없이 전부 학습에 넣는다.
+VAL_VOLS = {'완월회맹연': set()}
 def _vol(b):
     m = re.match(r'필사본_\d+_[^_]+_\D+?(\d+)(?:_\d+)?$', nfc(b))
     return int(m.group(1)) if m else None

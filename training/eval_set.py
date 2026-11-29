@@ -36,6 +36,17 @@ def _load(tag):
     exec(_src.replace("'/1_모델/svtrv2_model_p1.pt'", f"'/1_모델/svtrv2_model_{tag}.pt'"), E)
     return E
 EA = _load(EV_A); EB = _load(EV_B)
+# EV_LMFILE: 채점에만 쓰는 언어 모델(검증 작품을 뺀 판). 기본은 드라이브 4_말뭉치_비공개/lm7_eval.gz, 없으면 사이트 언어 모델
+# EV_LMFILE=''이면 사이트 언어 모델(lm7.gz.wasm, 검증 작품 일부가 들어 있음)을 그대로 쓴다
+EV_LMFILE = globals().get('EV_LMFILE', ROOT + '/4_말뭉치_비공개/lm7_eval.gz')
+if EV_LMFILE and os.path.exists(EV_LMFILE):
+    import gzip
+    _lm = json.loads(gzip.decompress(open(EV_LMFILE, 'rb').read()))
+    for _E in (EA, EB):
+        _E['G']['CTX'], _E['G']['V'], _E['G']['N'] = _lm['ctx'], _lm['V'], _lm['N']; _E['G']['MEMO'].clear()
+    print('채점용 언어 모델:', EV_LMFILE, len(_lm['ctx']), flush=True)
+else:
+    print('채점용 언어 모델: 사이트 것(lm7.gz.wasm)', flush=True)
 B, torch, DEV, Lv, toks = EA['B'], EA['torch'], EA['DEV'], EA['Lv'], EA['toks']
 junk = EA['junk']
 
@@ -154,7 +165,7 @@ if True:   # 셀에서 exec로 바로 돈다
             win = sum(r[k] < r[ref] for r in rs); lose = sum(r[k] > r[ref] for r in rs)
             print(f'    {k:8s} {SUM[grp][k]["글자 가중"]:6.2f}%  {SUM[grp][k]["작품 평균"]:6.2f}%' + (f'   {ref}보다 나음 {win} / 못함 {lose}' if k != ref else ''), flush=True)
     os.makedirs(ROOT + '/기록', exist_ok=True)
-    out = ROOT + f'/기록/검증세트_{EV_A}_{EV_B}' + ('_LM' if EV_LM else '') + ('_세기' if EV_AB else '')
+    out = ROOT + f'/기록/검증세트_{EV_A}_{EV_B}' + ('_LM' if EV_LM else '') + ('시험용' if EV_LM and EV_LMFILE and os.path.exists(EV_LMFILE) else '') + ('_세기' if EV_AB else '')
     json.dump({'모델': KEYS, '작품마다 뽑은 면': EV_PAGES, '묶음': SUM, '작품': R}, open(out + '.json', 'w'), ensure_ascii=False, indent=1)
     with open(out + '.tsv', 'w', encoding='utf-8') as f:
         f.write('묶음\t번호\t작품\t채점 면\t뺀 면\t정답 글자\t' + '\t'.join(KEYS) + '\n')

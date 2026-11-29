@@ -4,6 +4,7 @@
 # 하는 일
 #   1) 드라이브 '8_검증용_작품' 아래에서 아래 WORKS 번호의 작품 폴더를 찾는다(완성본·보완 필요 어디든).
 #   2) 뽑은 면을 사이트와 같은 방식으로 나누고(펼친 면 나누기, 행 나누기) 두 모델로 똑같은 행 그림을 읽는다.
+#      EV_AB=[(0.1, 0.3), ...]이면 둘째 모델을 그 세기들로도 읽는다. EV_GROUPS=['필사본']처럼 묶음을 고를 수 있다.
 #      EV_LM(기본 True)이면 사이트 기본 언어 모델 보정(0.3, 1.0)을 켠 판독도 함께 채점한다.
 #      표지·빈 면 거르기와 가장자리 잡행 빼기는 첫 모델(EV_A)의 판독으로 정하고 두 모델에 똑같이 쓴다.
 #   3) 면마다 판독문이 작품 정답 어디에 해당하는지 찾아(앞뒤가 자유로운 편집 거리 정렬) 그 구간과 글자 오류율을 잰다.
@@ -16,7 +17,9 @@ RAWG = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
 ROOT = '/content/drive/MyDrive/방각본_판독기'
 nfc = lambda s: unicodedata.normalize('NFC', s)
 EV_A = globals().get('EV_A', 'p4'); EV_B = globals().get('EV_B', 'p5'); EV_PAGES = globals().get('EV_PAGES', 12); EV_LM = globals().get('EV_LM', True)
-KEYS = [EV_A, EV_B] + ([EV_A + '+LM', EV_B + '+LM'] if EV_LM else [])
+# EV_AB: 둘째 모델(EV_B)만 언어 모델 세기를 여러 값으로 읽어 본다. [(alpha, beta), ...]
+EV_AB = globals().get('EV_AB', [])
+KEYS = [EV_A, EV_B] + ([EV_A + '+LM', EV_B + '+LM'] if EV_LM else []) + [f'{EV_B}+a{a}b{b}' for a, b in EV_AB]
 
 # 묶음별 작품 번호(검증용_작품_목록 시트의 폴더 번호). 학습에 쓴 판본은 넣지 않는다.
 WORKS = {
@@ -24,6 +27,7 @@ WORKS = {
     '완판': [15, 35, 36],
     '필사본': [110, 117, 149, 150, 96, 23],
 }
+if 'EV_GROUPS' in globals(): WORKS = {g: WORKS[g] for g in EV_GROUPS}
 
 _src = requests.get(RAWG + 'training/eval_book.py', timeout=60).text
 _src = _src[:_src.index('# ---- 완성본 한꺼번에 ----')]
@@ -66,6 +70,7 @@ def face_texts(im):
     out = {EV_A: [txt[k] for k in keep], EV_B: [x[0] for x in rb]}
     if EV_LM:   # 사이트 기본 보정(0.3, 1.0)과 같은 빔 탐색
         out[EV_A + '+LM'] = [EA['beam'](ra[k][2]) for k in keep]; out[EV_B + '+LM'] = [EB['beam'](x[2]) for x in rb]
+    for al, be in EV_AB: out[f'{EV_B}+a{al}b{be}'] = [EB['beam'](x[2], al, be) for x in rb]
     return out
 
 def locate(O, Gi):
@@ -145,11 +150,11 @@ if True:   # 셀에서 exec로 바로 돈다
             SUM[grp][k] = {'글자 가중': round(sum(r[k] * r['정답 글자'] for r in rs) / tot, 2), '작품 평균': round(sum(r[k] for r in rs) / len(rs), 2)}
         print(f'  {grp} ({len(rs)}작품, {tot}자)', flush=True)
         for k in KEYS:
-            ref = EV_A + '+LM' if k.endswith('+LM') else EV_A
+            ref = EV_A + '+LM' if k.endswith('+LM') else (EV_B if '+a' in k else EV_A)
             win = sum(r[k] < r[ref] for r in rs); lose = sum(r[k] > r[ref] for r in rs)
             print(f'    {k:8s} {SUM[grp][k]["글자 가중"]:6.2f}%  {SUM[grp][k]["작품 평균"]:6.2f}%' + (f'   {ref}보다 나음 {win} / 못함 {lose}' if k != ref else ''), flush=True)
     os.makedirs(ROOT + '/기록', exist_ok=True)
-    out = ROOT + f'/기록/검증세트_{EV_A}_{EV_B}' + ('_LM' if EV_LM else '')
+    out = ROOT + f'/기록/검증세트_{EV_A}_{EV_B}' + ('_LM' if EV_LM else '') + ('_세기' if EV_AB else '')
     json.dump({'모델': KEYS, '작품마다 뽑은 면': EV_PAGES, '묶음': SUM, '작품': R}, open(out + '.json', 'w'), ensure_ascii=False, indent=1)
     with open(out + '.tsv', 'w', encoding='utf-8') as f:
         f.write('묶음\t번호\t작품\t채점 면\t뺀 면\t정답 글자\t' + '\t'.join(KEYS) + '\n')

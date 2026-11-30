@@ -387,73 +387,74 @@ async function loadEngine(needLM){
   return state.eng;
 }
 
-// 판독기를 컴퓨터 코어 수에 맞춰(최대 6개) 워커로 띄워 행을 나눠 읽는다. 워커를 못 쓰면 한 개로 읽는다
-const WORKER_SRC = `let sess;
-onmessage = async (e) => { const m = e.data;
-  try {
-    if (m.type==='init'){ importScripts(m.ortUrl); ort.env.wasm.wasmPaths=m.wasmPaths; ort.env.wasm.numThreads=1; ort.env.wasm.proxy=false;
-      sess = await ort.InferenceSession.create(new Uint8Array(m.model), {executionProviders:['wasm']}); postMessage({type:'ready'}); }
-    else if (m.type==='run'){ const out = await sess.run({x:new ort.Tensor('float32', m.data, m.shape)});
-      const y = out.y.data.slice(); postMessage({type:'done', id:m.id, y, T:out.y.dims[1], C:out.y.dims[2]}, [y.buffer]); }
-  } catch(err){ postMessage({type:'error', id:m.id, msg:String((err&&err.message)||err)}); }
-};`;
-// 그래픽 카드(WebGPU)를 쓸 수 있으면 워커 하나에서 그래픽 카드로 읽는다. 안 되면 아래 CPU 워커로 읽는다. ?cpu를 붙이면 CPU로만 읽는다
-const GPU_WORKER_SRC = `let sess, q=Promise.resolve();
+// 판독기를 컴퓨터 코어 수에 맞춰(최대 6개) CPU 워커로 띄우고, 그래픽 카드(WebGPU)가 있으면 함께 띄워 행을 나눠 읽는다.
+// 워커마다 시험 삼아 한 행을 읽어 걸린 시간을 재고, 빠른 쪽에 행을 더 많이 맡긴다. 화면을 그리는 자리에서는 되도록 읽지 않는다(읽는 동안 화면이 멈추므로)
+const WORKER_SRC = `let sess, q=Promise.resolve();
 onmessage = (e) => { const m = e.data;
   q = q.then(async()=>{ try {
     if (m.type==='init'){ importScripts(m.ortUrl); ort.env.wasm.wasmPaths=m.wasmPaths; ort.env.wasm.numThreads=1; ort.env.wasm.proxy=false;
-      sess = await ort.InferenceSession.create(new Uint8Array(m.model), {executionProviders:['webgpu']});
-      const px={x:new ort.Tensor('float32', new Float32Array(m.probe.reduce((a,b)=>a*b,1)).fill(1), m.probe)};
-      await sess.run(px); const t=performance.now(); await sess.run(px); postMessage({type:'ready', ms:performance.now()-t}); }
+      sess = await ort.InferenceSession.create(new Uint8Array(m.model), {executionProviders:[m.ep]});
+      let ms=0; if (m.probe){ const px={x:new ort.Tensor('float32', new Float32Array(m.probe.reduce((a,b)=>a*b,1)).fill(1), m.probe)};
+        await sess.run(px); const t=performance.now(); await sess.run(px); ms=performance.now()-t; }
+      postMessage({type:'ready', ms}); }
     else if (m.type==='run'){ const out = await sess.run({x:new ort.Tensor('float32', m.data, m.shape)});
       const y = Float32Array.from(out.y.data); postMessage({type:'done', id:m.id, y, T:out.y.dims[1], C:out.y.dims[2]}, [y.buffer]); }
   } catch(err){ postMessage({type:'error', id:m.id, msg:String((err&&err.message)||err)}); } });
 };`;
 // 그래픽 카드용은 요즘 크롬에 맞는 새 판(1.20.1)을 쓴다. 엔진 파일도 같은 곳에서 받는다
 const ORT_GPU_DIR = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/', ORT_GPU_URL = ORT_GPU_DIR+'ort.webgpu.min.js';
-async function makeGpuRunner(buf, cs, wasmPaths){
-  if (!('gpu' in navigator) || new URLSearchParams(location.search).has('cpu') || typeof Worker==='undefined') return null;
+// 워커 하나를 띄워 준비되면 {w, ms}를 돌려준다. 시간 안에 못 하면 실패
+function spawnWorker(url, init, limit){
+  return new Promise((res,rej)=>{ const w=new Worker(url); const to=setTimeout(()=>{ w.terminate(); rej(new Error('준비 시간 초과')); }, limit);
+    w.onmessage=(e)=>{ clearTimeout(to); if (e.data.type==='ready') res({w, ms:e.data.ms}); else { w.terminate(); rej(new Error(e.data.msg)); } };
+    w.onerror=(e)=>{ clearTimeout(to); w.terminate(); rej(new Error(e.message||'워커 오류')); };
+    w.postMessage(init); });
+}
+async function gpuWorker(url, buf, probe){
+  const qs=new URLSearchParams(location.search);
+  if (!('gpu' in navigator) || qs.has('cpu')) return null;
   try { if (!(await navigator.gpu.requestAdapter())) return null; } catch(e){ return null; }
-  const url = URL.createObjectURL(new Blob([GPU_WORKER_SRC], {type:'text/javascript'}));
-  const w = new Worker(url);
-  try {
-    await new Promise((res,rej)=>{ const to=setTimeout(()=>rej(new Error('그래픽 카드 준비 시간 초과')), 30000);
-      w.onmessage=(e)=>{ clearTimeout(to); if (e.data.type!=='ready') return rej(new Error(e.data.msg));
-        console.log('그래픽 카드 한 행 시험', Math.round(e.data.ms), 'ms');
-        e.data.ms>400 ? rej(new Error('그래픽 카드가 CPU보다 느림')) : res(); };
-      w.onerror=(e)=>{ clearTimeout(to); rej(new Error(e.message||'워커 오류')); };
-      w.postMessage({type:'init', ortUrl:ORT_GPU_URL, wasmPaths, model: buf.slice().buffer, probe: KP.FMT==='svtr'?[1,3,48,640]:[1,1,64,640]}); });
-  } catch(e){ console.warn('그래픽 카드로 읽지 못해 CPU로 읽습니다:', e); w.terminate(); return null; }
-  const wait = new Map(); let id=0;
-  w.onmessage=(e)=>{ const m=e.data, cb=wait.get(m.id); if (!cb) return; wait.delete(m.id); m.type==='done' ? cb.res({y:m.y, T:m.T, C:m.C}) : cb.rej(new Error(m.msg)); };
-  const run = (data, shape)=>new Promise((res,rej)=>{ const k=++id; wait.set(k,{res,rej}); const d=data.slice(); w.postMessage({type:'run', id:k, data:d, shape}, [d.buffer]); });
-  return {run, par:2, cs, dev:'gpu'};
+  try { const r = await spawnWorker(url, {type:'init', ep:'webgpu', ortUrl:ORT_GPU_URL, wasmPaths:ORT_GPU_DIR, model:buf.slice().buffer, probe}, 120000);
+    console.log('그래픽 카드 한 행 시험', Math.round(r.ms), 'ms'); return r; }
+  catch(e){ console.warn('그래픽 카드를 쓰지 못합니다:', e); return null; }
 }
 async function makeRunners(buf, cs){
-  const gpu = await makeGpuRunner(buf, cs, ORT_GPU_DIR);
-  if (gpu) return gpu;
-  const qn = +new URLSearchParams(location.search).get('workers');   // 시험용: ?workers=N
+  const qs = new URLSearchParams(location.search), qn = +qs.get('workers');   // 시험용: ?workers=N
   const n = qn>0 ? Math.min(8,qn) : Math.max(1, Math.min(6, Math.floor((navigator.hardwareConcurrency||2)*0.6)));   // 12코어 6개, 8코어 4개, 4코어 2개
-  if (n>=2 && typeof Worker!=='undefined'){
-    try {
-      const ortUrl = (document.querySelector('script[src*="ort.wasm"]')||{}).src;
-      const wasmPaths = new URL(ort.env.wasm.wasmPaths||'./', location.href).href;
-      const url = URL.createObjectURL(new Blob([WORKER_SRC], {type:'text/javascript'}));
-      const ws = await Promise.all(Array.from({length:n}, ()=>new Promise((res,rej)=>{
-        const w = new Worker(url); const to=setTimeout(()=>rej(new Error('워커 준비 시간 초과')), 60000);
-        w.onmessage = (e)=>{ if (e.data.type==='ready'){ clearTimeout(to); res(w); } else if (e.data.type==='error'){ clearTimeout(to); rej(new Error(e.data.msg)); } };
-        w.onerror = (e)=>{ clearTimeout(to); rej(new Error(e.message||'워커 오류')); };
-        w.postMessage({type:'init', ortUrl, wasmPaths, model: buf.slice().buffer});
-      })));
-      const wait = new Map(); let id=0; const busy = ws.map(()=>0);
-      ws.forEach((w,i)=>{ w.onmessage=(e)=>{ const m=e.data, cb=wait.get(m.id); if (!cb) return; wait.delete(m.id); busy[i]--; m.type==='done' ? cb.res({y:m.y, T:m.T, C:m.C}) : cb.rej(new Error(m.msg)); }; });
-      const run = (data, shape)=>new Promise((res,rej)=>{ let i=0; for (let k=1;k<ws.length;k++) if (busy[k]<busy[i]) i=k; busy[i]++; const k=++id; wait.set(k,{res,rej}); const d=data.slice(); ws[i].postMessage({type:'run', id:k, data:d, shape}, [d.buffer]); });
-      return {run, par:ws.length, cs, dev:'cpu'};
-    } catch(e){ console.warn('워커를 쓰지 못해 한 개로 읽습니다:', e); }
+  const probe = KP.FMT==='svtr'?[1,3,48,640]:[1,1,64,640];
+  const pool = [];
+  if (typeof Worker!=='undefined'){
+    const ortUrl = (document.querySelector('script[src*="ort.wasm"]')||{}).src;
+    const wasmPaths = new URL(ort.env.wasm.wasmPaths||'./', location.href).href;
+    const url = URL.createObjectURL(new Blob([WORKER_SRC], {type:'text/javascript'}));
+    // 엔진 파일을 먼저 한 번 받아 두면 워커들이 저마다 받느라 늦어지지 않는다
+    try { await (await fetch(wasmPaths+'ort-wasm-simd.wasm')).arrayBuffer(); } catch(e){}
+    const gpuP = gpuWorker(url, buf, probe);
+    // CPU 워커: 첫 워커만 시험 한 행을 읽어 속도를 잰다. 일부가 실패해도 된 것만 쓴다
+    const cpu = await Promise.allSettled(Array.from({length:n}, (_,k)=>spawnWorker(url, {type:'init', ep:'wasm', ortUrl, wasmPaths, model:buf.slice().buffer, probe: k===0?probe:null}, 180000)));
+    const ok = cpu.filter(r=>r.status==='fulfilled').map(r=>r.value);
+    cpu.filter(r=>r.status==='rejected').forEach(r=>console.warn('CPU 워커 하나를 쓰지 못합니다:', r.reason));
+    const cpuMs = (ok.find(r=>r.ms>0)||{}).ms || 0;
+    const eng = {cs, par:0, dev:'cpu', label:''};
+    const wait = new Map(); let id=0;
+    const add = (r)=>{ r.busy=0; r.w.onmessage=(e)=>{ const m=e.data, cb=wait.get(m.id); if (!cb) return; wait.delete(m.id); r.busy--; m.type==='done' ? cb.res({y:m.y, T:m.T, C:m.C}) : cb.rej(new Error(m.msg)); };
+      pool.push(r); const nc=pool.filter(x=>x.kind==='cpu').length, hasGpu=pool.some(x=>x.kind==='gpu');
+      eng.par = pool.reduce((a,x)=>a+x.cap,0); eng.dev = hasGpu?'gpu':'cpu'; eng.label = [hasGpu?'그래픽 카드':'', nc?`CPU ${nc}개`:''].filter(Boolean).join('와 ');
+      console.log('판독 엔진:', eng.label, pool.map(x=>x.kind+' '+Math.round(x.ms)+'ms').join(', ')); };
+    ok.forEach(r=>add({w:r.w, ms:cpuMs||1000, cap:1, kind:'cpu'}));
+    // 그래픽 카드는 준비되는 대로 끼워 넣는다(CPU로 먼저 읽기 시작). CPU 워커 하나보다 3배 넘게 느리면 쓰지 않는다
+    const takeGpu = (g)=>{ if (!g) return; if (!ok.length || !cpuMs || g.ms < cpuMs*3) add({w:g.w, ms:g.ms||1, cap:2, kind:'gpu'}); else { console.warn('그래픽 카드가 CPU보다 많이 느려 쓰지 않습니다', Math.round(g.ms), Math.round(cpuMs)); g.w.terminate(); } };
+    if (ok.length) gpuP.then(takeGpu); else takeGpu(await gpuP);
+    if (pool.length){
+      // 끝나기까지 걸릴 시간이 가장 짧은 워커에 맡긴다
+      eng.run = (data, shape)=>new Promise((res,rej)=>{ let best=pool[0], bv=Infinity; for (const r of pool){ const v=(Math.floor(r.busy/r.cap)+1)*r.ms; if (v<bv){ bv=v; best=r; } } best.busy++; const k=++id; wait.set(k,{res,rej}); const d=data.slice(); best.w.postMessage({type:'run', id:k, data:d, shape}, [d.buffer]); });
+      return eng;
+    }
   }
+  // 워커를 전혀 못 쓰는 브라우저에서만 화면 자리에서 읽는다
   const sess = await ort.InferenceSession.create(buf, {executionProviders:['wasm']});
   const run = async (data, shape)=>{ const out = await sess.run({x:new ort.Tensor('float32', data, shape)}); return {y:out.y.data, T:out.y.dims[1], C:out.y.dims[2]}; };
-  return {run, par:1, cs, sess, dev:'cpu'};
+  return {run, par:1, cs, sess, dev:'cpu', label:'CPU 1개(화면과 함께)'};
 }
 
 // ---------- 입력 읽기 ----------
@@ -584,7 +585,7 @@ async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판
           let sm=0, nn=0; for (let t=0;t<T;t++){ let m=-Infinity, kk=0; for (let c=0;c<C;c++) if (lp[t*C+c]>m){ m=lp[t*C+c]; kk=c; } if (kk){ sm+=Math.exp(m); nn++; } }
           res[k]={text, conf:nn?sm/nn:0}; got++;
           const per = median(lineMs)/1000, remainPages = Math.max(0,(state.total||1)-done-1);
-          setMsg(`${lab} ${got}/${n}행 판독 중 · 남은 시간 약 ${fmtTime(per*((n-got)+remainPages*n))}`);
+          setMsg(`${lab} ${got}/${n}행 판독 중 · 남은 시간 약 ${fmtTime(per*((n-got)+remainPages*n))} · ${eng.label||''}로 읽는 중`);
           setBar((done + got/n)/(state.total||1));
           // 앞에서부터 이어진 행까지만 화면에 넣는다
           let changed=false; while (P.lines.length<n && res[P.lines.length]){ const r=res[P.lines.length]; P.lines.push({text:r.text, orig:r.text}); (P.conf=P.conf||[]).push(r.conf); changed=true; }

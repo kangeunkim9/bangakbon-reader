@@ -35,7 +35,7 @@ def _load(tag):
     E = {'__name__': 'evset_' + tag}
     exec(_src.replace("'/1_모델/svtrv2_model_p1.pt'", f"'/1_모델/svtrv2_model_{tag}.pt'"), E)
     return E
-EA = _load(EV_A); EB = _load(EV_B)
+EA = _load(EV_A); EB = EA if EV_B == EV_A else _load(EV_B)   # 같은 모델이면 한 번만 올린다(메모리 적은 런타임)
 # EV_LMFILE: 채점에만 쓰는 언어 모델(검증 작품을 뺀 판). 기본은 드라이브 4_말뭉치_비공개/lm7_eval.gz, 없으면 사이트 언어 모델
 # EV_LMFILE=''이면 사이트 언어 모델(lm7.gz.wasm, 검증 작품 일부가 들어 있음)을 그대로 쓴다
 EV_LMFILE = globals().get('EV_LMFILE', ROOT + '/4_말뭉치_비공개/lm7_eval.gz')

@@ -1,7 +1,7 @@
 # 원문 이미지와 책 전체 정답(.txt)만 있는 작품을 행 단위 학습 자료로 만드는 스크립트(Colab).
 # 쓰는 법: python3 prep_book_lines.py [작품 폴더 ...]   또는 셀에서 exec(requests.get(RAW + 'training/prep_book_lines.py').text)
 #   폴더를 주지 않으면 드라이브 '2_학습용_행자료/작품_원문정답' 안의 작품 폴더를 모두 만든다.
-#   작품 폴더 꼴은 검증용 작품과 같다(맨 위 정답 .txt, 원문 PDF·이미지). 폴더 이름에 '필사본'이 있으면 필사본 방식으로 면을 나눈다.
+#   작품 폴더 꼴은 검증용 작품과 같다(맨 위 정답 .txt, 원문 PDF·이미지). 폴더 이름에 '필사본'이나 '판종미상'이 있으면 필사본 방식으로 면을 나눈다.
 #   이름이 '_'로 시작하는 하위 폴더(_빠진_원문 등)의 원문은 쓰지 않는다.
 # 하는 일
 #   1) 면을 고르게 골라(PB_MAXPAGES, 기본 160면. 여러 책짜리 큰 작품도 책마다 고르게 섞인다) 사이트와 같은 방식으로 행을 자르고
@@ -51,7 +51,7 @@ def locate(O, Gi):
 def book_lines(work):
     """작품 폴더 하나 → [(행 그림, 판독, 정답 조각, 오류율)]"""
     name = nfc(os.path.basename(work.rstrip('/')))
-    pilsa = '필사본' in name
+    pilsa = '필사본' in name or '판종미상' in name   # 판종미상(19 별주부전 등)은 필사본으로 본다
     gts = sorted((os.path.join(work, f) for f in os.listdir(work) if f.lower().endswith('.txt') and not re.search('출처|넣는|메모|^_', nfc(f))), key=E['natkey'])
     G = tk(E['read_gt'](gts))
     voc = {}; Gi = np.array([voc.setdefault(c, len(voc)) for c in G], np.int64)

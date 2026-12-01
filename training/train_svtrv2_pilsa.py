@@ -115,15 +115,22 @@ EXV |= EXE
 PALL = [(ALL[i][0], ALL[i][1]) for i in sorted(keep) if i not in EXV]
 print('정답 점검 통과', len(PALL), '/', len(ALL), '행', flush=True)
 # 원문+정답 작품에서 만든 행(prep_book_lines.py → 2_학습용_행자료/book_lines.zip). 우리 대상 판본과 가장 가까워 에폭마다 모두, 3번씩 넣는다.
-BL = ROOT + '/2_학습용_행자료/book_lines.zip'; BLD = '/content/book_lines'; REP_BOOK = 3; BK = []
+# 작품이 많아져 한 작품이 에폭을 다 차지하지 않도록, 에폭마다 작품당 SV_BOOK_CAP행(기본 2500)까지만 새로 뽑는다(작품이 작으면 다 쓴다).
+BL = ROOT + '/2_학습용_행자료/book_lines.zip'; BLD = '/content/book_lines'; REP_BOOK = globals().get('SV_REP_BOOK', 3); BK = []; BOOK_CAP = globals().get('SV_BOOK_CAP', 2500)
 if os.path.exists(BL):
     if not os.path.exists(BLD + '/lines.jsonl'):
         with zipfile.ZipFile(BL) as z: z.extractall(BLD)
     for l in open(BLD + '/lines.jsonl', encoding='utf-8'):
         r = json.loads(l); t = fixt(r['text'])
         if len(G(t)) < 2 or any(c not in IDX for c in nfd(t)): continue
-        BK.append((BLD + '/' + r['img'], t))
-    print('원문+정답 작품 행', len(BK), f'행 (에폭마다 모두, x{REP_BOOK})', flush=True)
+        BK.append((BLD + '/' + r['img'], t, r.get('book', '')))
+    BKB = {}
+    for p_, t_, b_ in BK: BKB.setdefault(b_, []).append((p_, t_))
+    NBK = sum(min(len(v), BOOK_CAP) for v in BKB.values())
+    print('원문+정답 작품 행', len(BK), f'행, {len(BKB)}작품 (에폭마다 작품당 {BOOK_CAP}행까지 {NBK}행, x{REP_BOOK})', flush=True)
+else: BKB = {}; NBK = 0
+def book_sample():   # 에폭마다 작품당 BOOK_CAP행까지
+    return [x for v in BKB.values() for x in (random.sample(v, BOOK_CAP) if len(v) > BOOK_CAP else v)]
 
 def val_s(m):
     return (cer(read_s(m, [p for p, _ in KVA]), [t for _, t in KVA]), cer(read_s(m, [p for p, _ in PSV]), [t for _, t in PSV]))
@@ -137,7 +144,7 @@ if SV_ADD:   # 새 작품 행이 중심, 기존 자료는 잊지 않을 만큼�
     NKP = min(len(KTR), globals().get('SV_NKP', 3000)); LR = globals().get('SV_LR', 5e-5); REP_BOOK = globals().get('SV_REP_BOOK', REP_BOOK)
 BS = 24 if torch.cuda.get_device_properties(0).total_memory > 20e9 else 12   # T4(16GB)면 12
 gc.collect(); torch.cuda.empty_cache(); n_oom = 0
-per = NKP + REP_IN * len(INTR) + REP_BOOK * len(BK) + NAH + NPS; steps = EP * (per // BS)
+per = NKP + REP_IN * len(INTR) + REP_BOOK * NBK + NAH + NPS; steps = EP * (per // BS)
 opt = torch.optim.AdamW(svm.parameters(), lr=LR, weight_decay=0.05)
 sch = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=LR, total_steps=steps, pct_start=0.05)
 ctc = nn.CTCLoss(blank=0, zero_infinity=True)
@@ -149,7 +156,7 @@ if os.path.exists(CKP):
         ep0 = c0['ep'] + 1; best = c0['best']; logs = c0['log']; print('이어서 학습:', ep0, '에폭부터', flush=True)
 print(f'한 에폭 {per}행(필사본 {NPS}), {per // BS}걸음 x {EP}에폭', flush=True)
 for ep in range(ep0, EP + 1):
-    tr = random.sample(KTR, NKP) + INTR * REP_IN + BK * REP_BOOK + random.sample(AHtr, NAH) + random.sample(PALL, NPS)
+    tr = random.sample(KTR, NKP) + INTR * REP_IN + book_sample() * REP_BOOK + random.sample(AHtr, NAH) + random.sample(PALL, NPS)
     dl = torch.utils.data.DataLoader(DSS(tr, True), batch_size=BS, shuffle=True, num_workers=4, collate_fn=cols, drop_last=True)
     svm.train(); t0 = time.time(); tot = 0; n = 0
     for x, tg in dl:

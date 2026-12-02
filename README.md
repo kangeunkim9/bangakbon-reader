@@ -55,7 +55,7 @@
 ```
 web/                    판독기 웹페이지 (정적 파일만으로 동작, GitHub Pages로 배포)
   index.html            빌드된 페이지 (직접 고치지 말고 src를 고친 뒤 빌드)
-  model_vsvtrp5_*.wasm  지금 판독 모델 (SVTRv2, 9조각)
+  model_vsvtrp6_*.wasm  지금 판독 모델 (SVTRv2, 9조각)
   model_v10_*.wasm      앞 판독 모델 (되돌리기용)
   lm7.gz.wasm           경판본·완판본 언어 모델
   lm7p.gz.wasm          필사본 언어 모델

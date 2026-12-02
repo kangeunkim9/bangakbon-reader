@@ -1,7 +1,8 @@
 # 원문 이미지와 책 전체 정답(.txt)만 있는 작품을 행 단위 학습 자료로 만드는 스크립트(Colab).
 # 쓰는 법: python3 prep_book_lines.py [작품 폴더 ...]   또는 셀에서 exec(requests.get(RAW + 'training/prep_book_lines.py').text)
 #   폴더를 주지 않으면 드라이브 '2_학습용_행자료/작품_원문정답' 안의 작품 폴더를 모두 만든다.
-#   작품 폴더 꼴은 검증용 작품과 같다(맨 위 정답 .txt, 원문 PDF·이미지). 폴더 이름에 '필사본'이나 '판종미상'이 있으면 필사본 방식으로 면을 나눈다.
+#   작품 폴더 꼴은 검증용 작품과 같다(맨 위 정답 .txt, 원문 PDF·이미지). 폴더 이름에 '필사본'이나 '판종미상'이 있으면 필사본 방식으로 나눈다
+#   (펼친 면 나누기와, 판독기와 같은 NDLOCR-Lite 행 찾기 모델로 행 자르기).
 #   이름이 '_'로 시작하는 하위 폴더(_빠진_원문 등)의 원문은 쓰지 않는다.
 # 하는 일
 #   1) 면을 고르게 골라(PB_MAXPAGES, 기본 160면. 여러 책짜리 큰 작품도 책마다 고르게 섞인다) 사이트와 같은 방식으로 행을 자르고
@@ -12,7 +13,7 @@
 #   4) 작품마다 '2_학습용_행자료/book_lines_parts/<작품>.zip'에 저장하고(끊겨도 다시 돌리면 이어서 한다),
 #      끝에 모두 합쳐 '2_학습용_행자료/book_lines.zip'(행 그림 + lines.jsonl: img, text, book, cer)을 만든다.
 #      train_svtrv2_pilsa.py가 이 묶음을 읽어 학습에 섞는다.
-#   PB_REDO=True면 저장된 작품도 다시 만든다.
+#   PB_REDO=True면 저장된 작품도 다시 만든다. PB_ONLY='필사본|판종미상'처럼 주면 이름이 맞는 작품만 (다시) 만든다(합치기는 모두).
 # 정답 문장은 이 저장소에 올리지 않는다(드라이브에만 둔다).
 import os, sys, re, io, json, glob, time, zipfile, shutil, unicodedata, requests
 RAWG = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
@@ -63,14 +64,18 @@ def book_lines(work):
     for n, (pname, opener) in enumerate(P):
         try: g = opener()
         except Exception as e: print('  못 읽은 면', pname, e); continue
-        for im, side, _ in split(g):
-            im = B['norm_width'](im)
-            try: t, bt, cols = B['segment'](im)[:3]
-            except Exception: continue
-            if len(cols) < 6: continue
+        if pilsa: faces = [x[2] for x in B['pilsa_faces'](g)]   # 필사본: 판독기와 같은 행 찾기 모델로 자른 행
+        else:
+            faces = []
+            for im, side, _ in split(g):
+                im = B['norm_width'](im)
+                try: t, bt, cols = B['segment'](im)[:3]
+                except Exception: continue
+                faces.append([im.crop((max(0, a - 3), t, c + 3, bt)) for a, c in cols])
+        for face in faces:
+            if len(face) < 6: continue
             crops, texts = [], []
-            for a, c in cols:
-                cr = im.crop((max(0, a - 3), t, c + 3, bt))
+            for cr in face:
                 with torch.no_grad():
                     pr = svm(torch.from_numpy(prep_s(cr))[None].to(DEV)).float()[0]
                 s = beam(torch.log(pr.clamp_min(1e-9)).cpu().numpy())
@@ -130,8 +135,10 @@ def merge(works):
 if __name__ == '__main__' or 'PB_RUN' in globals():
     works = [a for a in sys.argv[1:] if os.path.isdir(a)] if __name__ == '__main__' else []
     if not works: works = sorted(p for p in glob.glob(LD + '/작품_원문정답/*') if os.path.isdir(p))
+    allw = works
+    if globals().get('PB_ONLY'): works = [w for w in works if re.search(PB_ONLY, nfc(os.path.basename(w)))]   # 예: PB_ONLY='필사본|판종미상'
     for w in works:
         if os.path.exists(part_path(w)) and not REDO: print('이미 있음:', nfc(os.path.basename(w))); continue
         name, L = book_lines(w)
         print('  저장', save_part(name, L), flush=True)
-    merge(works)
+    merge(allw)

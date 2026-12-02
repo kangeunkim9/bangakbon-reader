@@ -89,6 +89,47 @@ def norm_width(im):
     if W > 1700 or W < 1000: return im.resize((1500, max(1, round(Hh * 1500 / W))), Image.BILINEAR)
     return im
 
+# ---------- 필사본 행 나누기: 판독기와 같은 NDLOCR-Lite 행 찾기 모델(page.src.html layoutBoxes·segFromBoxes와 같음) ----------
+_LAY = None
+def layout_boxes(img):
+    """펼친 사진 전체 → 본문 행 상자 [x0,y0,x1,y1]. 800x800 검은 바탕 왼쪽 위에 줄여 붙이고, 점수 0.3 넘는 2번(본문 행) 꼬리표만."""
+    global _LAY
+    if _LAY is None:
+        import onnxruntime as ort
+        b = b''.join(requests.get(REPO + f'web/ndl_layout_{i}.wasm', timeout=120).content for i in range(5))
+        _LAY = ort.InferenceSession(b, providers=['CPUExecutionProvider'])
+    S = 800; W, Hh = img.size; m = max(W, Hh)
+    c = Image.new('RGB', (S, S), 'black'); c.paste(img.convert('RGB').resize((round(W * S / m), round(Hh * S / m)), Image.LANCZOS), (0, 0))
+    a = (np.asarray(c, np.float32) / 255 - [0.485, 0.456, 0.406]) / [0.229, 0.224, 0.225]
+    o = _LAY.run(None, {'images': a.transpose(2, 0, 1)[None].astype(np.float32), 'orig_target_sizes': np.array([[S, S]], np.int64)})
+    d = dict(zip([x.name for x in _LAY.get_outputs()], o)); k = m / S
+    return [(bx * k).round().astype(int).tolist() for l, bx, sc in zip(d['labels'][0], d['boxes'][0], d['scores'][0]) if sc > 0.3 and int(l) == 2]
+
+def box_crop(im, b):
+    """행 상자 하나 → 행 그림(기운 행은 곧게 세움, 판독기 prepLineBox와 같은 자리)"""
+    x0, y0, x1, y1 = max(0, b[0]), max(0, b[1]), min(im.size[0] - 1, b[2]), min(im.size[1], b[3])
+    try: r = crop_skew(im.convert('L'), [x0, y0, x1, y1])
+    except Exception: r = None
+    return Image.fromarray(r[0]) if r is not None else im.crop((max(0, x0 - 3), y0, x1 + 3, y1))
+
+def pilsa_faces(g):
+    """필사본 펼친 사진 → [(면 그림(너비 맞춤), 쪽 이름, 행 그림들)] (판독기와 같은 방식).
+    행 찾기 모델이 면에서 6행 넘게 찾으면 그 상자로 자르고, 아니면 규칙(segment)으로 나눈다."""
+    try: lb = layout_boxes(g)
+    except Exception as ex: print('  행 찾기 모델을 못 써서 규칙으로 나눔:', ex, flush=True); lb = []
+    out = []
+    for im0, side, sp in split_spread_paper(g):
+        x0 = sp[0] if sp else 0; im = norm_width(im0); sc = im.size[0] / im0.size[0]
+        mb = [[round((b[0] - x0) * sc), round(b[1] * sc), round((b[2] - x0) * sc), round(b[3] * sc)] for b in lb
+              if sp is None or sp[0] <= (b[0] + b[2]) / 2 < sp[1]]
+        bs = drop_inner(clean_boxes(mb, im.size[0], im.size[1])) if len(mb) >= 6 else []
+        if len(bs) >= 6: crops = [box_crop(im, b) for b in bs]
+        else:
+            try: t, bt, cols = segment(im)[:3]; crops = [im.crop((max(0, a - 3), t, c + 3, bt)) for a, c in cols]
+            except Exception: crops = []
+        out.append((im, side, crops))
+    return out
+
 def page_gray(doc, i):
     """판독기와 같게: 그림이 하나면 그 그림, 아니면 200dpi로 그린 면."""
     pg = doc[i]; imgs = pg.get_images(full=True)

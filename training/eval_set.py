@@ -3,7 +3,7 @@
 #   EV_PAGES(기본 12): 작품마다 고르게 뽑아 읽을 원문 면(사진·PDF 쪽) 수. 표지·끝 면은 빼고 고른다.
 # 하는 일
 #   1) 드라이브 '8_검증용_작품' 아래에서 아래 WORKS 번호의 작품 폴더를 찾는다(완성본·보완 필요 어디든).
-#   2) 뽑은 면을 사이트와 같은 방식으로 나누고(펼친 면 나누기, 행 나누기) 두 모델로 똑같은 행 그림을 읽는다.
+#   2) 뽑은 면을 사이트와 같은 방식으로 나누고(펼친 면 나누기, 행 나누기. 필사본은 행 찾기 모델) 두 모델로 똑같은 행 그림을 읽는다.
 #      EV_AB=[(0.1, 0.3), ...]이면 둘째 모델을 그 세기들로도 읽는다. EV_GROUPS=['필사본']처럼 묶음을 고를 수 있다.
 #      EV_LM(기본 True)이면 사이트 기본 언어 모델 보정(0.3, 1.0)을 켠 판독도 함께 채점한다.
 #      표지·빈 면 거르기와 가장자리 잡행 빼기는 첫 모델(EV_A)의 판독으로 정하고 두 모델에 똑같이 쓴다.
@@ -19,6 +19,8 @@ nfc = lambda s: unicodedata.normalize('NFC', s)
 EV_A = globals().get('EV_A', 'p4'); EV_B = globals().get('EV_B', 'p5'); EV_PAGES = globals().get('EV_PAGES', 12); EV_LM = globals().get('EV_LM', True)
 # EV_AB: 둘째 모델(EV_B)만 언어 모델 세기를 여러 값으로 읽어 본다. [(alpha, beta), ...]
 EV_AB = globals().get('EV_AB', [])
+# EV_SEG: 필사본 행 나누기. 'site'(기본)는 판독기와 같은 행 찾기 모델(NDLOCR-Lite), 'rule'은 예전처럼 규칙(먹 분포)으로 나눈다
+EV_SEG = globals().get('EV_SEG', 'site')
 KEYS = [EV_A, EV_B] + ([EV_A + '+LM', EV_B + '+LM'] if EV_LM else []) + [f'{EV_B}+a{a}b{b}' for a, b in EV_AB]
 
 # 묶음별 작품 번호(검증용_작품_목록 시트의 폴더 번호). 학습에 쓴 판본은 넣지 않는다.
@@ -60,12 +62,14 @@ def run_model(E, crops):
             out.append((E['greedy'](lp), float(np.exp(m[k > 0]).mean()) if (k > 0).any() else 0.0, lp))
     return out
 
-def face_texts(im):
-    """면 하나 → (A 판독 행들, B 판독 행들) 또는 None(표지·빈 면). 거르는 규칙은 eval_book.read_book과 같다."""
-    try: t, bt, cols = B['segment'](im)[:3]
-    except Exception: return None
-    if len(cols) < 6: return None
-    crops = [im.crop((max(0, a - 3), t, c + 3, bt)) for a, c in cols]
+def face_texts(im, crops=None):
+    """면 하나 → (A 판독 행들, B 판독 행들) 또는 None(표지·빈 면). 거르는 규칙은 eval_book.read_book과 같다.
+    crops를 주면(필사본: 판독기와 같은 행 찾기 모델로 자른 행) 그것을 쓰고, 아니면 규칙으로 나눈다."""
+    if crops is None:
+        try: t, bt, cols = B['segment'](im)[:3]
+        except Exception: return None
+        crops = [im.crop((max(0, a - 3), t, c + 3, bt)) for a, c in cols]
+    if len(crops) < 6: return None
     ra = run_model(EA, crops); txt = [x[0] for x in ra]; conf = [x[1] for x in ra]
     nn, rm = len(txt), set()
     for k in range(min(2, nn)):
@@ -123,8 +127,9 @@ def eval_work(n, group):
         pname, opener = inner[i]
         try: g = opener()
         except Exception as ex: print('  못 읽은 면', pname, ex, flush=True); continue
-        for im, side, _ in split(g):
-            r = face_texts(B['norm_width'](im))
+        faces = B['pilsa_faces'](g) if pilsa and EV_SEG == 'site' else [(B['norm_width'](im), side, None) for im, side, _ in split(g)]
+        for im, side, crops in faces:
+            r = face_texts(im, crops)
             if not r: continue
             T = {k: [x for s in v for x in toks(s)] for k, v in r.items()}; A = T[EV_A]
             if len(A) < 20: continue

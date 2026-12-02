@@ -68,6 +68,7 @@ def _gt_raw(gf):
             import subprocess; subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'hypua2jamo'], check=False); import hypua2jamo
         gt = hypua2jamo.translate(gt, composed=True)
     gt = re.sub(r'<(title|name|edition|indo|note|date|extent|head|author|publisher)\b[^>]*>.*?</\1>', ' ', gt, flags=re.S)
+    gt = re.sub(r'\[note\].*?\[/note\]', ' ', gt, flags=re.S)   # 장서각 전사문의 낱말 풀이(원문에 없음). 예: [note] 두굿겨: 기뻐∥... [/note]
     return re.sub(r'<teiHeader>.*?</teiHeader>', ' ', gt, flags=re.S)
 
 

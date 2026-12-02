@@ -7,7 +7,7 @@
 # 5) 시험: 경판 검증, 필사본(유이양문록·명행정의록8), 심청전, 금향졍긔 (언간은 학습·검증 모두 쓰지 않는다)
 # 2_학습용_행자료/book_lines.zip(prep_book_lines.py로 만든 원문+정답 작품 행)이 있으면 에폭마다 모두 섞는다.
 # 시험용 책은 학습에서 뺀다. 결과는 드라이브 svtrv2_model_p1.pt, result_svtrv2_p1.json
-import os, re, json, random, zipfile, time
+import os, shutil, re, json, random, zipfile, time
 os.environ.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True')   # 메모리 조각남 줄이기(런타임 새로 시작했을 때만 먹힘)
 # 셀에서 SV_ADD = True 로 주면 '짧은 추가 학습': 지금 사이트 모델(p1)에서 출발해, 새로 넣은 원문+정답 작품 행(book_lines)을
 # 에폭마다 모두 쓰고 기존 자료는 조금만 섞어(잊지 않게) 3에폭만 배운다. 결과는 svtrv2_model_p2.pt (사이트 모델은 안 건드림)
@@ -118,7 +118,8 @@ print('정답 점검 통과', len(PALL), '/', len(ALL), '행', flush=True)
 # 작품이 많아져 한 작품이 에폭을 다 차지하지 않도록, 에폭마다 작품당 SV_BOOK_CAP행(기본 2500)까지만 새로 뽑는다(작품이 작으면 다 쓴다).
 BL = ROOT + '/2_학습용_행자료/book_lines.zip'; BLD = '/content/book_lines'; REP_BOOK = globals().get('SV_REP_BOOK', 3); BK = []; BOOK_CAP = globals().get('SV_BOOK_CAP', 2500)
 if os.path.exists(BL):
-    if not os.path.exists(BLD + '/lines.jsonl'):
+    if not os.path.exists(BLD + '/lines.jsonl') or os.path.getmtime(BL) > os.path.getmtime(BLD + '/lines.jsonl'):   # 묶음을 새로 만들었으면 다시 푼다
+        shutil.rmtree(BLD, ignore_errors=True)
         with zipfile.ZipFile(BL) as z: z.extractall(BLD)
     for l in open(BLD + '/lines.jsonl', encoding='utf-8'):
         r = json.loads(l); t = fixt(r['text'])

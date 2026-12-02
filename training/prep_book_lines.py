@@ -13,7 +13,7 @@
 #   4) 작품마다 '2_학습용_행자료/book_lines_parts/<작품>.zip'에 저장하고(끊겨도 다시 돌리면 이어서 한다),
 #      끝에 모두 합쳐 '2_학습용_행자료/book_lines.zip'(행 그림 + lines.jsonl: img, text, book, cer)을 만든다.
 #      train_svtrv2_pilsa.py가 이 묶음을 읽어 학습에 섞는다.
-#   PB_REDO=True면 저장된 작품도 다시 만든다. PB_ONLY='필사본|판종미상'처럼 주면 이름이 맞는 작품만 (다시) 만든다(합치기는 모두).
+#   PB_REDO=True면 저장된 작품도 다시 만든다(PB_SINCE=유닉스 시각을 주면 그 뒤에 만든 묶음은 그대로 두고 이어서 한다). PB_ONLY='필사본|판종미상'처럼 주면 이름이 맞는 작품만 (다시) 만든다(합치기는 모두).
 # 정답 문장은 이 저장소에 올리지 않는다(드라이브에만 둔다).
 import os, sys, re, io, json, glob, time, zipfile, shutil, unicodedata, requests
 RAWG = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
@@ -138,7 +138,8 @@ if __name__ == '__main__' or 'PB_RUN' in globals():
     allw = works
     if globals().get('PB_ONLY'): works = [w for w in works if re.search(PB_ONLY, nfc(os.path.basename(w)))]   # 예: PB_ONLY='필사본|판종미상'
     for w in works:
-        if os.path.exists(part_path(w)) and not REDO: print('이미 있음:', nfc(os.path.basename(w))); continue
+        if os.path.exists(part_path(w)) and (not REDO or os.path.getmtime(part_path(w)) >= globals().get('PB_SINCE', 1e18)):
+            print('이미 있음:', nfc(os.path.basename(w))); continue   # PB_SINCE(유닉스 시각): 이 시각 뒤에 다시 만든 묶음은 건너뛴다(끊긴 뒤 이어 하기)
         name, L = book_lines(w)
         print('  저장', save_part(name, L), flush=True)
     merge(allw)

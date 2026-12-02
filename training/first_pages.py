@@ -1,6 +1,6 @@
 # 학습용 원문+정답 작품 가운데 필사본(판종미상 포함)마다 본문 첫 면을 골라 한 장짜리 모음 그림을 만든다(Colab, 드라이브 연결 후).
 # 쓰는 법: python3 first_pages.py   → 기록/필사본_첫면/ 에 작품별 그림과 모음(_모음.jpg), 목록(_목록.txt)
-# 본문 첫 면 고르기: 앞에서부터 면을 보며, 먹 비율이 알맞고 세로 글줄이 6줄 넘게 보이는 첫 면(표지·빈 면·색표 건너뜀).
+# 본문 첫 면 고르기: 맨 첫 면(표지)과 색표가 찍힌 면을 건너뛰고, 먹 비율이 알맞고 좁은 세로 글줄이 8줄 넘게 위아래로 길게 찬 첫 면.
 # 육상궁묘현의(127)는 2쪽짜리라 학습 행이 0이어서 뺀다.
 # 여러 권으로 된 작품은 첫 권(이름 순서 첫 파일)에서 고른다. 이름이 '_'로 시작하는 하위 폴더는 보지 않는다.
 import os, re, glob, unicodedata, io
@@ -31,6 +31,8 @@ def page_iter(work):
 
 
 def looks_body(im):
+    hsv = np.asarray(im.convert('HSV').resize((300, int(300 * im.height / im.width))))
+    if ((hsv[..., 1] > 130) & (hsv[..., 2] > 80)).mean() > .004: return False   # 색표(컬러 차트)가 찍힌 면은 표지·뒷면
     g = np.asarray(im.convert('L').resize((600, int(600 * im.height / im.width))), np.float32)
     h, w = g.shape; g = g[int(h * .08):int(h * .92), int(w * .05):int(w * .95)]
     t = g.mean() - 1.2 * g.std(); ink = g < min(t, 150)
@@ -49,7 +51,7 @@ thumbs, lines = [], []
 for k, w in enumerate(works, 1):
     name = N(os.path.basename(w)); pick = None
     for n, (pname, im) in enumerate(page_iter(w)):
-        if looks_body(im): pick = (pname, im); break
+        if n > 0 and looks_body(im): pick = (pname, im); break   # 맨 첫 면은 대개 표지라 건너뜀
         if n >= 40: break
     if not pick: lines.append(f'{k:02d}  {name}  (본문 면을 못 찾음)'); continue
     pname, im = pick

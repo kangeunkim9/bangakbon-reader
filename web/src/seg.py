@@ -158,13 +158,13 @@ def _bool_runs(v):
         if x and s is None: s=i
         if not x and s is not None: out.append((s,i)); s=None
     return out
-def note_spans(g, box, w0=None):
+def note_spans(g, box, w0=None, top=False):
     """행 상자 안에서 가운데가 비고, 양쪽 줄이 다 작은 글자이며, 두 줄이 끊기는 자리가 서로 다른 구간 [(y0,y1,xv)](상자 안 좌표).
     실제로 협주로 읽을지는 판독 확신도로 다시 가린다(갈라 읽은 확신도가 통째로 읽은 것보다 높을 때만)."""
     x0,y0,x1,y1=box; w,h=x1-x0,y1-y0
     if w<10 or h<20: return []
     b=binar(Image.fromarray(np.asarray(g)[y0:y1,x0:x1])).astype(np.uint8); m=int(w*0.05); b[:,:m]=0; b[:,w-m:]=0
-    w0=w0 or w; win=max(10,int(w0*1.5)); step=max(2,int(win/8))
+    w0=w0 or w; win=max(10,int(w0*(0.8 if top else 1.5))); step=max(2,int(win/8))   # top: 앞 행에서 넘어온 짧은 협주를 행 맨 위에서 찾을 때
     sure=np.zeros(h,int); maybe=np.zeros(h,bool); xsv=np.zeros(h); lo,hi=int(w*0.3),int(w*0.7)
     for s0 in range(0,max(1,h-win+1),step):
         blk=b[s0:s0+win]; p=blk.sum(0).astype(float); tot=p.sum()
@@ -179,7 +179,16 @@ def note_spans(g, box, w0=None):
         if len(il)<2 or len(ir)<2: continue
         bl,br=~rl,~rr; agree=(bl&br).sum()/max(1,(bl|br).sum())
         if np.median(il+ir)/w0<0.6 and agree<0.12: sure[s0:s0+len(blk)]+=1
-    spans=[(s,e,int(np.median(xsv[s:e]))) for s,e in _bool_runs(maybe) if (sure[s:e]>=3).any() and e-s>=0.9*w0]
+    if top: spans=[(s,e,int(np.median(xsv[s:e]))) for s,e in _bool_runs(maybe) if s<0.5*w0 and (sure[s:e]>=1).any() and e-s>=0.4*w0][:1]
+    else: spans=[(s,e,int(np.median(xsv[s:e]))) for s,e in _bool_runs(maybe) if (sure[s:e]>=3).any() and e-s>=0.9*w0]
+    # 시작 다듬기: 창 단위로 잡아 위쪽 본문 글자 끝이 섞여 들어오기 쉽다. 시작점 근처(-0.5~+0.8 w0)에서
+    # 행 전체가 빈 줄이 가장 길게 이어진 곳(본문 글자와 협주 사이의 틈) 끝으로 시작을 옮긴다
+    blank=b.sum(1)<=1; sp2=[]
+    for s,e,xv in spans:
+        c=[(q1-q0,q1) for q0,q1 in _bool_runs(blank) if s-0.5*w0<=q1<=s+0.8*w0 and q1-q0>=3 and q1<e]
+        s2=max(c)[1] if c else s
+        if e-s2>=(0.4 if top else 0.6)*w0: sp2.append((s2,e,xv))
+    spans=sp2
     def one_side(a,c,xv):
         blk=b[a:c]; L,R=blk[:,:max(0,xv-2)].sum(),blk[:,xv+2:].sum(); t=L+R
         return t>0 and min(L,R)<0.15*t
@@ -190,6 +199,35 @@ def note_spans(g, box, w0=None):
         rows=np.nonzero(b[e:min(h,y)].sum(1)>1)[0]; e2=e+int(rows.max())+1 if len(rows) else e
         out.append((s,e2,xv))   # 위쪽으로는 늘리지 않는다
     return out
+def note_strip(g, boxA, span, boxB, w0):
+    """앞 행(boxA)의 협주가 세 번째 잔글씨 줄로 넘쳐 왼쪽 행 상자(boxB)의 오른쪽 가장자리에 끼어 든 것을 찾는다.
+    span=(y0,y1) 앞 행 협주의 위아래(쪽 좌표). 찾으면 그 줄기의 상자 (x0,y0,x1,y1)(쪽 좌표), 없으면 None.
+    조건: 그 높이에서 boxB의 먹 줄기가 둘 이상으로 갈리고, 맨 오른쪽 줄기가 협주 한 줄 폭(0.15~0.6 w0)이며,
+    그 왼쪽이 넓은 본문 줄기이거나 좁은 줄기 둘(boxB 자신의 협주 두 줄)이고, 세로로 앞 행 협주보다 짧다."""
+    ya,yb=span; bx0,bx1=boxB[0],min(boxB[2],boxA[0])
+    yt=min(yb,ya+int(4*w0))                       # 세 번째 줄은 협주 맨 위 높이에서 다시 시작한다
+    if bx1-bx0<10 or yt-ya<10: return None
+    b=binar(Image.fromarray(np.asarray(g)[ya:yt,bx0:bx1])).astype(np.uint8)
+    p=np.convolve(b.sum(0).astype(float),np.ones(3)/3,'same'); on=p>0.1*p.max(); gs=[]
+    for s,e in _bool_runs(on):
+        if gs and s-gs[-1][1]<2: gs[-1]=(gs[-1][0],e)
+        else: gs.append((s,e))
+    gs=[q for q in gs if q[1]-q[0]>=3]
+    if len(gs)<2: return None
+    g0,g1=gs[-1]; wd=lambda q:q[1]-q[0]
+    if not (0.15*w0<=wd(gs[-1])<=0.6*w0): return None
+    prev=gs[:-1]
+    if not (wd(prev[-1])>0.6*w0 or (len(prev)>=2 and wd(prev[-1])<=0.6*w0 and wd(prev[-2])<=0.6*w0)): return None
+    y0a=max(0,ya-int(w0)); bb=binar(Image.fromarray(np.asarray(g)[y0a:yb,bx0+g0:bx0+g1])).astype(np.uint8)
+    rows=bb.sum(1)>1; rs=_bool_runs(rows)
+    if not rs: return None
+    # 맨 위 먹 덩어리부터 0.5 w0 넘게 비는 데까지를 한 줄기로 본다
+    r0,r1=rs[0]
+    for a,c in rs[1:]:
+        if a-r1>0.5*w0: break
+        r1=c
+    if r1-r0<0.4*w0 or r1-r0>0.8*(yb-ya): return None
+    return (bx0+g0, y0a+r0, bx0+g1, y0a+r1)
 def drop_inner(bs):
     """다른 상자 안에 대부분(60% 넘게) 들어가는 좁은 상자(협주 한 줄을 따로 잡은 것)는 뺀다."""
     area=lambda b:max(1,(b[2]-b[0])*(b[3]-b[1]))

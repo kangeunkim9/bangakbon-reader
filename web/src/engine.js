@@ -480,13 +480,13 @@ KP.H=H; KP.MAXW=MAXW;
 // 행 상자 하나를 위에서 아래로 훑어, 가운데가 비고 양쪽 줄이 다 작은 글자이며 두 줄이 끊기는 자리가 서로 다른 구간을 찾는다.
 // 돌려주는 것: [[y0, y1, xv], ...] (상자 안 좌표, xv는 두 줄을 가르는 x). 실제로 협주로 읽을지는 판독 확신도로 다시 가린다(page).
 function boolRuns(v, n){ const out=[]; let s=-1; for (let i=0;i<=n;i++){ const x=i<n&&v[i]; if (x&&s<0) s=i; if (!x&&s>=0){ out.push([s,i]); s=-1; } } return out; }
-KP.noteSpans = function(im, box, w0){
+KP.noteSpans = function(im, box, w0, top){
   const [x0,y0,x1,y1]=box, w=x1-x0, h=y1-y0; if (w<10 || h<20) return [];
   const sub=new Uint8Array(w*h); for (let y=0;y<h;y++) for (let x=0;x<w;x++) sub[y*w+x]=im.d[(y0+y)*im.w+x0+x];
   const b=binar({w,h,d:sub}), m=Math.trunc(w*0.05);
   for (let y=0;y<h;y++){ for (let x=0;x<m;x++) b[y*w+x]=0; for (let x=w-m;x<w;x++) b[y*w+x]=0; }
   w0 = w0 || w;
-  const win=Math.max(10, Math.trunc(w0*1.5)), step=Math.max(2, Math.trunc(win/8));
+  const win=Math.max(10, Math.trunc(w0*(top?0.8:1.5))), step=Math.max(2, Math.trunc(win/8));   // top: 앞 행에서 넘어온 짧은 협주를 행 맨 위에서 찾을 때
   const sure=new Int32Array(h), maybe=new Uint8Array(h), xsv=new Float64Array(h);
   const lo=Math.trunc(w*0.3), hi=Math.trunc(w*0.7);
   for (let s0=0; s0<Math.max(1,h-win+1); s0+=step){
@@ -508,13 +508,22 @@ KP.noteSpans = function(im, box, w0){
     const agree=both/Math.max(1,any), all=il.concat(ir).sort((a,c)=>a-c), n=all.length, med=n%2?all[(n-1)/2]:(all[n/2-1]+all[n/2])/2;
     if (med/w0<0.6 && agree<0.12) for (let y=s0;y<s0+nwin;y++) sure[y]++;
   }
-  const spans=[];
+  let spans=[];
   for (const [s,e] of boolRuns(maybe,h)){
-    let ok=false; for (let y=s;y<e;y++) if (sure[y]>=3){ ok=true; break; }
-    if (!ok || e-s<0.9*w0) continue;
+    let ok=false; for (let y=s;y<e;y++) if (sure[y]>=(top?1:3)){ ok=true; break; }
+    if (!ok || e-s<(top?0.4:0.9)*w0 || (top && s>=0.5*w0)) continue;
     const xs=Array.from(xsv.slice(s,e)).sort((a,c)=>a-c), k=xs.length, xv=Math.trunc(k%2?xs[(k-1)/2]:(xs[k/2-1]+xs[k/2])/2);
     spans.push([s,e,xv]);
   }
+  if (top) spans=spans.slice(0,1);
+  // 시작 다듬기: 창 단위로 잡아 위쪽 본문 글자 끝이 섞여 들어오기 쉽다. 시작점 근처(-0.5~+0.8 w0)에서
+  // 행 전체가 빈 줄이 가장 길게 이어진 곳(본문 글자와 협주 사이의 틈) 끝으로 시작을 옮긴다
+  const blank=new Uint8Array(h); for (let y=0;y<h;y++){ let a=0; for (let x=0;x<w;x++) a+=b[y*w+x]; blank[y]=a<=1; }
+  const bruns=boolRuns(blank,h);
+  spans=spans.map(([s,e,xv])=>{
+    let best=null; for (const [q0,q1] of bruns) if (s-0.5*w0<=q1 && q1<=s+0.8*w0 && q1-q0>=3 && q1<e){ const c=[q1-q0,q1]; if (!best || c[0]>best[0] || (c[0]===best[0] && c[1]>best[1])) best=c; }
+    return [best?best[1]:s, e, xv];
+  }).filter(([s,e])=>e-s>=(top?0.4:0.6)*w0);
   // 한쪽 줄이 먼저 끝나 한 줄만 남은 곳까지 협주로 늘린다
   const oneSide=(a,c,xv)=>{ let L=0,R=0; for (let y=a;y<c;y++){ const row=y*w; for (let x=0;x<xv-2;x++) L+=b[row+x]; for (let x=xv+2;x<w;x++) R+=b[row+x]; } const t=L+R; return t>0 && Math.min(L,R)<0.15*t; };
   const st=Math.max(2, Math.trunc(w0*0.3));
@@ -523,6 +532,32 @@ KP.noteSpans = function(im, box, w0){
     let e2=e; for (let yy=e; yy<Math.min(h,y); yy++){ let a=0; for (let x=0;x<w;x++) a+=b[yy*w+x]; if (a>1) e2=yy+1; }
     return [s, e2, xv];   // 위쪽으로는 늘리지 않는다(본문 글자를 협주로 끌어들이기 쉬움)
   });
+};
+// 앞 행(boxA)의 협주가 세 번째 잔글씨 줄로 넘쳐 왼쪽 행 상자(boxB)의 오른쪽 가장자리에 끼어 든 것을 찾는다(seg.py note_strip과 같다).
+// span=[y0,y1] 앞 행 협주의 위아래(쪽 좌표). 찾으면 그 줄기의 상자 [x0,y0,x1,y1](쪽 좌표), 없으면 null.
+function subBin(im,x0,y0,x1,y1){ const w=x1-x0, h=y1-y0, d=new Uint8Array(w*h); for (let y=0;y<h;y++) for (let x=0;x<w;x++) d[y*w+x]=im.d[(y0+y)*im.w+x0+x]; return {w,h,b:binar({w,h,d})}; }
+KP.noteStrip = function(im, boxA, span, boxB, w0){
+  const [ya,yb]=span, bx0=boxB[0], bx1=Math.min(boxB[2],boxA[0]);
+  const yt=Math.min(yb, ya+Math.trunc(4*w0));   // 세 번째 줄은 협주 맨 위 높이에서 다시 시작한다
+  if (bx1-bx0<10 || yt-ya<10) return null;
+  const {w,h,b}=subBin(im,bx0,ya,bx1,yt);
+  const p=new Float64Array(w); for (let y=0;y<h;y++) for (let x=0;x<w;x++) p[x]+=b[y*w+x];
+  const ps=new Float64Array(w); let pm=0; for (let x=0;x<w;x++){ ps[x]=((x>0?p[x-1]:0)+p[x]+(x<w-1?p[x+1]:0))/3; pm=Math.max(pm,ps[x]); }
+  const on=new Uint8Array(w); for (let x=0;x<w;x++) on[x]=ps[x]>0.1*pm;
+  let gs=[]; for (const [s,e] of boolRuns(on,w)){ if (gs.length && s-gs[gs.length-1][1]<2) gs[gs.length-1][1]=e; else gs.push([s,e]); }
+  gs=gs.filter(q=>q[1]-q[0]>=3);
+  if (gs.length<2) return null;
+  const wd=q=>q[1]-q[0], [g0,g1]=gs[gs.length-1], prev=gs.slice(0,-1);
+  if (!(0.15*w0<=wd(gs[gs.length-1]) && wd(gs[gs.length-1])<=0.6*w0)) return null;
+  const pl=prev[prev.length-1], pl2=prev[prev.length-2];
+  if (!(wd(pl)>0.6*w0 || (pl2 && wd(pl)<=0.6*w0 && wd(pl2)<=0.6*w0))) return null;
+  const y0a=Math.max(0, ya-Math.trunc(w0)), S=subBin(im,bx0+g0,y0a,bx0+g1,yb);
+  const rows=new Uint8Array(S.h); for (let y=0;y<S.h;y++){ let a=0; for (let x=0;x<S.w;x++) a+=S.b[y*S.w+x]; rows[y]=a>1; }
+  const rs=boolRuns(rows,S.h); if (!rs.length) return null;
+  let [r0,r1]=rs[0];   // 맨 위 먹 덩어리부터 0.5 w0 넘게 비는 데까지를 한 줄기로 본다
+  for (const [a,c] of rs.slice(1)){ if (a-r1>0.5*w0) break; r1=c; }
+  if (r1-r0<0.4*w0 || r1-r0>0.8*(yb-ya)) return null;
+  return [bx0+g0, y0a+r0, bx0+g1, y0a+r1];
 };
 // 다른 상자 안에 대부분(60% 넘게) 들어가는 좁은 상자는 뺀다(협주 한 줄을 따로 잡은 것). 오른쪽 행부터.
 KP.dropInner = function(bs){

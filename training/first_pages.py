@@ -1,6 +1,7 @@
 # 학습용 원문+정답 작품 가운데 필사본(판종미상 포함)마다 본문 첫 면을 골라 한 장짜리 모음 그림을 만든다(Colab, 드라이브 연결 후).
 # 쓰는 법: python3 first_pages.py   → 기록/필사본_첫면/ 에 작품별 그림과 모음(_모음.jpg), 목록(_목록.txt)
 # 본문 첫 면 고르기: 앞에서부터 면을 보며, 먹 비율이 알맞고 세로 글줄이 6줄 넘게 보이는 첫 면(표지·빈 면·색표 건너뜀).
+# 육상궁묘현의(127)는 2쪽짜리라 학습 행이 0이어서 뺀다.
 # 여러 권으로 된 작품은 첫 권(이름 순서 첫 파일)에서 고른다. 이름이 '_'로 시작하는 하위 폴더는 보지 않는다.
 import os, re, glob, unicodedata, io
 import numpy as np, fitz
@@ -22,7 +23,7 @@ def page_iter(work):
     for f in fs:
         if f.lower().endswith('.pdf'):
             doc = fitz.open(f)
-            for i in range(min(len(doc), 15)):
+            for i in range(min(len(doc), 30)):
                 pix = doc[i].get_pixmap(matrix=fitz.Matrix(1.2, 1.2))
                 yield f'{os.path.basename(f)} {i + 1}쪽', Image.open(io.BytesIO(pix.tobytes('png'))).convert('RGB')
         else:
@@ -35,19 +36,21 @@ def looks_body(im):
     t = g.mean() - 1.2 * g.std(); ink = g < min(t, 150)
     f = ink.mean()
     if not .02 < f < .30: return False
-    col = ink.mean(0); on = col > max(.04, col.mean() * .6)
-    runs = int(((on[1:].astype(int) - on[:-1].astype(int)) == 1).sum())
-    return runs >= 6
+    col = ink.mean(0); on = np.r_[False, col > max(.04, col.mean() * .6), False]
+    st = np.flatnonzero(~on[:-1] & on[1:]); en = np.flatnonzero(on[:-1] & ~on[1:])
+    narrow = [(e - b) for b, e in zip(st, en) if .004 * g.shape[1] <= e - b <= .06 * g.shape[1]]
+    rows = ink.mean(1); filled = (rows > .02).mean()               # 글줄이 위아래로 길게 차 있어야 본문(표지 제목은 짧다)
+    return len(narrow) >= 8 and filled > .45
 
 
-works = sorted((p for p in glob.glob(LD + '/*') if os.path.isdir(p) and re.search('필사본|판종미상', N(os.path.basename(p)))),
+works = sorted((p for p in glob.glob(LD + '/*') if os.path.isdir(p) and re.search('필사본|판종미상', N(os.path.basename(p))) and not re.match(r'127\.', N(os.path.basename(p)))),
                key=lambda p: natkey(os.path.basename(p)))
 thumbs, lines = [], []
 for k, w in enumerate(works, 1):
     name = N(os.path.basename(w)); pick = None
     for n, (pname, im) in enumerate(page_iter(w)):
         if looks_body(im): pick = (pname, im); break
-        if n >= 25: break
+        if n >= 40: break
     if not pick: lines.append(f'{k:02d}  {name}  (본문 면을 못 찾음)'); continue
     pname, im = pick
     im.thumbnail((1400, 1400)); im.save(f'{OUT}/{k:02d}_{name[:30]}.jpg', quality=85)

@@ -476,5 +476,60 @@ KP.normWidth = function(im){
   return im;
 };
 KP.H=H; KP.MAXW=MAXW;
+// ---------- 협주(작은 글씨 두 줄) 찾기 (seg.py의 note_spans·extend_spans와 같다) ----------
+// 행 상자 하나를 위에서 아래로 훑어, 가운데가 비고 양쪽 줄이 다 작은 글자이며 두 줄이 끊기는 자리가 서로 다른 구간을 찾는다.
+// 돌려주는 것: [[y0, y1, xv], ...] (상자 안 좌표, xv는 두 줄을 가르는 x). 실제로 협주로 읽을지는 판독 확신도로 다시 가린다(page).
+function boolRuns(v, n){ const out=[]; let s=-1; for (let i=0;i<=n;i++){ const x=i<n&&v[i]; if (x&&s<0) s=i; if (!x&&s>=0){ out.push([s,i]); s=-1; } } return out; }
+KP.noteSpans = function(im, box, w0){
+  const [x0,y0,x1,y1]=box, w=x1-x0, h=y1-y0; if (w<10 || h<20) return [];
+  const sub=new Uint8Array(w*h); for (let y=0;y<h;y++) for (let x=0;x<w;x++) sub[y*w+x]=im.d[(y0+y)*im.w+x0+x];
+  const b=binar({w,h,d:sub}), m=Math.trunc(w*0.05);
+  for (let y=0;y<h;y++){ for (let x=0;x<m;x++) b[y*w+x]=0; for (let x=w-m;x<w;x++) b[y*w+x]=0; }
+  w0 = w0 || w;
+  const win=Math.max(10, Math.trunc(w0*1.5)), step=Math.max(2, Math.trunc(win/8));
+  const sure=new Int32Array(h), maybe=new Uint8Array(h), xsv=new Float64Array(h);
+  const lo=Math.trunc(w*0.3), hi=Math.trunc(w*0.7);
+  for (let s0=0; s0<Math.max(1,h-win+1); s0+=step){
+    const p=new Float64Array(w); let tot=0;
+    for (let y=s0;y<s0+win && y<h;y++) for (let x=0;x<w;x++) if (b[y*w+x]){ p[x]++; tot++; }
+    if (tot<win*w*0.02) continue;
+    const ps=new Float64Array(w); let pmax=0;
+    for (let x=0;x<w;x++){ let s=0; for (let i=x-2;i<=x+2;i++) if (i>=0&&i<w) s+=p[i]; ps[x]=s/5; pmax=Math.max(pmax,ps[x]); }   // np.convolve(...,'same')
+    let xv=lo; for (let x=lo;x<hi;x++) if (ps[x]<ps[xv]) xv=x;
+    let L=0; for (let x=0;x<xv;x++) L+=p[x]; const R=tot-L;
+    if (!(ps[xv]<0.15*pmax && Math.min(L,R)>0.2*tot)) continue;
+    const nwin=Math.min(win,h-s0), rl=new Uint8Array(nwin), rr=new Uint8Array(nwin); let ml=0, mr=0;
+    for (let y=0;y<nwin;y++){ let a=0, c=0; const row=(s0+y)*w; for (let x=0;x<xv;x++) a+=b[row+x]; for (let x=xv;x<w;x++) c+=b[row+x]; rl[y]=a>1; rr[y]=c>1; ml+=rl[y]; mr+=rr[y]; }
+    if (ml/nwin<0.3 || mr/nwin<0.3) continue;
+    for (let y=s0;y<s0+nwin;y++){ maybe[y]=1; xsv[y]=xv; }
+    const il=boolRuns(rl,nwin).map(r=>r[1]-r[0]), ir=boolRuns(rr,nwin).map(r=>r[1]-r[0]);
+    if (il.length<2 || ir.length<2) continue;
+    let both=0, any=0; for (let y=0;y<nwin;y++){ const bl=!rl[y], br=!rr[y]; if (bl&&br) both++; if (bl||br) any++; }
+    const agree=both/Math.max(1,any), all=il.concat(ir).sort((a,c)=>a-c), n=all.length, med=n%2?all[(n-1)/2]:(all[n/2-1]+all[n/2])/2;
+    if (med/w0<0.6 && agree<0.12) for (let y=s0;y<s0+nwin;y++) sure[y]++;
+  }
+  const spans=[];
+  for (const [s,e] of boolRuns(maybe,h)){
+    let ok=false; for (let y=s;y<e;y++) if (sure[y]>=3){ ok=true; break; }
+    if (!ok || e-s<0.9*w0) continue;
+    const xs=Array.from(xsv.slice(s,e)).sort((a,c)=>a-c), k=xs.length, xv=Math.trunc(k%2?xs[(k-1)/2]:(xs[k/2-1]+xs[k/2])/2);
+    spans.push([s,e,xv]);
+  }
+  // 한쪽 줄이 먼저 끝나 한 줄만 남은 곳까지 협주로 늘린다
+  const oneSide=(a,c,xv)=>{ let L=0,R=0; for (let y=a;y<c;y++){ const row=y*w; for (let x=0;x<xv-2;x++) L+=b[row+x]; for (let x=xv+2;x<w;x++) R+=b[row+x]; } const t=L+R; return t>0 && Math.min(L,R)<0.15*t; };
+  const st=Math.max(2, Math.trunc(w0*0.3));
+  return spans.map(([s,e,xv])=>{
+    let y=e; while (y<h && oneSide(y,Math.min(h,y+st),xv)) y+=st;
+    let e2=e; for (let yy=e; yy<Math.min(h,y); yy++){ let a=0; for (let x=0;x<w;x++) a+=b[yy*w+x]; if (a>1) e2=yy+1; }
+    return [s, e2, xv];   // 위쪽으로는 늘리지 않는다(본문 글자를 협주로 끌어들이기 쉬움)
+  });
+};
+// 다른 상자 안에 대부분(60% 넘게) 들어가는 좁은 상자는 뺀다(협주 한 줄을 따로 잡은 것). 오른쪽 행부터.
+KP.dropInner = function(bs){
+  const area=b=>Math.max(1,(b[2]-b[0])*(b[3]-b[1]));
+  return bs.filter((b,i)=>!bs.some((o,j)=>j!==i && area(o)>area(b) && (o[2]-o[0])>(b[2]-b[0]) &&
+    Math.max(0,Math.min(b[2],o[2])-Math.max(b[0],o[0]))*Math.max(0,Math.min(b[3],o[3])-Math.max(b[1],o[1]))>0.6*area(b)));
+};
+
 window.KP = KP;
 })();

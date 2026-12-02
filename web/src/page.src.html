@@ -214,7 +214,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     <div>
       <h2>판독기를 함께 가르쳐 주세요</h2>
       <p>단추를 누르면 위키미디어 공용에 공개된 국립중앙도서관 소장 방각본 가운데 한 면을 골라 판독기가 읽어 둡니다. 틀린 글자를 고친 뒤 <b>학습용으로 보내기</b>를 눌러 주세요. 사람이 고친 면이 모일수록 판독기가 정확해집니다.</p>
-      <p class="how">원문 표기 그대로, 띄어쓰기 없이, 판본 한 행을 한 줄로 고칩니다. 읽을 수 없는 글자는 <kbd>`</kbd> 키로 □를, 반복 부호는 풀어 쓰지 말고 <kbd>Shift</kbd>+<kbd>'</kbd> 키로 〃를 넣습니다.</p>
+      <p class="how">원문 표기 그대로, 띄어쓰기 없이, 판본 한 행을 한 줄로 고칩니다. 읽을 수 없는 글자는 <kbd>`</kbd> 키로 □를, 반복 부호는 풀어 쓰지 말고 <kbd>Shift</kbd>+<kbd>'</kbd> 키로 〃를 넣습니다. 필사본 본문 사이의 두 줄 잔글씨(협주)는 〔 〕로 묶고 오른쪽 줄, 왼쪽 줄 순서로 적어요.</p>
     </div>
     <div class="go">
       <button class="primary" id="randomPage" type="button">고칠 면 하나 받기</button>
@@ -532,6 +532,30 @@ function prepCol(g, seg, k){
   }
   return KP.prepLine(g,x0,x1,seg.t,seg.bt);
 }
+// 협주: 행 상자 안에서 작은 글씨 두 줄로 갈라지는 구간을 찾아, 오른쪽 줄·왼쪽 줄을 따로 읽어 〔 〕로 묶는다.
+// 갈라 읽은 확신도가 그 구간을 통째로 읽은 확신도보다 높을 때만 협주로 본다(큰 글자 한 자 안의 빈틈을 협주로 잘못 보지 않게).
+async function readNotes(g, seg, k, eng, useLM, ab){
+  const [x0,x1]=seg.cols[k], [y0,y1]=seg.rows[k];
+  let spans; try { spans=KP.noteSpans(g,[x0,y0,x1,y1],seg.w0); } catch(e){ return null; }
+  if (!spans.length) return null;
+  const rd=async(a,c,t,b)=>{ const p=KP.prepLine(g,a,c,t,b); const {y,T,C}=await eng.run(p.data,p.shape); const lp=KP.logSoftmax(y,T,C);
+    let sm=0,nn=0; for (let t2=0;t2<T;t2++){ let m=-Infinity,kk=0; for (let c2=0;c2<C;c2++) if (lp[t2*C+c2]>m){ m=lp[t2*C+c2]; kk=c2; } if (kk){ sm+=Math.exp(m); nn++; } }
+    return {text: useLM ? KP.beam(lp,T,C,eng.cs,eng.LM,...ab) : KP.greedy(lp,T,C,eng.cs), conf:nn?sm/nn:0, n:nn}; };
+  const keep=[];
+  for (const [s,e,xv] of spans){
+    const R=await rd(x0+xv+3,x1,y0+s,y0+e), L=await rd(x0,x0+xv-3,y0+s,y0+e), W=await rd(x0,x1,y0+s,y0+e);
+    const split=(R.conf*R.n+L.conf*L.n)/Math.max(1,R.n+L.n);
+    if (split>W.conf) keep.push({s,e,text:'〔'+R.text+L.text+'〕',conf:split,n:R.n+L.n});
+  }
+  if (!keep.length) return null;
+  const parts=[]; let yy=0, cs=0, cn=0;
+  for (const q of keep){
+    if (q.s-yy>0.4*seg.w0){ const M=await rd(x0,x1,y0+yy,y0+q.s); parts.push(M.text); cs+=M.conf*M.n; cn+=M.n; }
+    parts.push(q.text); cs+=q.conf*q.n; cn+=q.n; yy=q.e;
+  }
+  if ((y1-y0)-yy>0.4*seg.w0){ const M=await rd(x0,x1,y0+yy,y1); parts.push(M.text); cs+=M.conf*M.n; cn+=M.n; }
+  return {text:parts.join(''), conf:cn?cs/cn:0};
+}
 async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판독'+(state.kind==='pilsa'?'_필사본':state.kind==='wan'?'_완판':''));
   if (!state.file || state.running) return;
   const useLM = only ? !!state.useLM : !!CFG.lm; if (!only){ state.runKind = state.kind; state.splitAt = {}; state.force = {}; }
@@ -581,9 +605,11 @@ async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판
         const one=async(k)=>{
           const p=prepCol(g,seg,k);
           const tl=performance.now(); const {y,T,C}=await eng.run(p.data,p.shape); lineMs.push((performance.now()-tl)/eng.par);
-          const lp=KP.logSoftmax(y,T,C); const ab = (CFG.lmAB||{})[state.runKind] || []; const text = useLM ? KP.beam(lp,T,C,eng.cs,eng.LM,...ab) : KP.greedy(lp,T,C,eng.cs);
+          const lp=KP.logSoftmax(y,T,C); const ab = (CFG.lmAB||{})[state.runKind] || []; let text = useLM ? KP.beam(lp,T,C,eng.cs,eng.LM,...ab) : KP.greedy(lp,T,C,eng.cs);
           let sm=0, nn=0; for (let t=0;t<T;t++){ let m=-Infinity, kk=0; for (let c=0;c<C;c++) if (lp[t*C+c]>m){ m=lp[t*C+c]; kk=c; } if (kk){ sm+=Math.exp(m); nn++; } }
-          res[k]={text, conf:nn?sm/nn:0}; got++;
+          let conf=nn?sm/nn:0;
+          if (seg.rows && state.runKind==='pilsa'){ const r=await readNotes(g,seg,k,eng,useLM,ab); if (r){ text=r.text; conf=r.conf; } }
+          res[k]={text, conf}; got++;
           const per = median(lineMs)/1000, remainPages = Math.max(0,(state.total||1)-done-1);
           setMsg(`${lab} ${got}/${n}행 판독 중 · 남은 시간 약 ${fmtTime(per*((n-got)+remainPages*n))} · ${eng.label||''}로 읽는 중`);
           setBar((done + got/n)/(state.total||1));
@@ -693,9 +719,10 @@ async function layoutBoxes(g){
 }
 function segFromBoxes(bs, g){
   bs=KP.cleanBoxes(bs, g.w, g.h);   // 겹친 상자 합치기, 로고·덧쓴 글자 같은 작은 상자 빼기. 오른쪽 행부터
+  bs=KP.dropInner(bs);               // 협주 한 줄만 따로 잡은 상자(본문 행 상자 안에 든 것)는 뺀다. 협주는 행 안에서 따로 읽는다
   if (!bs.length) return {t:0, bt:g.h, cols:[]};
   const cols=bs.map(b=>[Math.max(0,b[0]),Math.min(g.w-1,b[2])]), rows=bs.map(b=>[Math.max(0,b[1]),Math.min(g.h,b[3])]);
-  return {t:Math.min(...rows.map(r=>r[0])), bt:Math.max(...rows.map(r=>r[1])), cols, rows};
+  return {t:Math.min(...rows.map(r=>r[0])), bt:Math.max(...rows.map(r=>r[1])), cols, rows, w0:0.85*median(bs.map(b=>b[2]-b[0]))};
 }
 async function* halves(gen){ for await (const [no,g] of gen){
   const ip = state.imp ? state.imp.pages.filter(q=>q.no===no) : [];
@@ -1033,11 +1060,13 @@ async function loadSpacer(){
 }
 async function spaceText(s){
   const {sess,idx}=await loadSpacer();
-  const toks=s.normalize('NFC').replace(/\s+/g,'').match(GCL)||[];
-  if (!toks.length) return '';
+  const all=s.normalize('NFC').replace(/\s+/g,'').match(GCL)||[];
+  const toks=all.filter(g=>g!=='〔'&&g!=='〕');   // 협주 괄호는 모델에 넣지 않고 제자리에 다시 끼운다
+  if (!toks.length) return all.join('');
   const ids=BigInt64Array.from(toks, g=>BigInt(idx.has(g)?idx.get(g):1));
   const y=(await sess.run({x:new ort.Tensor('int64',ids,[1,ids.length])})).y.data;
-  let r=''; toks.forEach((g,i)=>{ r+=g; if (y[i]>0 && i<toks.length-1) r+=' '; }); return r;
+  let r='', i=0; for (const g of all){ if (g==='〔'||g==='〕'){ r+=g; continue; } r+=g; if (y[i]>0 && i<toks.length-1) r+=' '; i++; }
+  return r.replace(/ 〕/g,'〕').replace(/〔 /g,'〔');
 }
 async function spacedAll(){
   const parts=[];

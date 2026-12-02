@@ -150,3 +150,48 @@ def crop_skew(g, box):
         xa,xb=max(l,0),min(l+2*hw,W-1)
         if xb>=xa: out[y,xa-l:xb-l+1]=a[y0+y,xa:xb+1].astype(np.uint8)
     return out, s, hw
+
+# ---------- 협주(작은 글씨 두 줄) 찾기 (engine.js의 KP.noteSpans·KP.dropInner와 같다) ----------
+def _bool_runs(v):
+    out=[]; s=None
+    for i,x in enumerate(list(v)+[False]):
+        if x and s is None: s=i
+        if not x and s is not None: out.append((s,i)); s=None
+    return out
+def note_spans(g, box, w0=None):
+    """행 상자 안에서 가운데가 비고, 양쪽 줄이 다 작은 글자이며, 두 줄이 끊기는 자리가 서로 다른 구간 [(y0,y1,xv)](상자 안 좌표).
+    실제로 협주로 읽을지는 판독 확신도로 다시 가린다(갈라 읽은 확신도가 통째로 읽은 것보다 높을 때만)."""
+    x0,y0,x1,y1=box; w,h=x1-x0,y1-y0
+    if w<10 or h<20: return []
+    b=binar(Image.fromarray(np.asarray(g)[y0:y1,x0:x1])).astype(np.uint8); m=int(w*0.05); b[:,:m]=0; b[:,w-m:]=0
+    w0=w0 or w; win=max(10,int(w0*1.5)); step=max(2,int(win/8))
+    sure=np.zeros(h,int); maybe=np.zeros(h,bool); xsv=np.zeros(h); lo,hi=int(w*0.3),int(w*0.7)
+    for s0 in range(0,max(1,h-win+1),step):
+        blk=b[s0:s0+win]; p=blk.sum(0).astype(float); tot=p.sum()
+        if tot<win*w*0.02: continue
+        ps=np.convolve(p,np.ones(5)/5,'same'); xv=lo+int(np.argmin(ps[lo:hi]))
+        L=p[:xv].sum(); R=tot-L
+        if not (ps[xv]<0.15*ps.max() and min(L,R)>0.2*tot): continue
+        rl=blk[:,:xv].sum(1)>1; rr=blk[:,xv:].sum(1)>1
+        if rl.mean()<0.3 or rr.mean()<0.3: continue
+        maybe[s0:s0+len(blk)]=True; xsv[s0:s0+len(blk)]=xv
+        il=[e-s for s,e in _bool_runs(rl)]; ir=[e-s for s,e in _bool_runs(rr)]
+        if len(il)<2 or len(ir)<2: continue
+        bl,br=~rl,~rr; agree=(bl&br).sum()/max(1,(bl|br).sum())
+        if np.median(il+ir)/w0<0.6 and agree<0.12: sure[s0:s0+len(blk)]+=1
+    spans=[(s,e,int(np.median(xsv[s:e]))) for s,e in _bool_runs(maybe) if (sure[s:e]>=3).any() and e-s>=0.9*w0]
+    def one_side(a,c,xv):
+        blk=b[a:c]; L,R=blk[:,:max(0,xv-2)].sum(),blk[:,xv+2:].sum(); t=L+R
+        return t>0 and min(L,R)<0.15*t
+    st=max(2,int(w0*0.3)); out=[]
+    for s,e,xv in spans:
+        y=e
+        while y<h and one_side(y,min(h,y+st),xv): y+=st
+        rows=np.nonzero(b[e:min(h,y)].sum(1)>1)[0]; e2=e+int(rows.max())+1 if len(rows) else e
+        out.append((s,e2,xv))   # 위쪽으로는 늘리지 않는다
+    return out
+def drop_inner(bs):
+    """다른 상자 안에 대부분(60% 넘게) 들어가는 좁은 상자(협주 한 줄을 따로 잡은 것)는 뺀다."""
+    area=lambda b:max(1,(b[2]-b[0])*(b[3]-b[1]))
+    def inside(b,o): return area(o)>area(b) and (o[2]-o[0])>(b[2]-b[0]) and max(0,min(b[2],o[2])-max(b[0],o[0]))*max(0,min(b[3],o[3])-max(b[1],o[1]))>0.6*area(b)
+    return [b for i,b in enumerate(bs) if not any(j!=i and inside(b,o) for j,o in enumerate(bs))]

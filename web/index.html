@@ -309,7 +309,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     </div>
     <div>
       <h3>정확도</h3>
-      <p>학습에 쓰지 않은 작품에서 잰 글자 오류율은 <b>경판본 약 3.2%</b>(16종), <b>완판본 약 3.5%</b>(4종), <b>필사본 약 4.7%</b>(6종)입니다(판독 모델 p6, 2026년 12월). 작품과 원문 상태에 따라 1~8%로 차이가 나고, 판면이 흐리거나 상한 작품은 더 높습니다. 판독문은 검토용 초벌로 쓰세요.</p>
+      <p>학습에 쓰지 않은 작품에서 잰 글자 오류율은 <b>경판본 약 3.2%</b>(16종), <b>완판본 약 3.5%</b>(4종), <b>필사본 약 4.6%</b>(6종)입니다(판독 모델 p7, 2026년 12월). 작품과 원문 상태에 따라 1~8%로 차이가 나고, 판면이 흐리거나 상한 작품은 더 높습니다. 판독문은 검토용 초벌로 쓰세요.</p>
       <p>지금 판독 모델은 공개 글자 인식 모델 SVTRv2(OpenOCR)를 바탕으로 경판 17종, AI허브 옛한글 목판본 약 14만 행, 장서각 국문장편소설 필사본 약 2만 9천 행을 다시 학습시키고, 원문과 정답이 함께 있는 작품 29종을 더 학습시킨 것입니다.</p>
     </div>
     <div>
@@ -899,7 +899,7 @@ window.KP = KP;
 <script>
 // 판독 모델. 되돌릴 때는 아래 USE를 M10으로 바꾼다. 주소 끝에 ?model=10을 붙이면 10차로 읽는다(비교용)
 const M10 = {model: ['model_v10_0.wasm','model_v10_1.wasm','model_v10_2.wasm','model_v10_3.wasm'], charset: 'charset_v10.json', fmt: 'crnn', approxMB: 47, label: '10차 모델'};
-const MSV = {model: [0,1,2,3,4,5,6,7,8].map(i=>`model_vsvtrp6_${i}.wasm`), charset: 'charset_v10.json', fmt: 'svtr', approxMB: 92, label: 'SVTRv2 모델'};   // OpenOCR SVTRv2(Apache-2.0)를 옛한글로 다시 학습, AI허브 필사본과 원문+정답 작품(경판본 9종·완판본 2종·필사본 11종 더함)을 더 배운 판(p6)
+const MSV = {model: [0,1,2,3,4,5,6,7,8].map(i=>`model_vsvtrp7_${i}.wasm`), charset: 'charset_v10.json', fmt: 'svtr', approxMB: 92, label: 'SVTRv2 모델'};   // OpenOCR SVTRv2(Apache-2.0)를 옛한글로 다시 학습, AI허브 필사본과 원문+정답 작품(경판본 9종·완판본 2종·필사본 11종 더함)을 더 배운 판(p6), 여기에 필사본 학습 자료를 사이트와 같은 행 나누기로 다시 만들어 더 배운 판(p7)
 const USE = new URLSearchParams(location.search).get('model')==='10' ? M10 : MSV;
 const CFG = {
   ...USE, modelLabel: USE.label,

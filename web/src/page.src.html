@@ -194,6 +194,14 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 .spacebox{max-width:1200px;margin:18px auto;padding:0 16px}
 .spacebox textarea{width:100%;min-height:320px;font-size:16px;line-height:1.9;font-family:inherit;padding:12px;border:1px solid var(--line,#ccc);border-radius:8px;box-sizing:border-box}
 .spacebox .row{margin-top:8px}
+#spPanel .spaced{border-top:0}
+/* 넓은 화면: 판본 | 판독문 | 띄어쓴 글 세 칸. 띄어쓴 글은 화면에 붙여 두고 그 안에서 내린다 */
+@media (min-width:1200px){
+  .wrap{max-width:1760px}
+  .bench{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}
+  #spPanel{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+}
+@media (min-width:821px) and (max-width:1199px){ #spPanel{grid-column:1/-1} }
 .spaced{border-top:1px solid var(--line);padding:10px 14px 14px}
 .spaced .sph{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .spaced h3{font:600 .9rem var(--f-ui);margin:0;color:var(--ink)}
@@ -283,6 +291,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
       <input type="password" id="kbd" class="kbd" autocomplete="off" data-lpignore="true" data-1p-ignore aria-label="판독문 입력" tabindex="-1">
       <div id="textBody"></div>
     </div>
+    <div class="panel" id="spPanel" hidden><div id="spBody"></div></div>
   </section>
 
   <section class="foot">
@@ -298,7 +307,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 
   <section class="spacebox" id="spaceBox" hidden>
     <h3>띄어쓴 전사문</h3>
-    <p class="help">면마다 판독문 아래 '띄어쓴 글'을 모은 거예요. 국어 역사 자료 말뭉치와 장서각 국문장편소설 전사의 띄어쓰기를 배운 모델로 띄어 썼어요. 고칠 곳은 각 면의 '띄어쓴 글'에서 고친 뒤 이 버튼을 다시 누르세요.</p>
+    <p class="help">면마다의 '띄어쓴 글'을 모은 거예요. 국어 역사 자료 말뭉치와 장서각 국문장편소설 전사의 띄어쓰기를 배운 모델로 띄어 썼어요. 고칠 곳은 각 면의 '띄어쓴 글'에서 고친 뒤 이 버튼을 다시 누르세요.</p>
     <textarea id="spaceText" spellcheck="false" readonly aria-label="띄어쓴 전사문"></textarea>
     <div class="row"><button class="primary" id="spaceSave">텍스트 파일로 저장</button> <button id="spaceCopy">복사</button></div>
   </section>
@@ -308,7 +317,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
       <h3>이 판독기가 가려는 곳</h3>
       <ol>
         <li><b>판독</b>: 면 사진을 판본 행 그대로, 원문 표기대로 읽습니다. 글자 오류율 1% 미만이 목표입니다. <em>지금 이 단계입니다.</em></li>
-        <li><b>띄어쓰기한 전사문</b>: 판독문에 문맥을 따져 띄어쓰기를 자동으로 넣어, 바로 읽고 인용할 수 있는 전사문을 만듭니다. 원문 표기는 손대지 않고 띄어쓰기만 더합니다. 면마다 판독문 아래 <b>띄어쓴 글</b>로 바로 보여 주고, 판독문과 띄어쓴 글 어느 쪽을 고쳐도 다른 쪽이 같이 바뀌어요(시험판).</li>
+        <li><b>띄어쓰기한 전사문</b>: 판독문에 문맥을 따져 띄어쓰기를 자동으로 넣어, 바로 읽고 인용할 수 있는 전사문을 만듭니다. 원문 표기는 손대지 않고 띄어쓰기만 더합니다. 면마다 판독문 옆(좁은 화면에서는 아래)에 <b>띄어쓴 글</b>로 바로 보여 주고, 판독문과 띄어쓴 글 어느 쪽을 고쳐도 다른 쪽이 같이 바뀌어요(시험판).</li>
         <li><b>넓히기</b>: 경판에서 완판과 다른 목판본으로, 나아가 필사본으로 넓힙니다. 9차부터 장서각 필사본을 함께 배웠습니다.</li>
       </ol>
     </div>
@@ -808,7 +817,7 @@ let active=-1;
 function renderCurrent(partial){
   renderTrain();
   const P=state.pages[state.cur]; const facs=$('facs'), body=$('textBody');
-  if (!P){ facs.innerHTML='<div class="none">아직 판독한 면이 없습니다.</div>'; body.innerHTML=''; return; }
+  if (!P){ facs.innerHTML='<div class="none">아직 판독한 면이 없습니다.</div>'; body.innerHTML=''; $('spBody').innerHTML=''; $('spPanel').hidden=true; return; }
   const label = state.name ? `${state.name} · ${plab(P)}` : plab(P);
   $('facsTitle').textContent='판본 · '+plab(P); $('textTitle').textContent='판독문 · '+plab(P);
   const hideBox = !state.showBox || (P.status==='nomatch' && !P.reveal);
@@ -826,7 +835,7 @@ function renderCurrent(partial){
     for (let k=ol.children.length; k<P.lines.length; k++) ol.appendChild(lineItem(P,k));
     return;
   }
-  body.dataset.no=plab(P);
+  body.dataset.no=plab(P); $('spBody').innerHTML=''; $('spPanel').hidden=true;
   if (P.status==='empty'){
     const can = !state.imp && state.file && !state.running;
     body.innerHTML = P.skipped
@@ -855,7 +864,7 @@ function renderCurrent(partial){
     const sb=document.createElement('button'); sb.type='button'; sb.textContent='두 면 나눈 곳 고치기'; sb.title='펼친 면을 두 쪽으로 가른 자리가 틀렸으면 가운데 선을 옮겨 이 쪽을 다시 읽습니다';
     sb.onclick=()=>openSplit(P); add.after(sb);
   }
-  body.appendChild(spacedSection(P));
+  $('spBody').appendChild(spacedSection(P)); $('spPanel').hidden=false;
   if (!P.spDone && !P.sample && !P.spBusy && !P.spErr && !(state.running && P.lines.length<P.cols.length)) spAuto(P);
   if (active>=0) select(active,false);
 }
@@ -1178,13 +1187,13 @@ function spSyncLines(P,ch){
     if (IME.on) paint(tx); else tx.textContent=P.lines[k].text;
     const L=P.lines[k]; tx.closest('li').classList.toggle('edited', L.text!==L.orig && !L.removed); }
 }
-function spTx(){ return document.querySelector('#textBody .splines li[data-k="sp"] .tx'); }
+function spTx(){ return document.querySelector('#spBody .splines li[data-k="sp"] .tx'); }
 function spRefresh(){
   const tx=spTx(); if (!tx) return;
   if (IME.on) paint(tx); else if (document.activeElement!==tx) tx.textContent=spacedOf(state.pages[state.cur]);
 }
 function spStatus(P){
-  const box=document.querySelector('#textBody .spaced'); if (!box) return;
+  const box=document.querySelector('#spBody .spaced'); if (!box) return;
   box.querySelector('.spst').textContent = P.spBusy ? '띄어 쓰는 중…' : P.spErr ? '띄어쓰기 모델을 불러오지 못했어요' : P.spDone ? '' : '아직 띄어 쓰지 않았어요';
   box.querySelector('.spRe').textContent = P.spDone ? '다시 띄어쓰기' : '자동 띄어쓰기';
   box.querySelector('.spRe').disabled = !!P.spBusy;
@@ -1192,7 +1201,7 @@ function spStatus(P){
 function spacedSection(P){
   const box=document.createElement('section'); box.className='spaced'; box.setAttribute('aria-label','띄어쓴 글');
   box.innerHTML=`<div class="sph"><h3>띄어쓴 글</h3><small class="spst"></small><span class="sp"></span><button type="button" class="spRe" title="이 면을 처음부터 다시 자동으로 띄어 씁니다. 손으로 고친 띄어쓰기는 없어져요">자동 띄어쓰기</button><button type="button" class="spCopy">복사</button></div>`+
-    `<p class="sphelp">위 판독문과 이어져 있어요. 판독문을 고치면 여기도, 여기를 고치면 판독문도 같이 바뀌어요. 띄어쓰기는 여기서 띄우거나 붙여서 고치세요. 자동 띄어쓰기라 틀린 곳이 있을 수 있어요.</p>`+
+    `<p class="sphelp">판독문과 이어져 있어요. 판독문을 고치면 여기도, 여기를 고치면 판독문도 같이 바뀌어요. 띄어쓰기는 여기서 띄우거나 붙여서 고치세요. 자동 띄어쓰기라 틀린 곳이 있을 수 있어요.</p>`+
     `<ol class="splines"><li data-k="sp"><span class="tx" spellcheck="false" aria-label="띄어쓴 글"></span></li></ol>`;
   const tx=box.querySelector('.tx'); bindLine(tx);
   box.querySelector('.spRe').onclick=()=>{ P.spErr=null; spAuto(P, true); };

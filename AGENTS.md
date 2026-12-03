@@ -1,4 +1,4 @@
-# 방각본 판독기 작업 안내 (AI 코딩 도구·협업자용)
+# 고소설 판독기 작업 안내 (AI 코딩 도구·협업자용)
 
 이 저장소는 성균관대학교 국어국문학과 고전소설 연구실의 한글 고소설 자동 판독기입니다.
 사이트: https://kangeunkim9.github.io/bangakbon-reader/ (main에 올라가면 GitHub Actions가 몇 분 안에 자동 배포)

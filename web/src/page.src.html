@@ -194,6 +194,16 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 .spacebox{max-width:1200px;margin:18px auto;padding:0 16px}
 .spacebox textarea{width:100%;min-height:320px;font-size:16px;line-height:1.9;font-family:inherit;padding:12px;border:1px solid var(--line,#ccc);border-radius:8px;box-sizing:border-box}
 .spacebox .row{margin-top:8px}
+.spaced{border-top:1px solid var(--line);padding:10px 14px 14px}
+.spaced .sph{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.spaced h3{font:600 .9rem var(--f-ui);margin:0;color:var(--ink)}
+.spaced .sph .sp{flex:1}
+.spaced .spst{color:var(--muted)}
+.spaced .sphelp{margin:4px 0 8px;font-size:.8rem;color:var(--muted)}
+.splines{list-style:none;margin:0;padding:0}
+.splines li .tx{display:block;font-family:var(--f-old);font-size:1.18rem;line-height:1.9;word-break:keep-all;overflow-wrap:anywhere;outline:none;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);min-height:3em}
+.splines li .tx[role=textbox]{cursor:text;user-select:none;-webkit-user-select:none;white-space:pre-wrap}
+.splines li .tx:focus,.splines li .tx[contenteditable=true]:focus{border-color:var(--accent)}
 </style>
 
 <div class="wrap">
@@ -279,7 +289,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     <button class="primary" id="saveAll" hidden title="읽은 면 전체의 판독문을 한 파일로 저장합니다">전체 판독문 텍스트로 저장</button>
     <button id="saveJson" hidden title="다른 컴퓨터에서 이어서 하거나 보관할 때. PDF와 함께 다시 넣으면 그대로 불러옵니다">결과 파일(.json) 저장</button>
     <button id="copyAll">전체 복사</button>
-    <button id="spaceBtn" title="판독문을 다 확인하고 고친 뒤에 누르세요. 행을 이어 붙여 띄어 쓴 전사문을 따로 만듭니다">띄어쓰기</button>
+    <button id="spaceBtn" title="면마다 띄어쓴 글을 모아 한 파일로 만듭니다">띄어쓴 전사문 모으기</button>
     <small id="editInfo"></small>
     <small id="trainCount"></small>
     <span class="sp"></span>
@@ -288,8 +298,8 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 
   <section class="spacebox" id="spaceBox" hidden>
     <h3>띄어쓴 전사문</h3>
-    <p class="help">확인한 판독문을 면마다 이어 붙여 자동으로 띄어 썼어요. 국어 역사 자료 말뭉치와 장서각 국문장편소설 전사의 띄어쓰기를 배운 모델이라 틀린 곳이 있을 수 있으니, 여기서 바로 고쳐 쓰세요. 위의 행 단위 판독문은 그대로 남아요.</p>
-    <textarea id="spaceText" spellcheck="false" aria-label="띄어쓴 전사문"></textarea>
+    <p class="help">면마다 판독문 아래 '띄어쓴 글'을 모은 거예요. 국어 역사 자료 말뭉치와 장서각 국문장편소설 전사의 띄어쓰기를 배운 모델로 띄어 썼어요. 고칠 곳은 각 면의 '띄어쓴 글'에서 고친 뒤 이 버튼을 다시 누르세요.</p>
+    <textarea id="spaceText" spellcheck="false" readonly aria-label="띄어쓴 전사문"></textarea>
     <div class="row"><button class="primary" id="spaceSave">텍스트 파일로 저장</button> <button id="spaceCopy">복사</button></div>
   </section>
 
@@ -298,7 +308,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
       <h3>이 판독기가 가려는 곳</h3>
       <ol>
         <li><b>판독</b>: 면 사진을 판본 행 그대로, 원문 표기대로 읽습니다. 글자 오류율 1% 미만이 목표입니다. <em>지금 이 단계입니다.</em></li>
-        <li><b>띄어쓰기한 전사문</b>: 판독문에 문맥을 따져 띄어쓰기를 자동으로 넣어, 바로 읽고 인용할 수 있는 전사문을 만듭니다. 원문 표기는 손대지 않고 띄어쓰기만 더합니다. 판독문을 확인한 뒤 아래 <b>띄어쓰기</b> 버튼으로 써 볼 수 있어요(시험판).</li>
+        <li><b>띄어쓰기한 전사문</b>: 판독문에 문맥을 따져 띄어쓰기를 자동으로 넣어, 바로 읽고 인용할 수 있는 전사문을 만듭니다. 원문 표기는 손대지 않고 띄어쓰기만 더합니다. 면마다 판독문 아래 <b>띄어쓴 글</b>로 바로 보여 주고, 판독문과 띄어쓴 글 어느 쪽을 고쳐도 다른 쪽이 같이 바뀌어요(시험판).</li>
         <li><b>넓히기</b>: 경판에서 완판과 다른 목판본으로, 나아가 필사본으로 넓힙니다. 9차부터 장서각 필사본을 함께 배웠습니다.</li>
       </ol>
     </div>
@@ -612,7 +622,7 @@ async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판
         if (iq.flipped) g = KP.flipH(g);
         const sc=g.w/(iq.W||g.w);
         const P = {no: state.file.srcPage||no, side, ...meta, W:g.w, H:g.h, t:Math.round(iq.t*sc), bt:Math.round(iq.bt*sc), cols:(iq.cols||[]).map(([x0,x1])=>[Math.round(x0*sc),Math.round(x1*sc)]),
-          lines:(iq.lines||[]).map(t=>typeof t==='string' ? {text:t, orig:t} : {...t}), conf:iq.conf||[], status:iq.status||'ok', note:iq.note||'', reveal:!!iq.reveal, flipped:!!iq.flipped, url: await previewURL(g), full: await fullJPEG(g)};
+          lines:(iq.lines||[]).map(t=>typeof t==='string' ? {text:t, orig:t} : {...t}), conf:iq.conf||[], status:iq.status||'ok', note:iq.note||'', reveal:!!iq.reveal, flipped:!!iq.flipped, spDone:!!iq.spDone, url: await previewURL(g), full: await fullJPEG(g)};
           if (!(iq.lines||[]).some(t=>typeof t==='object' && t.removed)) markEdgeJunk(P);
         state.pages.push(P); if (state.pages.length===1) state.cur=0;
         done++; setMsg(`${lab} 불러옴 (${state.imp.resumed?'저장해 둔 결과':'미리 판독한 결과'})`); setBar(done/(state.total||1)); renderPages(); if (state.cur===state.pages.length-1) renderCurrent(); await idle(); continue;
@@ -845,6 +855,8 @@ function renderCurrent(partial){
     const sb=document.createElement('button'); sb.type='button'; sb.textContent='두 면 나눈 곳 고치기'; sb.title='펼친 면을 두 쪽으로 가른 자리가 틀렸으면 가운데 선을 옮겨 이 쪽을 다시 읽습니다';
     sb.onclick=()=>openSplit(P); add.after(sb);
   }
+  body.appendChild(spacedSection(P));
+  if (!P.spDone && !P.sample && !P.spBusy && !P.spErr && !(state.running && P.lines.length<P.cols.length)) spAuto(P);
   if (active>=0) select(active,false);
 }
 function lineItem(P,k){
@@ -885,13 +897,15 @@ const VCOMB={'ᅩᅡ':'ᅪ','ᅩᅢ':'ᅫ','ᅩᅵ':'ᅬ','ᅮᅥ':'ᅯ','ᅮᅦ
 const VDISP={'ᅡ':'ㅏ','ᅢ':'ㅐ','ᅣ':'ㅑ','ᅤ':'ㅒ','ᅥ':'ㅓ','ᅦ':'ㅔ','ᅧ':'ㅕ','ᅨ':'ㅖ','ᅩ':'ㅗ','ᅪ':'ㅘ','ᅫ':'ㅙ','ᅬ':'ㅚ','ᅭ':'ㅛ','ᅮ':'ㅜ','ᅯ':'ㅝ','ᅰ':'ㅞ','ᅱ':'ㅟ','ᅲ':'ㅠ','ᅳ':'ㅡ','ᅴ':'ㅢ','ᅵ':'ㅣ','ᆞ':'ㆍ','ᆡ':'ㆎ'};
 
 // --- 행 글자 읽고 쓰기 (자판 켬: 직접 그림 / 자판 끔: contenteditable) ---
-const lineOf=tx=>state.pages[state.cur].lines[+tx.closest('li').dataset.k];
+const lineOf=tx=>{ const k=tx.closest('li').dataset.k, P=state.pages[state.cur]; return k==='sp' ? spProxy(P) : P.lines[+k]; };
 function getT(tx){ return IME.on ? lineOf(tx).text : tx.textContent; }
 function setT(tx,v,pos){
-  if (IME.on){ const L=lineOf(tx); pushUndo(tx,L.text); L.text=v; ED.tx=tx; ED.pos=ED.anc=pos; paint(tx); lineChanged(tx); }
+  if (IME.on){ const L=lineOf(tx); pushUndo(tx,L.text); L.text=v;
+    if (L.isSp){ const t=L.text; if (t!==v){ pos=spCaret(v,pos,t); IME.comp=null; IME.hist=[]; IME.len=0; } }   // 띄어쓴 글: 겹친 빈칸 등이 정리되면 커서를 맞춘다
+    ED.tx=tx; ED.pos=ED.anc=pos; paint(tx); lineChanged(tx); }
   else { tx.textContent=v; setCaretCE(tx,pos); tx.dispatchEvent(new Event('input')); }
 }
-function lineChanged(tx){ const L=lineOf(tx); tx.closest('li').classList.toggle('edited', L.text!==L.orig && !L.removed); renderEditInfo(); }
+function lineChanged(tx){ const L=lineOf(tx); tx.closest('li').classList.toggle('edited', L.text!==L.orig && !L.removed); renderEditInfo(); if (!L.isSp) spRefresh(); }
 function pushUndo(tx,old){ const k=tx.closest('li').dataset.k+'/'+state.cur; const st=ED.undo.get(k)||[]; if (st[st.length-1]!==old){ st.push(old); if (st.length>200) st.shift(); } ED.undo.set(k,st); }
 function caretIn(tx){ return IME.on ? (ED.tx===tx ? ED.pos : null) : caretInCE(tx); }
 function setCaret(tx,pos){ if (IME.on){ ED.tx=tx; ED.pos=ED.anc=pos; paint(tx); } else setCaretCE(tx,pos); }
@@ -917,6 +931,7 @@ function paint(tx){
     if (ED.pos===a) tx.insertBefore(c, tx.querySelector('.sel')); else tx.appendChild(c); }
   if (rest[1]>rest[0]) seg(t.slice(rest[0]),rest[0],'');
   if (on && IME.comp){ const s=IME.pos0, e=IME.pos0+IME.len; tx.querySelectorAll('span[data-o]').forEach(x=>{ const o=+x.dataset.o; if (o<e && o+x.textContent.length>s) x.classList.add('compseg'); }); }
+  if (on && tx.closest('li').dataset.k==='sp'){ const k=spLineAt(state.pages[state.cur],ED.pos); if (k!=null && k!==active) select(k,false); }
 }
 function posFromPoint(tx,x,y){
   let node=null, off=0;
@@ -978,7 +993,7 @@ function insertText(s){ const tx=ED.tx; if (!tx) return; imeCommit(); delSel(); 
 function selText(){ const t=getT(ED.tx), a=Math.min(ED.pos,ED.anc), b=Math.max(ED.pos,ED.anc); return t.slice(a,b); }
 function focusLine(tx,pos){
   if (!tx) return; imeCommit(); const old=ED.tx; ED.tx=tx; const t=getT(tx); ED.pos=ED.anc=Math.max(0,Math.min(pos===undefined?t.length:pos,t.length));
-  const k=+tx.closest('li').dataset.k; if (active!==k) select(k,false);
+  const dk=tx.closest('li').dataset.k; if (dk!=='sp' && active!==+dk) select(+dk,false);
   const kb=$('kbd'); if (document.activeElement!==kb) kb.focus({preventScroll:true});
   if (old && old!==tx && old.isConnected) paint(old); paint(tx); $('oldk').hidden=false;
 }
@@ -1044,7 +1059,7 @@ function bindLine(tx){
     tx.addEventListener('focus',()=>focusLine(tx));
   } else {
     tx.contentEditable='true'; tx.textContent=lineOf(tx).text;
-    tx.addEventListener('focus',()=>{ select(+tx.closest('li').dataset.k,false); $('oldk').hidden=false; });
+    tx.addEventListener('focus',()=>{ const dk=tx.closest('li').dataset.k; if (dk!=='sp') select(+dk,false); $('oldk').hidden=false; });
     tx.addEventListener('input',()=>{ const L=lineOf(tx); L.text=tx.textContent.replace(/\n/g,'').replace(/ /g,' '); lineChanged(tx); });
     tx.addEventListener('keydown',e=>{ if (e.key==='Enter'){ e.preventDefault(); const nx=tx.closest('li').nextElementSibling; if (nx) nx.querySelector('.tx').focus(); } });
   }
@@ -1084,8 +1099,107 @@ async function copyText(t, okMsg){
   try { await navigator.clipboard.writeText(t); setMsg(okMsg); }
   catch(e){ const box=$('copybox'); box.hidden=false; box.value=t; box.focus(); box.select(); setMsg('자동 복사가 막혀 있어 아래 칸에 전체를 선택해 두었습니다. Ctrl+C(⌘+C)로 복사하세요.'); }
 }
-// ---------- 띄어쓰기 (판독문을 확인한 뒤 따로 만든다) ----------
-const GCL=/[\u1100-\u115F\uA960-\uA97F]+[\u1160-\u11A7\uD7B0-\uD7C6]*[\u11A8-\u11FF\uD7CB-\uD7FB]*|[\s\S]/gu;
+// ---------- 띄어쓰기: 판독문(행 단위, 띄어쓰기 없음)과 띄어쓴 글을 함께 들고 다닌다 ----------
+// 행마다 L.sp(행 안 글자 사이마다 띄우면 '1', 붙이면 '0')와 L.brk(행 끝에서 낱말이 끝나면 true)를 둔다.
+// 판독문을 고치면 L.spT(띄어쓰기를 맞춰 둔 글)와 견주어 바뀐 곳만 다시 맞추고, 띄어쓴 글을 고치면 행 글자와 띄어쓰기를 함께 고친다.
+const GCL=/[ᄀ-ᅟꥠ-꥿]+[ᅠ-ᆧힰ-ퟆ]*[ᆨ-ᇿퟋ-ퟻ]*|[\s\S]/gu;
+const toksOf=s=>s.match(GCL)||[];
+const isWS=g=>/^\s$/.test(g);
+function spLive(P){ return P.lines.map((L,k)=>({L,k})).filter(o=>!o.L.removed); }
+function spEnsure(L){
+  if (L.spT===L.text && L.sp!=null) return;
+  const t=toksOf(L.text), ln=t.length, z='0'.repeat(Math.max(0,ln-1));
+  if (L.sp==null || L.spT==null){ L.sp=(L.sp!=null && L.sp.length===z.length) ? L.sp : z; L.spT=L.text; return; }
+  const o=toksOf(L.spT), lo=o.length, sp=L.sp;
+  let a=0; while (a<lo && a<ln && o[a]===t[a]) a++;
+  let b=0; while (b<lo-a && b<ln-a && o[lo-1-b]===t[ln-1-b]) b++;
+  const d=ln-lo, pureIns=(lo-b===a);
+  const left=(a>0 && a<lo) ? sp[a-1] : '0', right=(b>0 && lo-b>=1) ? sp[lo-b-1] : '0';
+  let r='';
+  for (let j=0;j<ln-1;j++){
+    const Lj=(j===a-1), Rj=(b>0 && j===ln-b-1);
+    if (j<a-1) r+=sp[j];
+    else if (j>=ln-b && j>=a) r+=sp[j-d];
+    else if (Lj && Rj) r+= pureIns ? left : (left==='1'||right==='1' ? '1' : '0');
+    else if (Lj) r+=left;
+    else if (Rj) r+= pureIns ? '0' : right;
+    else r+='0';
+  }
+  L.sp=r; L.spT=L.text;
+}
+function spacedOf(P){
+  const ls=spLive(P); let out='';
+  ls.forEach(({L},li)=>{ spEnsure(L); const t=toksOf(L.text);
+    t.forEach((g,i)=>{ out+=g; const f = i===t.length-1 ? (L.brk && li<ls.length-1) : L.sp[i]==='1'; if (f && !isWS(g)) out+=' '; }); });
+  return out;
+}
+// 띄어쓴 글 v를 행들에 나눠 넣는다. 바뀐 행 번호를 돌려준다
+function applySpaced(P,v){
+  const ls=spLive(P); if (!ls.length) return [];
+  const O=[], cum=[];
+  ls.forEach(({L})=>{ spEnsure(L); O.push(...toksOf(L.text).filter(g=>!isWS(g))); cum.push(O.length); });
+  const N=[], F=[];
+  for (const g of toksOf(v)){ if (isWS(g)){ if (N.length) F[N.length-1]=1; } else { N.push(g); F.push(0); } }
+  let a=0; while (a<O.length && a<N.length && O[a]===N[a]) a++;
+  let b=0; while (b<O.length-a && b<N.length-a && O[O.length-1-b]===N[N.length-1-b]) b++;
+  const dN=N.length-a-b, d=N.length-O.length, changed=[]; let s=0;
+  ls.forEach(({L,k},li)=>{
+    const c=cum[li]; let e = li===ls.length-1 ? N.length : c<=a ? c : c>=O.length-b ? c+d : a+Math.min(c-a,dN);
+    e=Math.max(e,s);
+    const txt=N.slice(s,e).join('');
+    L.sp=F.slice(s,Math.max(s,e-1)).map(x=>x?'1':'0').join('');
+    if (li<ls.length-1 && e>s) L.brk=!!F[e-1];
+    if (txt!==L.text){ L.text=txt; changed.push(k); }
+    L.spT=txt; s=e;
+  });
+  return changed;
+}
+function spCaret(v,pos,t){
+  const pre=toksOf(v.slice(0,pos)); let c=pre.filter(g=>!isWS(g)).length; const ws=pre.length && isWS(pre[pre.length-1]);
+  const T=toksOf(t); let i=0, p=0; while (i<T.length && c>0){ if (!isWS(T[i])) c--; p+=T[i].length; i++; }
+  if (ws && T[i] && isWS(T[i])) p+=T[i].length; return p;
+}
+// 띄어쓴 글의 pos 자리가 판독문 몇째 행인지 (P.lines 번호)
+function spLineAt(P,pos){
+  const ls=spLive(P); if (!ls.length) return null;
+  let c=toksOf(spacedOf(P).slice(0,pos)).filter(g=>!isWS(g)).length;
+  for (const {L,k} of ls){ const n=toksOf(L.text).filter(g=>!isWS(g)).length; if (c<n) return k; c-=n; }
+  return ls[ls.length-1].k;
+}
+function spProxy(P){
+  return { isSp:true, removed:false,
+    get text(){ return spacedOf(P); },
+    set text(v){ const ch=applySpaced(P,v); spSyncLines(P,ch); state.dirty=true; },
+    get orig(){ return this.text; } };
+}
+function spSyncLines(P,ch){
+  if (state.pages[state.cur]!==P) return;
+  for (const k of ch){ const tx=document.querySelector(`#textBody .lines li[data-k="${k}"] .tx`); if (!tx) continue;
+    if (IME.on) paint(tx); else tx.textContent=P.lines[k].text;
+    const L=P.lines[k]; tx.closest('li').classList.toggle('edited', L.text!==L.orig && !L.removed); }
+}
+function spTx(){ return document.querySelector('#textBody .splines li[data-k="sp"] .tx'); }
+function spRefresh(){
+  const tx=spTx(); if (!tx) return;
+  if (IME.on) paint(tx); else if (document.activeElement!==tx) tx.textContent=spacedOf(state.pages[state.cur]);
+}
+function spStatus(P){
+  const box=document.querySelector('#textBody .spaced'); if (!box) return;
+  box.querySelector('.spst').textContent = P.spBusy ? '띄어 쓰는 중…' : P.spErr ? '띄어쓰기 모델을 불러오지 못했어요' : P.spDone ? '' : '아직 띄어 쓰지 않았어요';
+  box.querySelector('.spRe').textContent = P.spDone ? '다시 띄어쓰기' : '자동 띄어쓰기';
+  box.querySelector('.spRe').disabled = !!P.spBusy;
+}
+function spacedSection(P){
+  const box=document.createElement('section'); box.className='spaced'; box.setAttribute('aria-label','띄어쓴 글');
+  box.innerHTML=`<div class="sph"><h3>띄어쓴 글</h3><small class="spst"></small><span class="sp"></span><button type="button" class="spRe" title="이 면을 처음부터 다시 자동으로 띄어 씁니다. 손으로 고친 띄어쓰기는 없어져요">자동 띄어쓰기</button><button type="button" class="spCopy">복사</button></div>`+
+    `<p class="sphelp">위 판독문과 이어져 있어요. 판독문을 고치면 여기도, 여기를 고치면 판독문도 같이 바뀌어요. 띄어쓰기는 여기서 띄우거나 붙여서 고치세요. 자동 띄어쓰기라 틀린 곳이 있을 수 있어요.</p>`+
+    `<ol class="splines"><li data-k="sp"><span class="tx" spellcheck="false" aria-label="띄어쓴 글"></span></li></ol>`;
+  const tx=box.querySelector('.tx'); bindLine(tx);
+  box.querySelector('.spRe').onclick=()=>{ P.spErr=null; spAuto(P, true); };
+  box.querySelector('.spCopy').onclick=()=>copyText(spacedOf(P), `${plab(P)} 띄어쓴 글을 복사했어요.`);
+  setTimeout(()=>spStatus(P),0);
+  return box;
+}
 let SPACER=null;
 async function loadSpacer(){
   if (SPACER) return SPACER;
@@ -1094,26 +1208,46 @@ async function loadSpacer(){
   const sess=await ort.InferenceSession.create(m,{executionProviders:['wasm']});
   SPACER={sess, idx:new Map(v.map((g,i)=>[g,i]))}; return SPACER;
 }
-async function spaceText(s){
+// 글자 목록에 띄어쓰기 표시(그 글자 뒤에 띄우면 1)를 붙인다. 협주 괄호는 모델에 넣지 않는다
+async function spFlags(all){
+  const f=new Array(all.length).fill(0), pos=[];
+  all.forEach((g,i)=>{ if (g!=='〔' && g!=='〕' && !isWS(g)) pos.push(i); });
+  if (!pos.length) return f;
   const {sess,idx}=await loadSpacer();
-  const all=s.normalize('NFC').replace(/\s+/g,'').match(GCL)||[];
-  const toks=all.filter(g=>g!=='〔'&&g!=='〕');   // 협주 괄호는 모델에 넣지 않고 제자리에 다시 끼운다
-  if (!toks.length) return all.join('');
-  const ids=BigInt64Array.from(toks, g=>BigInt(idx.has(g)?idx.get(g):1));
+  const id=g=>idx.has(g) ? idx.get(g) : idx.has(g.normalize('NFC')) ? idx.get(g.normalize('NFC')) : 1;
+  const ids=BigInt64Array.from(pos, i=>BigInt(id(all[i])));
   const y=(await sess.run({x:new ort.Tensor('int64',ids,[1,ids.length])})).y.data;
-  let r='', i=0; for (const g of all){ if (g==='〔'||g==='〕'){ r+=g; continue; } r+=g; if (y[i]>0 && i<toks.length-1) r+=' '; i++; }
-  return r.replace(/ 〕/g,'〕').replace(/〔 /g,'〔');
+  pos.forEach((i,j)=>{ if (y[j]>0 && j<pos.length-1) f[i]=1; });
+  for (let i=1;i<all.length;i++) if (all[i]==='〕' && f[i-1]){ f[i-1]=0; f[i]=1; }   // 협주 끝 뒤에서 띄운다
+  return f;
+}
+async function spaceRun(P){
+  const ls=spLive(P), snap=ls.map(({L})=>L.text), all=[];
+  snap.forEach(t=>all.push(...toksOf(t)));
+  const f=await spFlags(all);
+  let s=0;
+  ls.forEach(({L},li)=>{ const n=toksOf(snap[li]).length;   // 띄어 쓰는 동안 고친 행은 spEnsure가 다시 맞춘다
+    L.sp=f.slice(s,s+Math.max(0,n-1)).map(x=>x?'1':'0').join(''); if (n) L.brk=!!f[s+n-1]; L.spT=snap[li]; s+=n; });
+  P.spDone=true; state.dirty=true;
+}
+async function spAuto(P, again){
+  if (P.spBusy) return;
+  P.spBusy=true; spStatus(P);
+  try { await spaceRun(P); P.spErr=null; }
+  catch(e){ console.warn('띄어쓰기 실패', e); P.spErr=e.message||String(e); }
+  finally { P.spBusy=false; }
+  if (state.pages[state.cur]===P){ spStatus(P); spRefresh(); if (again && !P.spErr) setMsg(`${plab(P)}을 다시 띄어 썼어요.`); }
 }
 async function spacedAll(){
   const parts=[];
-  for (const P of state.pages){ if (P.status==='empty') continue; parts.push(`## ${plab(P)}\n`+await spaceText(live(P).map(l=>l.text).join(''))); }
+  for (const P of state.pages){ if (P.status==='empty') continue; if (!P.spDone) await spaceRun(P); parts.push(`## ${plab(P)}\n`+spacedOf(P)); }
   return `# ${state.name} 띄어쓴 전사문 (자동 띄어쓰기, 사람이 확인할 것)\n\n`+parts.join('\n\n')+'\n';
 }
 $('spaceBtn').onclick=async()=>{
-  if (!state.pages.length){ setMsg('먼저 판독하고, 판독문을 확인한 뒤에 눌러 주세요.'); return; }
+  if (!state.pages.length){ setMsg('먼저 판독해 주세요.'); return; }
   gc('띄어쓰기');
-  setMsg('띄어 쓰는 중…');
-  try { $('spaceText').value=await spacedAll(); $('spaceBox').hidden=false; $('spaceBox').scrollIntoView({behavior:'smooth'}); setMsg('띄어쓴 전사문을 만들었어요. 아래에서 확인하고 고칠 수 있어요.'); }
+  setMsg('면마다 띄어쓴 글을 모으는 중…');
+  try { $('spaceText').value=await spacedAll(); $('spaceBox').hidden=false; $('spaceBox').scrollIntoView({behavior:'smooth'}); setMsg('띄어쓴 전사문을 모았어요. 저장하거나 복사할 수 있어요.'); if (state.pages[state.cur]) { spStatus(state.pages[state.cur]); spRefresh(); } }
   catch(e){ setMsg('띄어쓰기 모델을 불러오지 못했어요: '+e.message, true); }
 };
 $('spaceCopy').onclick=()=>copyText($('spaceText').value,'띄어쓴 전사문을 복사했어요.');
@@ -1211,7 +1345,7 @@ $('copyAll').onclick=()=>copyText(allText(), '전체 판독문을 복사했습�
 // ---------- 읽은 결과 보관: 브라우저에 자동 저장, 같은 파일을 다시 넣으면 이어서 ----------
 function snapshot(){
   const pages=state.pages.filter(P=>!P.sample).map(P=>({no:P.no, side:P.side||'', split:P.split||null, srcW:P.srcW||P.W, W:P.W, H:P.H, t:P.t, bt:P.bt, cols:P.cols,
-    lines:P.lines.map(l=>{ const o={text:l.text, orig:l.orig}; if (l.removed) o.removed=true; if (l.added) o.added=true; return o; }), conf:P.conf||[], status:P.status, note:P.note||'', reveal:!!P.reveal, flipped:!!P.flipped}));
+    lines:P.lines.map(l=>{ const o={text:l.text, orig:l.orig}; if (l.removed) o.removed=true; if (l.added) o.added=true; if (P.spDone){ spEnsure(l); o.sp=l.sp; if (l.brk) o.brk=true; } return o; }), conf:P.conf||[], status:P.status, note:P.note||'', reveal:!!P.reveal, flipped:!!P.flipped, spDone:!!P.spDone}));
   return {format:'bangakbon-ocr', version:1, src:state.name, model:runLabel(), made:new Date().toISOString(), fileKey:state.fileKey, pages};
 }
 const IDB={ db:null,

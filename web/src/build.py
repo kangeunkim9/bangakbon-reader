@@ -8,7 +8,7 @@ INBOX = open(f'{H}/inbox_url.txt').read().strip() if os.path.exists(f'{H}/inbox_
 src = open(f'{H}/page.src.html', encoding='utf-8').read()
 eng = open(f'{H}/engine.js', encoding='utf-8').read()
 S = {'name':'금향졍긔 권하','title':'금향졍긔 권하 PDF 21쪽','no':21,'W':1500,'H':1910,
-     't':J['t'],'bt':J['bt'],'cols':J['cols'],'lines':J.get('beam') or J['greedy']}   # 언어 모델 보정을 켠 결과
+     't':J['t'],'bt':J['bt'],'cols':J['cols'],'lines':J.get('beam') or J['greedy'], 'sp':J.get('sp')}   # 언어 모델 보정을 켠 결과
 gh = (src.replace('/*ENGINE*/', eng).replace('/*SAMPLE*/', json.dumps(S, ensure_ascii=False))
          .replace("  github: false,", "  github: true,")
          .replace("inbox: ''", "inbox: " + json.dumps(INBOX)))
@@ -25,6 +25,9 @@ print('web/index.html', len(gh))
 assert INBOX, 'inbox_url.txt가 없습니다'
 open(f'{H}/../contributors.html', 'w', encoding='utf-8').write(open(f'{H}/contributors.src.html', encoding='utf-8').read().replace('__INBOX__', INBOX))
 print('web/contributors.html')
+# 한자 자동 병기 쪽 (판독기의 띄어쓴 글을 새 창에서 받는다)
+open(f'{H}/../hanja.html', 'w', encoding='utf-8').write(open(f'{H}/hanja.src.html', encoding='utf-8').read())
+print('web/hanja.html')
 # 미리 판독한 책 목록 (Colab 대량 판독 결과 .json을 web/pre에 넣으면 '고칠 면 하나 받기'가 엔진 없이 바로 띄운다)
 import glob, re
 P = f'{H}/../pre'

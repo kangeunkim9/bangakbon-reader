@@ -211,6 +211,8 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 .splines{list-style:none;margin:0;padding:0}
 .splines li .tx{display:block;font-family:var(--f-old);font-size:1.18rem;line-height:1.9;word-break:keep-all;overflow-wrap:anywhere;outline:none;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);min-height:3em}
 .splines li .tx[role=textbox]{cursor:text;user-select:none;-webkit-user-select:none;white-space:pre-wrap}
+.spaced .hjrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:10px}
+.spaced .hjrow small{color:var(--muted);font-size:.8rem}
 .splines li .tx:focus,.splines li .tx[contenteditable=true]:focus{border-color:var(--accent)}
 </style>
 
@@ -933,7 +935,7 @@ const CFG = {
 };
 if (!CFG.lm) document.querySelectorAll('.lmonly').forEach(e=>{ e.hidden=true; });
 if (CFG.github){ document.querySelectorAll('.ghhide').forEach(e=>{ e.hidden=true; }); document.querySelectorAll('.ghonly').forEach(e=>{ e.hidden=false; }); }
-const SAMPLE = {"name": "금향졍긔 권하", "title": "금향졍긔 권하 PDF 21쪽", "no": 21, "W": 1500, "H": 1910, "t": 128, "bt": 1842, "cols": [[1401, 1498], [1304, 1401], [1204, 1304], [1108, 1204], [1019, 1108], [916, 1019], [820, 916], [724, 820], [626, 724], [532, 626], [436, 532], [337, 436], [239, 337], [124, 239], [51, 124]], "lines": ["ᄒᆞ믈듯고삼인이바야흐로길를올나낙양의이르러는슌쇼군", "을맛나진즁의이르러공문ᄉᆞ연을젼ᄒᆞᆫᄃᆡ복고회은이드러가곽", "공긔품ᄒᆞ되밧긔피란ᄒᆞ는녀ᄌᆞ삼인이슈양셩부장뇌만츈의공", "문을가지고지ᄂᆞ가기로쇼장이쳔단치못ᄒᆞ여알외ᄂᆞ이다ᄒᆞ거ᄂᆞᆯ공", "이공문을드리라ᄒᆞ여보고왈원ᄂᆡ갈ᄐᆡ고의녀ᄋᆡ여니와거년츄", "구월의셩졉ᄒᆞᆫ거시여ᄂᆞᆯ엇지이럿틋지완히왓ᄂᆞ뇨회은왈쇼", "장이ᄌᆞ셔히무른즉일노의도젹을두려길를ᄒᆡᆼ치못ᄒᆞ고무ᄐᆡ", "관밧긔셔ᄉᆞ오삭을두류ᄒᆞ다가동경회복ᄒᆞ믈듯고이졔야이곳", "의이르럿노라혼더이다곽공왈이믜뭇기를명ᄇᆡᆨ히ᄒᆞ여실진ᄃᆡ", "이는츙신의ᄯᆞᆯ이니뇌장군의공문이업셔도일졍그르지아니리라", "길를가르쳐장안으로보ᄂᆡ미조흐되다만젹병이셔경의웅거ᄒᆞ여", "스니무ᄉᆞ히득달치못헐거시ᄆᆡ아직이근쳐의잇다가시셰를보아도", "라가라일으라ᄒᆞ거ᄂᆞᆯ회은이녕을듯고나와위구를불너곽공의이", "르던말를이른후공문을도로쥬거ᄂᆞᆯ삼인이ᄉᆞ례ᄒᆞ고진밧긔나", "와두루ᄉᆞᆲ펴인가를찻고져ᄒᆞ여방황ᄒᆞ더니ᄒᆞᆫ곳의연긔나믈"]};
+const SAMPLE = {"name": "금향졍긔 권하", "title": "금향졍긔 권하 PDF 21쪽", "no": 21, "W": 1500, "H": 1910, "t": 128, "bt": 1842, "cols": [[1401, 1498], [1304, 1401], [1204, 1304], [1108, 1204], [1019, 1108], [916, 1019], [820, 916], [724, 820], [626, 724], [532, 626], [436, 532], [337, 436], [239, 337], [124, 239], [51, 124]], "lines": ["ᄒᆞ믈듯고삼인이바야흐로길를올나낙양의이르러는슌쇼군", "을맛나진즁의이르러공문ᄉᆞ연을젼ᄒᆞᆫᄃᆡ복고회은이드러가곽", "공긔품ᄒᆞ되밧긔피란ᄒᆞ는녀ᄌᆞ삼인이슈양셩부장뇌만츈의공", "문을가지고지ᄂᆞ가기로쇼장이쳔단치못ᄒᆞ여알외ᄂᆞ이다ᄒᆞ거ᄂᆞᆯ공", "이공문을드리라ᄒᆞ여보고왈원ᄂᆡ갈ᄐᆡ고의녀ᄋᆡ여니와거년츄", "구월의셩졉ᄒᆞᆫ거시여ᄂᆞᆯ엇지이럿틋지완히왓ᄂᆞ뇨회은왈쇼", "장이ᄌᆞ셔히무른즉일노의도젹을두려길를ᄒᆡᆼ치못ᄒᆞ고무ᄐᆡ", "관밧긔셔ᄉᆞ오삭을두류ᄒᆞ다가동경회복ᄒᆞ믈듯고이졔야이곳", "의이르럿노라혼더이다곽공왈이믜뭇기를명ᄇᆡᆨ히ᄒᆞ여실진ᄃᆡ", "이는츙신의ᄯᆞᆯ이니뇌장군의공문이업셔도일졍그르지아니리라", "길를가르쳐장안으로보ᄂᆡ미조흐되다만젹병이셔경의웅거ᄒᆞ여", "스니무ᄉᆞ히득달치못헐거시ᄆᆡ아직이근쳐의잇다가시셰를보아도", "라가라일으라ᄒᆞ거ᄂᆞᆯ회은이녕을듯고나와위구를불너곽공의이", "르던말를이른후공문을도로쥬거ᄂᆞᆯ삼인이ᄉᆞ례ᄒᆞ고진밧긔나", "와두루ᄉᆞᆲ펴인가를찻고져ᄒᆞ여방황ᄒᆞ더니ᄒᆞᆫ곳의연긔나믈"], "sp": [["010100100010101001000100", 0], ["1010010010100100100001001", 0], ["0100101000101001010101001", 0], ["010010000100100100100001001", 0], ["1001001010110110010000101", 0], ["001001000101001001001011", 0], ["010010010010010101010010", 0], ["1001000100001010001010010", 0], ["1000010001011010010010000", 1], ["01001001000100100101001000", 1], ["01001000100100101001001000", 0], ["010010010100101100100100101", 0], ["00100100100101010100101001", 0], ["0101011001010010010001101", 0], ["101010010010100001101000", 0]]};
 const $ = (id)=>document.getElementById(id);
 const state = { name:'', fileKey:'', file:null, pages:[], cur:0, running:false, stop:false, vert:false, eng:null, engs:{}, lmReady:null, kind:'bang', showBox:true };
 // 행 상자 켜고 끄기: 행을 어떻게 나눴는지 사진 위에 상자로 보여 준다. 끄면 사진만 깨끗이 본다
@@ -1772,10 +1774,12 @@ function spacedSection(P){
   const box=document.createElement('section'); box.className='spaced'; box.setAttribute('aria-label','띄어쓴 글');
   box.innerHTML=`<div class="sph"><h3>띄어쓴 글</h3><small class="spst"></small><span class="sp"></span><button type="button" class="spRe" title="이 면을 처음부터 다시 자동으로 띄어 씁니다. 손으로 고친 띄어쓰기는 없어져요">자동 띄어쓰기</button><button type="button" class="spCopy">복사</button></div>`+
     `<p class="sphelp">판독문과 이어져 있어요. 판독문을 고치면 여기도, 여기를 고치면 판독문도 같이 바뀌어요. 띄어쓰기는 여기서 띄우거나 붙여서 고치세요. 자동 띄어쓰기라 틀린 곳이 있을 수 있어요.</p>`+
-    `<ol class="splines"><li data-k="sp"><span class="tx" spellcheck="false" aria-label="띄어쓴 글"></span></li></ol>`;
+    `<ol class="splines"><li data-k="sp"><span class="tx" spellcheck="false" aria-label="띄어쓴 글"></span></li></ol>`+
+    `<div class="hjrow"><button type="button" class="primary hjGo" title="띄어쓴 글 전체(모든 면)를 새 창으로 넘겨 한자 병기를 제안받습니다">한자 자동 병기</button><small>새 창에서 열려요. 읽은 면 전체를 넘겨요.</small></div>`;
   const tx=box.querySelector('.tx'); bindLine(tx);
   box.querySelector('.spRe').onclick=()=>{ P.spErr=null; spAuto(P, true); };
   box.querySelector('.spCopy').onclick=()=>copyText(spacedOf(P), `${plab(P)} 띄어쓴 글을 복사했어요.`);
+  box.querySelector('.hjGo').onclick=toHanja;
   setTimeout(()=>spStatus(P),0);
   return box;
 }
@@ -1816,6 +1820,20 @@ async function spAuto(P, again){
   catch(e){ console.warn('띄어쓰기 실패', e); P.spErr=e.message||String(e); }
   finally { P.spBusy=false; }
   if (state.pages[state.cur]===P){ spStatus(P); spRefresh(); if (again && !P.spErr) setMsg(`${plab(P)}을 다시 띄어 썼어요.`); }
+}
+// 한자 자동 병기: 띄어쓴 글을 브라우저 저장소에 두고 새 창(hanja.html)에서 연다. 판독 화면(PDF·면 사진)은 그대로 둔다
+async function toHanja(){
+  gc('한자병기');
+  const w=window.open('','_blank');   // 누른 순간에 창을 열어야 팝업 차단에 안 걸린다
+  try {
+    setMsg('띄어쓴 글을 넘기는 중…');
+    const pages=[];
+    for (const P of state.pages){ if (P.status==='empty' || (P.status==='nomatch' && !P.reveal)) continue; if (!P.spDone) await spaceRun(P); const t=spacedOf(P); if (t.trim()) pages.push({label:plab(P), text:t}); }
+    if (!pages.length){ if (w) w.close(); setMsg('넘길 띄어쓴 글이 없어요.', true); return; }
+    localStorage.setItem('bangakbon-reader:hanja-in', JSON.stringify({name:state.name||'', made:Date.now(), pages}));
+    if (w) w.location.href='hanja.html'; else location.href='hanja.html';
+    setMsg(`${pages.length}면의 띄어쓴 글을 새 창으로 넘겼어요.`);
+  } catch(e){ if (w) w.close(); setMsg('넘기지 못했어요: '+(e.message||e), true); }
 }
 async function spacedAll(){
   const parts=[];
@@ -2181,7 +2199,7 @@ $('trySample').onclick=async()=>{ if (state.running) return; try { const b=await
 
 // ---------- 예시 면 ----------
 state.name = SAMPLE.name; state.useLM = !!CFG.lm;
-state.pages = [{sample:true, no:SAMPLE.no, W:SAMPLE.W, H:SAMPLE.H, t:SAMPLE.t, bt:SAMPLE.bt, cols:SAMPLE.cols, status:'ok', url:'sample.jpg', lines:SAMPLE.lines.map(s=>({text:s,orig:s}))}];
+state.pages = [{sample:true, no:SAMPLE.no, W:SAMPLE.W, H:SAMPLE.H, t:SAMPLE.t, bt:SAMPLE.bt, cols:SAMPLE.cols, status:'ok', url:'sample.jpg', lines:SAMPLE.lines.map((s,i)=>SAMPLE.sp ? {text:s,orig:s,sp:SAMPLE.sp[i][0],brk:!!SAMPLE.sp[i][1],spT:s} : {text:s,orig:s}), spDone:!!SAMPLE.sp}];
 renderAll();
 $('facsTitle').textContent='예시 · '+SAMPLE.title;
 </script>

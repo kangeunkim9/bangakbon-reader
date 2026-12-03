@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>한자 자동 병기 · 고소설 판독기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<script data-goatcounter="https://kangeunkim9.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<style>
+/* 고소설 판독기의 '띄어쓴 글'을 받아 한자 병기를 제안하는 쪽. 판독기 본 화면과 같은 색·글꼴을 쓴다 */
+:root{
+  --bg:#eef0ec; --surface:#fbfcfa; --ink:#1b1f24; --muted:#5b636b; --line:#cfd4ce;
+  --accent:#264a7c; --accent-ink:#ffffff; --accent-soft:rgba(38,74,124,.12);
+  --auto:#1f6b3b; --autobg:#e2f0e5; --cand:#2f55a0; --candbg:#e3eaf7; --off:#9aa1a8; --warn:#8a5a00; --warn-soft:#f6ecd6;
+  --f-display:"Gowun Batang","Noto Serif KR",serif;
+  --f-ui:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --f-old:"함초롬바탕","HCR Batang","함초롬돋움","HCR Dotum","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#14171b; --surface:#1c2025; --ink:#e4e7ea; --muted:#9aa3ab; --line:#30363d;
+  --accent:#8eb0e8; --accent-ink:#0f1620; --accent-soft:rgba(142,176,232,.16);
+  --auto:#86c79a; --autobg:#1f3126; --cand:#9db8ff; --candbg:#222b40; --off:#6b737b; --warn:#e3b45c; --warn-soft:#2b2416; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14171b; --surface:#1c2025; --ink:#e4e7ea; --muted:#9aa3ab; --line:#30363d;
+  --accent:#8eb0e8; --accent-ink:#0f1620; --accent-soft:rgba(142,176,232,.16);
+  --auto:#86c79a; --autobg:#1f3126; --cand:#9db8ff; --candbg:#222b40; --off:#6b737b; --warn:#e3b45c; --warn-soft:#2b2416; color-scheme:dark}
+*{box-sizing:border-box}
+html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--f-ui);padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+[hidden]{display:none!important}
+.wrap{max-width:1000px;margin:0 auto;display:grid;gap:16px}
+h1{font:700 1.7rem/1.2 var(--f-display);margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:4px 0 0;max-width:68ch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card h2{font:600 .95rem var(--f-ui);margin:0 0 6px}
+.card p{margin:0 0 8px;color:var(--muted);font-size:.9rem}
+.notice{padding:10px 12px;border-radius:6px;background:var(--warn-soft);color:var(--warn);font-size:.88rem}
+button,.btn{font:inherit;font-size:.9rem;padding:7px 14px;min-height:36px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+button.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button:disabled{opacity:.5;cursor:default}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stat{color:var(--muted);font-size:.86rem}
+textarea{width:100%;min-height:160px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:1.05rem/1.9 var(--f-old)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.84rem;color:var(--muted)}
+.legend b{font-weight:500;padding:0 4px;border-radius:3px;color:var(--ink)}
+.page{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.page h3{font:600 .86rem var(--f-ui);margin:0;padding:8px 16px;border-bottom:1px solid var(--line);color:var(--muted)}
+.doc{padding:14px 18px;font:1.2rem/2.3 var(--f-old);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.s{cursor:pointer;border-radius:4px;padding:0 1px}
+.s.auto{background:var(--autobg)} .s.auto sup,.s.pick sup{color:var(--auto);font-size:.8em;vertical-align:baseline}
+.s.cand{border-bottom:2px dotted var(--cand)} .s.cand sup{color:var(--cand);font-size:.62em;vertical-align:super}
+.s.pick{background:var(--candbg)}
+.s.off{background:none} .s.off sup{color:var(--off);text-decoration:line-through}
+#pop{position:absolute;z-index:9;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:8px;min-width:180px;max-width:calc(100vw - 32px)}
+#pop .t{color:var(--muted);font-size:.78rem;margin-bottom:4px;font-family:var(--f-old)}
+#pop button{display:block;width:100%;text-align:left;margin:3px 0;padding:4px 8px;min-height:32px;font-family:var(--f-old)}
+#pop input{width:100%;padding:5px 7px;margin-top:4px;font:inherit;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}
+details{color:var(--muted);font-size:.86rem} details p{max-width:70ch}
+a{color:var(--accent)}
+</style></head><body><div class="wrap">
+<header>
+  <h1>한자 자동 병기</h1>
+  <p class="sub">판독기에서 넘겨받은 띄어쓴 글에 한자를 제안해요. 초록은 확신이 높아 미리 단 것, 파란 점선은 후보만 있는 것이에요. 눌러서 바꾸거나 끄고, 다 고르면 결과를 저장하거나 복사하세요.</p>
+</header>
+
+<section class="card" id="dictCard" hidden>
+  <h2>한자 사전 넣기</h2>
+  <p>한자 사전(<b>hj_dict.json</b>)은 자료 공개 조건을 확인하기 전이라 사이트에 올려 두지 않았어요. 연구실 드라이브의 <b>방각본_판독기 › 기록</b> 폴더에서 받아 한 번만 넣으면, 이 브라우저에 저장돼서 다음부터는 바로 쓸 수 있어요.</p>
+  <div class="bar"><label class="btn" for="dictFile">사전 파일 고르기</label><input type="file" id="dictFile" accept=".json,application/json" hidden><span class="stat" id="dictMsg"></span></div>
+</section>
+
+<section class="card" id="srcCard">
+  <h2 id="srcTitle">넘겨받은 글</h2>
+  <p id="srcInfo"></p>
+  <div id="pasteBox" hidden>
+    <p>판독기에서 '한자 자동 병기'를 누르면 띄어쓴 글이 여기로 넘어와요. 다른 글을 쓰려면 띄어 쓴 옛한글 본문을 붙여 넣으세요.</p>
+    <textarea id="inp" spellcheck="false" aria-label="띄어 쓴 본문"></textarea>
+    <div class="bar" style="margin-top:8px"><button class="pri" id="goPaste">병기 제안 받기</button></div>
+  </div>
+</section>
+
+<section id="work" hidden>
+  <div class="card" style="display:grid;gap:8px">
+    <div class="bar"><button id="allOn">초록 모두 켜기</button><button id="allOff">초록 모두 끄기</button><span class="stat" id="stat"></span></div>
+    <div class="legend"><span><b style="background:var(--autobg)">초록</b> 미리 단 병기(눌러서 끄기·바꾸기)</span><span><b style="border-bottom:2px dotted var(--cand)">파란 점선</b> 후보(눌러서 고르기)</span><span><b style="background:var(--candbg)">파란 바탕</b> 고른 병기</span></div>
+  </div>
+  <div id="docs" style="display:grid;gap:12px;margin-top:12px"></div>
+  <div class="card" style="margin-top:12px;display:grid;gap:8px">
+    <div class="bar"><button class="pri" id="save">병기한 글 저장(.txt)</button><button id="copy">복사</button><span class="stat" id="copied"></span></div>
+    <textarea id="out" readonly aria-label="병기한 글"></textarea>
+  </div>
+</section>
+
+<details><summary>이 기능에 대해</summary>
+<p>사전은 장서각 원문 텍스트 등 정답 텍스트에서 '표기(漢字)' 꼴 병기 약 16만 곳을 모아 만들었어요(판독기 성능을 재는 검증용 작품은 빼고, 국문소설 쪽 빈도에 가중치). 3회 이상 나오고 한 한자로 90% 넘게 쏠린 표기는 미리 달고, 그 밖은 후보를 3개까지 보여 줘요. 어절 앞에서부터 가장 긴 표기를 찾고, 뒤에 남는 꼬리가 조사·어미가 아니면 달지 않아요. 한 글자 말은 어절 전체가 그 글자일 때만 달아요.</p>
+<p>유이양문록 권11(사전에 넣지 않은 검증 작품)의 정답 본문으로 재 보니 미리 단 병기의 약 92%가 원문 병기와 같았어요. 판독 오류와 자동 띄어쓰기 오류가 섞인 글에서는 이보다 낮을 수 있어요. 한 글자 한자어와 작품마다 다른 인명은 아직 잘 못 잡아요.</p>
+<p><a href="./">판독기로 돌아가기</a></p>
+</details>
+<div id="pop" hidden></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const IN_KEY='bangakbon-reader:hanja-in';
+// ---- 사전: 사이트의 hj_dict.json(공개 승인 뒤) → 이 브라우저에 저장해 둔 것 → 직접 넣기 ----
+const IDB={ db:null,
+  open(){ return this.db || (this.db=new Promise((res,rej)=>{ try { const r=indexedDB.open('bangakbon-hanja',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); } catch(e){ rej(e); } })); },
+  async get(k){ try { const db=await this.open(); return await new Promise((res,rej)=>{ const q=db.transaction('kv').objectStore('kv').get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); } catch(e){ return null; } },
+  async set(k,v){ try { const db=await this.open(); await new Promise((res,rej)=>{ const t=db.transaction('kv','readwrite'); t.objectStore('kv').put(v,k); t.oncomplete=res; t.onerror=()=>rej(t.error); }); return true; } catch(e){ return false; } } };
+let A=null, C=null, T=null;
+const seg=new Intl.Segmenter('ko',{granularity:'grapheme'});
+const G=s=>[...seg.segment(s)].map(x=>x.segment);
+// 한 글자 꼬리는 흔한 조사·어미만 인정한다(셜부+인 같은 잘못 자르기를 막으려고)
+const ONE=new Set(['이','의','을','를','은','는','과','와','로','도','긔','게','셔','라','니','며','고','여','야','ᄒᆞ','하','오','요','가','ᄂᆞᆫ','ᄅᆞᆯ','ᄋᆞᆯ','ᄋᆡ','에','예','ᄭᅴ','께','ᄭᅦ','ᄒᆞᆫ','ᄒᆞᆯ','ᄒᆞᆷ','ᄒᆡ','히','ᄂᆡ','ᄉᆡ','ᄒᆞ고','ᄋᆞ','ㅣ']);
+function useDict(D){
+  if (!D || !D.a || !D.c || !D.t) throw new Error('한자 사전 파일이 아니에요');
+  A=D.a; C=D.c; T=new Set(D.t.filter(t=>G(t).length>1 || ONE.has(t)));
+}
+async function loadDict(){
+  try { const r=await fetch('hj_dict.json',{cache:'no-cache'}); if (r.ok){ useDict(await r.json()); return true; } } catch(e){}
+  const d=await IDB.get('dict'); if (d){ try { useDict(d); return true; } catch(e){} }
+  return false;
+}
+$('dictFile').onchange=async e=>{
+  const f=e.target.files[0]; if (!f) return;
+  try { const d=JSON.parse(await f.text()); useDict(d); const ok=await IDB.set('dict',d);
+    $('dictMsg').textContent = ok ? '사전을 넣고 이 브라우저에 저장했어요.' : '사전을 넣었어요(이 브라우저에는 저장하지 못해서 다음에 다시 넣어야 해요).';
+    $('dictCard').hidden=true; start(); }
+  catch(err){ $('dictMsg').textContent='읽지 못했어요: '+err.message; }
+};
+// ---- 병기 제안 ----
+const isH=c=>/^[가-힣ᄀ-ᇿꥠ-꥿ힰ-퟿]+$/.test(c);
+const PUN=/^[“”"‘’'(（《「『〔\[]+|[“”"‘’'),.!?）》」』〕\]]+$/g;
+let S=[];
+function annotWord(w){
+  const g=G(w), out=[]; let i=0;
+  while(i<g.length){ let hit=null;
+    for(let L=Math.min(6,g.length-i);L>=1;L--){ const part=g.slice(i,i+L); if(!part.every(isH)) continue;
+      if(L===1 && !(i===0 && g.length===1)) continue; const f=part.join('');
+      if(A[f]){hit={i,L,f,kind:'auto',opts:[A[f]]};break;}
+      if(C[f] && L>=2){hit={i,L,f,kind:'cand',opts:C[f]};break;} }
+    if(!hit) break; out.push(hit); i+=hit.L; }
+  while(out.length){ const last=out[out.length-1], rest=g.slice(last.i+last.L).join('').replace(PUN,''); if(rest===''||T.has(rest)) break; out.pop(); }
+  return {g,out};
+}
+function annotate(text){
+  const frag=document.createDocumentFragment();
+  for(const tok of text.normalize('NFC').split(/(\s+)/)){
+    if(!tok) continue; if(/^\s+$/.test(tok)){frag.append(tok);continue;}
+    const lead=tok.match(/^[“”"‘’'(（《「『〔\[]*/)[0], core=tok.slice(lead.length);
+    const {g,out}=annotWord(core); frag.append(lead); let p=0;
+    for(const h of out){ frag.append(g.slice(p,h.i).join(''));
+      const k=S.length; S.push({form:h.f,kind:h.kind,opts:h.opts,val:h.kind==='auto'?h.opts[0]:null,on:h.kind==='auto'});
+      const sp=document.createElement('span'); sp.className='s'; sp.dataset.k=k; sp.textContent=h.f; sp.append(document.createElement('sup')); frag.append(sp); p=h.i+h.L; }
+    frag.append(g.slice(p).join(''));
+  }
+  return frag;
+}
+let IN=null;
+function render(){
+  S=[]; const docs=$('docs'); docs.innerHTML='';
+  for (const pg of IN.pages){
+    const box=document.createElement('section'); box.className='page';
+    if (pg.label){ const h=document.createElement('h3'); h.textContent=pg.label; box.append(h); }
+    const d=document.createElement('div'); d.className='doc'; d.append(annotate(pg.text)); box.append(d); docs.append(box);
+  }
+  S.forEach((_,k)=>paint(k)); refresh(); $('work').hidden=false;
+}
+function paint(k){ const s=S[k], el=document.querySelector(`.s[data-k="${k}"]`), sup=el.querySelector('sup');
+  el.className='s '+(s.on ? (s.kind==='auto'&&s.val===s.opts[0]?'auto':'pick') : (s.kind==='auto'?'auto off':'cand'));
+  sup.textContent = s.on ? `(${s.val})` : s.kind==='auto' ? `(${s.opts[0]})` : s.opts.join('·'); }
+function outText(){
+  const parts=[];
+  document.querySelectorAll('#docs .page').forEach(box=>{
+    let t=''; for (const n of box.querySelector('.doc').childNodes){ if (n.nodeType===3) t+=n.textContent; else { const s=S[+n.dataset.k]; t+=s.form+(s.on?`(${s.val})`:''); } }
+    const h=box.querySelector('h3'); parts.push((h?`## ${h.textContent}\n`:'')+t);
+  });
+  return (IN.name?`# ${IN.name} 한자 병기 (자동 제안, 사람이 확인할 것)\n\n`:'')+parts.join('\n\n')+'\n';
+}
+function refresh(){
+  $('out').value=outText();
+  const a=S.filter(s=>s.kind==='auto').length, c=S.length-a, on=S.filter(s=>s.on).length;
+  $('stat').textContent=`미리 단 병기 ${a}곳 · 후보 ${c}곳 · 지금 켜진 병기 ${on}곳`;
+}
+const pop=$('pop');
+$('docs').addEventListener('click',e=>{ const el=e.target.closest('.s'); if(!el) return; const k=+el.dataset.k, s=S[k];
+  pop.innerHTML=''; const t=document.createElement('div'); t.className='t'; t.textContent=`${s.form} · ${s.kind==='auto'?'미리 단 병기':'후보'}`; pop.append(t);
+  s.opts.forEach(o=>{ const b=document.createElement('button'); b.type='button'; b.textContent=(s.on&&s.val===o?'✓ ':'')+o; b.onclick=()=>{s.on=true;s.val=o;paint(k);refresh();pop.hidden=true;}; pop.append(b); });
+  const off=document.createElement('button'); off.type='button'; off.textContent=(s.on?'':'✓ ')+'병기 안 함'; off.onclick=()=>{s.on=false;paint(k);refresh();pop.hidden=true;}; pop.append(off);
+  const inp=document.createElement('input'); inp.placeholder='직접 입력 후 Enter'; inp.onkeydown=ev=>{ if(ev.key==='Enter'&&inp.value.trim()){ s.on=true; s.val=inp.value.trim(); if(!s.opts.includes(s.val)) s.opts=[...s.opts,s.val]; paint(k);refresh();pop.hidden=true; } }; pop.append(inp);
+  const r=el.getBoundingClientRect(); pop.hidden=false; pop.style.left=Math.max(8,Math.min(window.scrollX+r.left, window.scrollX+document.documentElement.clientWidth-200))+'px'; pop.style.top=(window.scrollY+r.bottom+4)+'px'; e.stopPropagation(); });
+document.addEventListener('click',e=>{ if(!pop.contains(e.target)) pop.hidden=true; });
+$('allOn').onclick=()=>{ S.forEach((s,k)=>{ if(s.kind==='auto'){s.on=true;s.val=s.opts[0];paint(k);} }); refresh(); };
+$('allOff').onclick=()=>{ S.forEach((s,k)=>{ if(s.kind==='auto'){s.on=false;paint(k);} }); refresh(); };
+$('copy').onclick=async()=>{ try{ await navigator.clipboard.writeText($('out').value); $('copied').textContent='복사했어요.'; }catch(e){ $('out').focus(); $('out').select(); $('copied').textContent='선택해 두었어요. Ctrl+C로 복사하세요.'; } };
+$('save').onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([$('out').value],{type:'text/plain;charset=utf-8'})); a.download=`${IN.name||'판독'}_한자병기.txt`; document.body.appendChild(a); a.click(); a.remove(); $('copied').textContent='저장했어요.'; };
+$('goPaste').onclick=()=>{ const t=$('inp').value.trim(); if (!t) return; IN={name:'', pages:[{label:'', text:t}]}; render(); };
+// ---- 시작 ----
+function start(){
+  if (!A) return;
+  if (IN) { render(); return; }
+  $('pasteBox').hidden=false; $('srcTitle').textContent='글 넣기'; $('srcInfo').textContent='';
+}
+(async()=>{
+  try { const raw=localStorage.getItem(IN_KEY); if (raw){ const d=JSON.parse(raw); if (d && Array.isArray(d.pages) && d.pages.length) IN=d; } } catch(e){}
+  if (IN){ const n=IN.pages.reduce((a,p)=>a+G(p.text.replace(/\s/g,'')).length,0);
+    $('srcInfo').textContent=`${IN.name||'판독 결과'} · ${IN.pages.length}면 · ${n.toLocaleString()}자 (${new Date(IN.made||Date.now()).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}에 넘겨받음)`; }
+  else { $('srcTitle').textContent='글 넣기'; }
+  if (await loadDict()) start();
+  else { $('dictCard').hidden=false; if (!IN){ $('pasteBox').hidden=false; } }
+})();
+</script></body></html>

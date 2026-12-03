@@ -211,6 +211,8 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 .splines{list-style:none;margin:0;padding:0}
 .splines li .tx{display:block;font-family:var(--f-old);font-size:1.18rem;line-height:1.9;word-break:keep-all;overflow-wrap:anywhere;outline:none;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);min-height:3em}
 .splines li .tx[role=textbox]{cursor:text;user-select:none;-webkit-user-select:none;white-space:pre-wrap}
+.spaced .hjrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:10px}
+.spaced .hjrow small{color:var(--muted);font-size:.8rem}
 .splines li .tx:focus,.splines li .tx[contenteditable=true]:focus{border-color:var(--accent)}
 </style>
 
@@ -1202,10 +1204,12 @@ function spacedSection(P){
   const box=document.createElement('section'); box.className='spaced'; box.setAttribute('aria-label','띄어쓴 글');
   box.innerHTML=`<div class="sph"><h3>띄어쓴 글</h3><small class="spst"></small><span class="sp"></span><button type="button" class="spRe" title="이 면을 처음부터 다시 자동으로 띄어 씁니다. 손으로 고친 띄어쓰기는 없어져요">자동 띄어쓰기</button><button type="button" class="spCopy">복사</button></div>`+
     `<p class="sphelp">판독문과 이어져 있어요. 판독문을 고치면 여기도, 여기를 고치면 판독문도 같이 바뀌어요. 띄어쓰기는 여기서 띄우거나 붙여서 고치세요. 자동 띄어쓰기라 틀린 곳이 있을 수 있어요.</p>`+
-    `<ol class="splines"><li data-k="sp"><span class="tx" spellcheck="false" aria-label="띄어쓴 글"></span></li></ol>`;
+    `<ol class="splines"><li data-k="sp"><span class="tx" spellcheck="false" aria-label="띄어쓴 글"></span></li></ol>`+
+    `<div class="hjrow"><button type="button" class="primary hjGo" title="띄어쓴 글 전체(모든 면)를 새 창으로 넘겨 한자 병기를 제안받습니다">한자 자동 병기</button><small>새 창에서 열려요. 읽은 면 전체를 넘겨요.</small></div>`;
   const tx=box.querySelector('.tx'); bindLine(tx);
   box.querySelector('.spRe').onclick=()=>{ P.spErr=null; spAuto(P, true); };
   box.querySelector('.spCopy').onclick=()=>copyText(spacedOf(P), `${plab(P)} 띄어쓴 글을 복사했어요.`);
+  box.querySelector('.hjGo').onclick=toHanja;
   setTimeout(()=>spStatus(P),0);
   return box;
 }
@@ -1246,6 +1250,20 @@ async function spAuto(P, again){
   catch(e){ console.warn('띄어쓰기 실패', e); P.spErr=e.message||String(e); }
   finally { P.spBusy=false; }
   if (state.pages[state.cur]===P){ spStatus(P); spRefresh(); if (again && !P.spErr) setMsg(`${plab(P)}을 다시 띄어 썼어요.`); }
+}
+// 한자 자동 병기: 띄어쓴 글을 브라우저 저장소에 두고 새 창(hanja.html)에서 연다. 판독 화면(PDF·면 사진)은 그대로 둔다
+async function toHanja(){
+  gc('한자병기');
+  const w=window.open('','_blank');   // 누른 순간에 창을 열어야 팝업 차단에 안 걸린다
+  try {
+    setMsg('띄어쓴 글을 넘기는 중…');
+    const pages=[];
+    for (const P of state.pages){ if (P.status==='empty' || (P.status==='nomatch' && !P.reveal)) continue; if (!P.spDone) await spaceRun(P); const t=spacedOf(P); if (t.trim()) pages.push({label:plab(P), text:t}); }
+    if (!pages.length){ if (w) w.close(); setMsg('넘길 띄어쓴 글이 없어요.', true); return; }
+    localStorage.setItem('bangakbon-reader:hanja-in', JSON.stringify({name:state.name||'', made:Date.now(), pages}));
+    if (w) w.location.href='hanja.html'; else location.href='hanja.html';
+    setMsg(`${pages.length}면의 띄어쓴 글을 새 창으로 넘겼어요.`);
+  } catch(e){ if (w) w.close(); setMsg('넘기지 못했어요: '+(e.message||e), true); }
 }
 async function spacedAll(){
   const parts=[];
@@ -1611,7 +1629,7 @@ $('trySample').onclick=async()=>{ if (state.running) return; try { const b=await
 
 // ---------- 예시 면 ----------
 state.name = SAMPLE.name; state.useLM = !!CFG.lm;
-state.pages = [{sample:true, no:SAMPLE.no, W:SAMPLE.W, H:SAMPLE.H, t:SAMPLE.t, bt:SAMPLE.bt, cols:SAMPLE.cols, status:'ok', url:'sample.jpg', lines:SAMPLE.lines.map(s=>({text:s,orig:s}))}];
+state.pages = [{sample:true, no:SAMPLE.no, W:SAMPLE.W, H:SAMPLE.H, t:SAMPLE.t, bt:SAMPLE.bt, cols:SAMPLE.cols, status:'ok', url:'sample.jpg', lines:SAMPLE.lines.map((s,i)=>SAMPLE.sp ? {text:s,orig:s,sp:SAMPLE.sp[i][0],brk:!!SAMPLE.sp[i][1],spT:s} : {text:s,orig:s}), spDone:!!SAMPLE.sp}];
 renderAll();
 $('facsTitle').textContent='예시 · '+SAMPLE.title;
 </script>

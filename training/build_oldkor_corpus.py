@@ -45,7 +45,16 @@ try:
     import hanja
 except ImportError:
     os.system('pip -q install hanja'); import hanja
-VW |= {hanja.translate(w, 'substitution') for w in VW if re.search('[\u4e00-\u9fff]', w)}   # 학습 코드와 같이 전부 학습에 씀(2026-11-29)
+def dueum(w):   # 량→양처럼 ㄹ+ㅑㅕㅛㅠㅣㅖ를 ㅇ으로(두음 법칙을 낱말 안에도 적용한 느슨한 꼴)
+    o = []
+    for c in w:
+        x = ord(c) - 0xAC00
+        if 0 <= x < 11172 and x // 588 == 5 and (x % 588) // 28 in (2, 6, 7, 12, 17, 20):
+            c = chr(0xAC00 + 11 * 588 + x % 588)
+        o.append(c)
+    return ''.join(o)
+HV = {hanja.translate(w, 'substitution') for w in VW if re.search('[\u4e00-\u9fff]', w)}
+VW |= HV | {dueum(w) for w in HV}   # 학습 코드와 같이 전부 학습에 씀(2026-11-29)
 HOLD = re.compile(r'유이양문록|뉴니냥문녹|유니양문록|명행정의록8|경주최씨댁한글편지')
 
 # 옛 표기와 현대 이름을 느슨하게 맞추기: 받침·아래아·구개음화 차이를 줄여 비교

@@ -71,11 +71,13 @@ KTR = [x for k in P5 for x in P5[k] if fw(k, x[0]) not in VF5[k]]; KVA = [x for 
 print('경판 학습', len(KTR), '행 / 검증', len(KVA), '행', flush=True)
 
 # ---------------- 2) 판독기에서 고쳐 보낸 면 → 행 자료 ----------------
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else '.')
+from inbox_filter import why_excluded
 INB = '/content/inbox_lines'; os.makedirs(INB, exist_ok=True); INTR = []; nf = 0
 for js in sorted(glob.glob(ROOT + '/7_보내준_면/*/*.json')):
     try:
         d = json.load(open(js, encoding='utf-8'))
-        if '금향' in unicodedata.normalize('NFC', str(d.get('src', '')) + str(d.get('commons', ''))): continue   # 시험 책
+        if why_excluded(d): continue   # 검증 작품과 같은 판(training/inbox_filter.py)
         im = Image.open(os.path.join(os.path.dirname(js), d['imageFile'])).convert('L')
         cols = d['cols']; t, bt = int(d['t']), int(d['bt']); k = 0
         for li in d['lines']:

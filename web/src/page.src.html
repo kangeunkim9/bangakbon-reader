@@ -1539,7 +1539,12 @@ $('reportSend').onclick=reportIssue;
 function reportShow(on){ $('reportPanel').hidden=!on; $('reportOpen').setAttribute('aria-expanded',on); if (on){ $('reportPanel').scrollIntoView({block:'nearest'}); $('reportText').focus(); } }
 $('reportOpen').onclick=()=>reportShow($('reportPanel').hidden);
 $('reportClose').onclick=()=>reportShow(false);
+// 검증 작품과 같은 판(같을 수 있는 다른 소장본 포함)의 국중 원문 번호. 이 책의 면은 학습용으로 받지 않는다.
+// training/inbox_filter.py의 목록과 같게 둔다
+const VAL_CNTS=['00047982702','00047982713','00082399759','00047982705','00047982712','00082399746','00047982703','00047982715','00082399752','00047982717','00082400038','00047993855','00047982724','00082399726','00047982726','00082399723','00109637790','00047982722','00047982718','00047982711','00047987469','00047993849','00047993848','00047982690','00047982688','00047982691','00047982692','00047982695','00082399882','00047969818','00082400134','00082400136','00047982698'];
+function isValBook(){ const s=String(state.commons||'')+' '+String(state.name||''); return VAL_CNTS.some(id=>s.includes(id)) || /금향/.test(s.normalize('NFC')); }
 async function sendTrain(){
+  if (isValBook()){ setMsg('이 책은 판독기 성능을 재는 검증용 작품(또는 같은 판)이라 학습용으로 받지 않아요. 판독문은 저장하거나 복사해서 쓰세요.', true); return; }
   const P0=state.pages[state.cur]; if (P0 && !P0.sample && !(DB && ASSETS) && CFG.inbox) return sendInbox(P0);
   const P=state.pages[state.cur]; if (!P || !DB || !ASSETS || P.sample) return;
   const btn=$('sendTrain'); btn.disabled=true; setMsg(`${plab(P)}을 학습용으로 보내는 중…`);
@@ -1812,7 +1817,7 @@ const ckey=(title,page)=>title.replace(/^File:/,'').replace(/\.pdf$/i,'').slice(
 // 고를 판본: any 아무거나, bang 경판본(안성판 포함), wan 완판본, pilsa 필사본
 function pickTarget(kind){
   kind=kind||'any';
-  if ((kind==='any' || kind==='bang') && Math.random()<0.15){ const c=GH_TEST.map(p=>[p,(COUNTS||{})[ckey(GH_TITLE,p)]||0]); const m=Math.min(...c.map(x=>x[1])); const pool=c.filter(x=>x[1]===m); return [GH_TITLE,'금향졍긔 권하',pool[Math.floor(Math.random()*pool.length)][0]]; }
+  // 금향졍긔 이종 권하(영국도서관본)는 검증 작품 금향정기(경판68장본)와 같은 판일 수 있어 뽑기에서 뺐다(2026-12-04)
   // 셋에 하나꼴로 필사본. 작품마다 같은 확률로 고른 뒤 그 작품의 책 하나를 고른다 (조웅전처럼 책이 많은 작품에 몰리지 않게)
   const src = kind==='pilsa' ? PILSA : kind==='wan' ? EXAMPLES.filter(e=>e[2]==='w') : kind==='bang' ? EXAMPLES.filter(e=>e[2]==='k'||e[2]==='an') : (Math.random()<0.35 ? PILSA : EXAMPLES), wk=e=>e[1].replace(/ (\d+|상|중|하|권\d+)$/,'');
   const works=[...new Set(src.map(wk))], w=works[Math.floor(Math.random()*works.length)];

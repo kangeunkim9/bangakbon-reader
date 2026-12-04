@@ -11,6 +11,7 @@
 #   3. !wget -q https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/train_byt5_hanja.py
 #      !python train_byt5_hanja.py
 #      시간만 재 보려면  !STEPS=200 python train_byt5_hanja.py
+#      런타임이 끊기면 같은 명령을 다시 실행하면 저장된 걸음부터 이어 감(1_모델/byt5_hanja/ckpt.pt)
 #
 # 자료(저장소에 넣지 않음, 드라이브 4_말뭉치_비공개/byt5_hanja/)
 #   hanja_train.jsonl.gz, hanja_test.jsonl.gz
@@ -118,8 +119,10 @@ def main():
 
     from transformers import T5EncoderModel
     dev_t = 'cuda' if torch.cuda.is_available() else 'cpu'
-    bf16 = dev_t == 'cuda' and torch.cuda.is_bf16_supported()
+    # bf16은 L4·A100(계산 능력 8 이상)에서만. T4는 bf16을 흉내만 내서 느리고, fp16은 T5가 넘침(NaN) → fp32
+    bf16 = dev_t == 'cuda' and torch.cuda.get_device_capability()[0] >= 8
     enc = T5EncoderModel.from_pretrained(BASE).to(dev_t)
+    enc.gradient_checkpointing_enable()          # 메모리 절약(T4 15GB에서 터지지 않게), 대신 조금 느려짐
     H = enc.config.d_model
     head = nn.Linear(H, len(vocab)).to(dev_t)
 
@@ -147,24 +150,41 @@ def main():
         sub = logit.gather(1, idx).masked_fill(~msk, -1e9)      # 후보 안에서만 고름
         return sub, torch.tensor(lb, device=dev_t), idx, enc_b, back
 
+    # 한 걸음 = BATCH조각. GPU에는 MICRO조각씩 나눠 올리고 기울기를 모은다(메모리 절약)
+    MICRO = int(os.environ.get('MICRO', BATCH if bf16 else 4))
     steps = STEPS or int(math.ceil(len(train) / BATCH * EPOCHS))
     opt = torch.optim.AdamW([{'params': enc.parameters(), 'lr': 1e-4}, {'params': head.parameters(), 'lr': 1e-3}], weight_decay=0.01)
     sch = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / 300) * max(0.05, 1 - s / steps))
-    print(f'학습 {len(train)}조각, {steps}걸음, 장치 {dev_t}, bf16={bf16}')
-    enc.train(); k = 0; ema = None
+    # 런타임이 끊겨도 이어 가도록 500걸음마다 드라이브에 저장
+    os.makedirs(OUT, exist_ok=True); CK = OUT + '/ckpt.pt'; k = 0
+    if os.path.exists(CK):
+        ck = torch.load(CK, map_location=dev_t)
+        if ck.get('steps') == steps and ck.get('vocab') == len(vocab):
+            enc.load_state_dict(ck['enc']); head.load_state_dict(ck['head'])
+            opt.load_state_dict(ck['opt']); sch.load_state_dict(ck['sch']); k = ck['k']
+            print(f'이어서 학습: {k}걸음부터')
+        del ck
+    print(f'학습 {len(train)}조각, {steps}걸음(한 걸음 {BATCH}조각, {MICRO}조각씩), 장치 {dev_t}, bf16={bf16}')
+    enc.train(); ema = None; t1 = time.time(); k0 = k
+    order = [i for _ in range(int(math.ceil(steps * BATCH / len(train))) + 1) for i in range(0, len(train), BATCH)]
     while k < steps:
-        for i in range(0, len(train), BATCH):
-            sub, lb, _, _, _ = forward(train[i:i + BATCH])
-            if sub is None: continue
+        i = order[k]; batch = train[i:i + BATCH]
+        opt.zero_grad(); tot = 0.0; n = 0
+        for m in range(0, len(batch), MICRO):
+            sub, lb, _, _, _ = forward(batch[m:m + MICRO])
+            if sub is None or (lb != -100).sum() == 0: continue
             loss = F.cross_entropy(sub, lb, ignore_index=-100)
-            opt.zero_grad(); loss.backward()
-            torch.nn.utils.clip_grad_norm_(list(enc.parameters()) + list(head.parameters()), 1.0)
-            opt.step(); sch.step(); k += 1
-            ema = loss.item() if ema is None else 0.98 * ema + 0.02 * loss.item()
-            if k % 100 == 0:
-                el = time.time() - t0
-                print(f'{k}/{steps} 손실 {ema:.4f}  {el/60:.1f}분 (남은 {el/k*(steps-k)/60:.0f}분쯤)', flush=True)
-            if k >= steps: break
+            (loss * len(batch[m:m + MICRO]) / len(batch)).backward(); tot += loss.item(); n += 1
+        torch.nn.utils.clip_grad_norm_(list(enc.parameters()) + list(head.parameters()), 1.0)
+        opt.step(); sch.step(); k += 1
+        if n: ema = tot / n if ema is None else 0.98 * ema + 0.02 * tot / n
+        if k % 50 == 0:
+            el = time.time() - t1
+            print(f'{k}/{steps} 손실 {ema:.4f}  {el/60:.1f}분 (남은 {el/(k-k0)*(steps-k)/60:.0f}분쯤)', flush=True)
+        if k % 500 == 0 or k == steps:
+            torch.save({'enc': enc.state_dict(), 'head': head.state_dict(), 'opt': opt.state_dict(),
+                        'sch': sch.state_dict(), 'k': k, 'steps': steps, 'vocab': len(vocab)}, CK + '.tmp')
+            os.replace(CK + '.tmp', CK)
 
     # ── 예측: 음절마다 (확률 내림차순 [(한자, p)], p(O)) ──
     enc.eval()

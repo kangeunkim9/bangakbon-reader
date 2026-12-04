@@ -49,7 +49,7 @@ def loose(s):
     s = s.replace('ᆞ', 'ᅡ').replace('ᆢ', 'ᅡ')          # 아래아 → ㅏ
     rep = {'ᄐ': 'ᄃ', 'ᄎ': 'ᄌ', 'ᄅ': 'ᄂ'}      # ㅌ→ㄷ, ㅊ→ㅈ, ㄹ→ㄴ(두음)
     s = ''.join(rep.get(c, c) for c in s)
-    s = s.replace('ᅧ', 'ᅥ').replace('ᅭ', 'ᅩ').replace('ᅲ', 'ᅮ').replace('ᅣ', 'ᅡ')  # 이중모음 단순화
+    s = s.replace('ᅧ', 'ᅥ').replace('ᅭ', 'ᅩ').replace('ᅲ', 'ᅮ').replace('ᅣ', 'ᅡ').replace('ᅴ', 'ᅵ').replace('ᅨ', 'ᅦ').replace('ᅤ', 'ᅢ')  # 이중모음 단순화(ㅢ→ㅣ 등)
     return nfc(s)
 VWL = {loose(w): w for w in VW}
 def val_hit(*names):

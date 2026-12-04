@@ -8,7 +8,7 @@
 :root{
   --bg:#eef0ec; --surface:#fbfcfa; --sunk:#e3e6e1; --ink:#1b1f24; --muted:#5b636b; --line:#cfd4ce;
   --accent:#264a7c; --accent-ink:#ffffff; --accent-soft:rgba(38,74,124,.12); --box:#264a7c; --box2:#2f7a6e;
-  --warn:#8a5a00; --warn-soft:#f6ecd6; --ok:#2f6b3f;
+  --warn:#8a5a00; --warn-soft:#f6ecd6; --ok:#2f6b3f; --del:#a3261b; --del-soft:rgba(190,40,30,.12); --ins:#1f6b3b; --ins-soft:rgba(40,140,70,.14);
   --f-display:"Gowun Batang","Noto Serif KR",serif;
   --f-ui:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
@@ -18,11 +18,11 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#14171b; --surface:#1c2025; --sunk:#111418; --ink:#e4e7ea; --muted:#9aa3ab; --line:#30363d;
   --accent:#8eb0e8; --accent-ink:#0f1620; --accent-soft:rgba(142,176,232,.16); --box:#8eb0e8; --box2:#79c7b8;
-  --warn:#e3b45c; --warn-soft:#2b2416; --ok:#86c79a; color-scheme:dark}}
+  --warn:#e3b45c; --warn-soft:#2b2416; --ok:#86c79a; --del:#f08a80; --del-soft:rgba(240,120,110,.16); --ins:#86c79a; --ins-soft:rgba(120,200,140,.16); color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#14171b; --surface:#1c2025; --sunk:#111418; --ink:#e4e7ea; --muted:#9aa3ab; --line:#30363d;
   --accent:#8eb0e8; --accent-ink:#0f1620; --accent-soft:rgba(142,176,232,.16); --box:#8eb0e8; --box2:#79c7b8;
-  --warn:#e3b45c; --warn-soft:#2b2416; --ok:#86c79a; color-scheme:dark}
+  --warn:#e3b45c; --warn-soft:#2b2416; --ok:#86c79a; --del:#f08a80; --del-soft:rgba(240,120,110,.16); --ins:#86c79a; --ins-soft:rgba(120,200,140,.16); color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--f-ui);padding-block:20px 48px;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -195,6 +195,22 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 .spacebox textarea{width:100%;min-height:320px;font-size:16px;line-height:1.9;font-family:inherit;padding:12px;border:1px solid var(--line,#ccc);border-radius:8px;box-sizing:border-box}
 .spacebox .row{margin-top:8px}
 #spPanel .spaced{border-top:0}
+.lines.cmp li .tx{white-space:pre-wrap}
+.lines.cmp del{color:var(--del);background:var(--del-soft);text-decoration:line-through;border-radius:2px}
+.lines.cmp ins{color:var(--ins);background:var(--ins-soft);text-decoration:none;border-radius:2px}
+.lines.cmp .hk{font:inherit;color:inherit;background:none;border:0;border-bottom:1px dashed var(--muted);padding:0 1px;margin:0;cursor:pointer;min-height:0}
+.lines.cmp .hk.typed{border-bottom-style:solid;border-bottom-color:var(--accent)}
+.lines.cmp .hk:focus-visible{outline:2px solid var(--accent)}
+.lines.cmp .fty{font:600 .62rem var(--f-ui);color:var(--accent);vertical-align:super;margin-left:1px}
+.cmpsum{margin:8px 14px 0;font-size:.82rem;color:var(--muted)}
+.fixpop{position:absolute;z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:8px;display:grid;gap:4px}
+.fixpop .fh{font-family:var(--f-old);font-size:.95rem;margin-bottom:2px}
+.fixpop del{color:var(--del);background:var(--del-soft)} .fixpop ins{color:var(--ins);background:var(--ins-soft);text-decoration:none}
+.fixpop button{text-align:left;font-size:.85rem;padding:5px 8px;min-height:32px}
+.fixpop button small{color:var(--muted);margin-left:6px;font-size:.75rem}
+.fixpop button.on{border-color:var(--accent);background:var(--accent-soft)}
+.fixpop input{font:inherit;font-size:.85rem;padding:5px 7px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}
+.carried ul{margin:6px 0 0;padding-left:18px;font-family:var(--f-old)} .carried ul del{color:var(--del)} .carried ul ins{color:var(--ins);text-decoration:none}
 /* 넓은 화면: 판본 | 판독문 | 띄어쓴 글 세 칸. 띄어쓴 글은 화면에 붙여 두고 그 안에서 내린다 */
 @media (min-width:1200px){
   .wrap{max-width:1760px}
@@ -262,7 +278,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
       <button id="trySample" type="button">예시 면으로 해 보기</button>
     </div>
     <div class="status">
-      <div class="resume" id="resume" hidden><span id="resumeTxt"></span> <button type="button" class="primary" id="resumeGo">이어서 하기</button> <button type="button" id="resumeNew">처음부터 다시</button></div>
+      <div class="resume" id="resume" hidden><span id="resumeTxt"></span> <button type="button" class="primary" id="resumeGo">이어서 하기</button> <button type="button" id="resumeNew" title="지금 판독 모델로 새로 읽고, 전에 고친 곳은 새 판독문 위에 옮겨 붙입니다">새로 읽고 고친 곳 옮기기</button></div>
       <div class="msg" id="msg" role="status">예시 면을 보여 드리고 있습니다. 자료를 고르면 판독을 시작할 수 있습니다.</div>
       <div class="bar" aria-hidden="true"><i id="barI"></i></div>
     </div>
@@ -278,6 +294,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     <div class="panel" id="textPanel">
       <div class="ph">
         <h2 id="textTitle">판독문</h2><span class="sp"></span>
+        <button id="cmpBtn" type="button" aria-pressed="false" title="판독기가 읽은 글과 고친 글을 글자 단위로 견주고, 고친 곳마다 유형을 붙입니다">고친 곳 대조</button>
         <button id="copyPage">이 면 복사</button>
       </div>
       <div class="trainbar" id="trainbar" hidden>
@@ -618,6 +635,10 @@ async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판
   let ins = -1;   // 한 쪽만 다시 읽을 때(두 면 나눈 곳을 고친 뒤) 그 쪽이 있던 자리
   state.running=true; state.stop=false; $('go').disabled=true; $('stop').hidden=false; $('stop').disabled=false;
   const prevPages = state.pages, prevName = state.name, runFile = state.file;
+  // 다시 읽을 때 전에 고친 곳을 옮겨 붙일 옛 면: 한 쪽만 다시 읽으면 지금 면, '처음부터 다시'면 저장해 둔 결과
+  const carryFrom = only ? prevPages.filter(p=>p.no===only) : (state.carry||[]);
+  const oldOf = P => carryFrom.find(q=>q.no===P.no && (q.side||'')===(P.side||''));
+  let carried=0, carryLost=0;
   try {
     let eng = state.imp ? null : await loadEngine(useLM);   // 미리 판독한 결과만 띄울 때는 엔진을 받지 않는다
     if (state.stop){ setMsg('판독을 멈췄습니다. 파일을 다시 고르고 판독 시작을 누르세요.'); return; }   // 엔진을 받는 동안 멈추기를 눌렀으면 읽지 않고 끝낸다
@@ -633,7 +654,7 @@ async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판
         if (iq.flipped) g = KP.flipH(g);
         const sc=g.w/(iq.W||g.w);
         const P = {no: state.file.srcPage||no, side, ...meta, W:g.w, H:g.h, t:Math.round(iq.t*sc), bt:Math.round(iq.bt*sc), cols:(iq.cols||[]).map(([x0,x1])=>[Math.round(x0*sc),Math.round(x1*sc)]),
-          lines:(iq.lines||[]).map(t=>typeof t==='string' ? {text:t, orig:t} : {...t}), conf:iq.conf||[], status:iq.status||'ok', note:iq.note||'', reveal:!!iq.reveal, flipped:!!iq.flipped, spDone:!!iq.spDone, url: await previewURL(g), full: await fullJPEG(g)};
+          lines:(iq.lines||[]).map(t=>typeof t==='string' ? {text:t, orig:t} : {...t}), conf:iq.conf||[], status:iq.status||'ok', note:iq.note||'', reveal:!!iq.reveal, flipped:!!iq.flipped, spDone:!!iq.spDone, ...(iq.lost?{lost:iq.lost}:{}), url: await previewURL(g), full: await fullJPEG(g)};
           if (!(iq.lines||[]).some(t=>typeof t==='object' && t.removed)) markEdgeJunk(P);
         state.pages.push(P); if (state.pages.length===1) state.cur=0;
         done++; setMsg(`${lab} 불러옴 (${state.imp.resumed?'저장해 둔 결과':'미리 판독한 결과'})`); setBar(done/(state.total||1)); renderPages(); if (state.cur===state.pages.length-1) renderCurrent(); await idle(); continue;
@@ -709,6 +730,7 @@ async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판
         if (seg.edge && seg.edge.last && P.lines.length===P.cols.length && junk(P.lines.length-1)){ P.lines.pop(); P.cols.pop(); P.conf.pop(); }
         if (seg.edge && seg.edge.first && P.lines.length===P.cols.length && junk(0)){ P.lines.shift(); P.cols.shift(); P.conf.shift(); }
         markEdgeJunk(P);
+        const old=oldOf(P); if (old){ const r=carryEdits(old,P); carried+=r.moved; carryLost+=r.lost.length; }
         const avgConf = P.conf && P.conf.length ? P.conf.reduce((u,v)=>u+v,0)/P.conf.length : 1;
         if (P.lines.length && (median(P.lines.map(l=>KP.graphemes(l.text)))<8 || avgConf<0.55)) P.status='nomatch';
         done++; state.dirty=true; renderPages(); if (state.cur===idx) renderCurrent();
@@ -721,7 +743,8 @@ async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판
     await Promise.all(pend);
     if (only){ const got=state.pages.splice(nBefore); state.pages.splice(ins,0,...got); state.cur=ins; state.dirty=true; }
     const nOK = state.pages.filter(p=>p.status==='ok').length;
-    setMsg(`${state.stop?'멈춤. ':''}${state.pages.length}쪽 가운데 본문 ${nOK}면 판독 완료 (${fmtTime((performance.now()-t0)/1000)}). 판독문을 고친 뒤 저장하세요.`);
+    if (!only) state.carry=null;
+    setMsg(`${state.stop?'멈춤. ':''}${state.pages.length}쪽 가운데 본문 ${nOK}면 판독 완료 (${fmtTime((performance.now()-t0)/1000)}).`+(carried||carryLost ? ` 전에 고친 곳 ${carried}군데를 옮겨 붙였어요${carryLost?`, ${carryLost}군데는 자리를 못 찾아 면마다 남겨 뒀어요`:''}.` : ' 판독문을 고친 뒤 저장하세요.'));
     setBar(1); renderAll();
   } catch(e){
     console.error(e); setMsg('판독하지 못했습니다: '+(e.message||e)+' 파일이 PDF·JPG·PNG인지 확인하고 다시 시도하세요.', true);
@@ -832,6 +855,7 @@ function renderCurrent(partial){
     facs.innerHTML=`<div class="stage"><img src="${P.url}" alt="${esc(label)} 사진" width="${P.W}" height="${P.H}"><svg viewBox="0 0 ${P.W} ${P.H}" preserveAspectRatio="none" role="img" aria-label="행 나눈 틀 ${P.cols.length}개">${rects}</svg></div>`;
     facs.querySelectorAll('rect').forEach(r=>r.addEventListener('click',()=>{ select(+r.dataset.k, true); }));
   }
+  if (partial && state.cmp && body.dataset.no==plab(P)) return;
   if (partial && body.querySelector('ol') && body.dataset.no==plab(P)){
     const ol=body.querySelector('ol');
     for (let k=ol.children.length; k<P.lines.length; k++) ol.appendChild(lineItem(P,k));
@@ -851,6 +875,22 @@ function renderCurrent(partial){
   body.innerHTML = (P.status==='nomatch' ? '<div class="notice">표지나 빈 면처럼 보이는 면입니다. 본문이 맞다면 고쳐서 보내 주세요.</div>' : '');
   if (P.flipped) body.insertAdjacentHTML('afterbegin', '<div class="notice">좌우가 뒤집혀 스캔된 면이라 바로 돌려서 읽었어요. 왼쪽 사진도 돌린 모습이에요.</div>');
   if (P.small) body.insertAdjacentHTML('afterbegin', '<div class="notice">사진이 작아서(면 너비 700픽셀 미만) 행을 잘못 나누거나 글자를 많이 틀릴 수 있어요. 더 큰 원본 사진이나 PDF를 넣으면 훨씬 잘 읽어요.</div>');
+  if (P.carried || (P.lost && P.lost.length)){
+    const c=P.carried||{moved:0,same:0,lost:P.lost.length}, d=document.createElement('div'); d.className='notice carried';
+    d.innerHTML=`다시 읽으면서 전에 고친 곳 ${c.moved}군데를 새 판독문에 옮겼어요${c.same?`(새 판독이 이미 같게 읽은 곳 ${c.same}군데)`:''}.`+
+      ((P.lost&&P.lost.length)?` 자리를 찾지 못한 고침 ${P.lost.length}군데는 아래에 남겨 뒀어요. 판본을 보고 직접 고쳐 주세요.<ul>${P.lost.map(x=>`<li>전 ${x.line}행 ${esc(x.ctx||'')}: <del>${esc(x.from||'')}</del> → <ins>${esc(x.to||'')}</ins></li>`).join('')}</ul>`:'')+
+      ' <button type="button" class="carryOk">확인, 알림 닫기</button>';
+    d.querySelector('.carryOk').onclick=()=>{ delete P.carried; delete P.lost; state.dirty=true; renderCurrent(); };
+    body.appendChild(d);
+  }
+  $('cmpBtn').setAttribute('aria-pressed', state.cmp?'true':'false'); $('cmpBtn').textContent = state.cmp ? '대조 끄고 고치기' : '고친 곳 대조';
+  if (state.cmp){
+    const sm=fixSummary(), pc=fixCount(P), s=document.createElement('p'); s.className='cmpsum';
+    s.textContent = (pc.n ? `이 면 고친 곳 ${pc.n}군데. ` : '이 면은 고친 글자가 없어요. ')+(sm.n?`전체 ${sm.txt}. `:'')+'빨간 줄은 판독기가 읽은 글, 초록은 고친 글이에요. 고친 곳을 누르면 유형을 고를 수 있어요. 글을 고치려면 대조를 끄세요.';
+    body.appendChild(s); renderCompare(P, body);
+    if (active>=0) select(active,false);
+    return;
+  }
   const wrap=document.createElement('div'); if (state.vert) wrap.className='vert';
   const ol=document.createElement('ol'); ol.className='lines'; ol.setAttribute('aria-label','판독문, 오른쪽 행부터');
   P.lines.forEach((_,k)=>ol.appendChild(lineItem(P,k)));
@@ -1085,9 +1125,10 @@ function select(k, scroll){
 }
 function renderEditInfo(){
   state.dirty=true;
-  const n = state.pages.reduce((a,p)=>a+p.lines.filter(lchg).length,0);
-  $('editInfo').textContent = n ? `고친 행 ${n}개` : '';
+  const n = state.pages.reduce((a,p)=>a+p.lines.filter(lchg).length,0), f=fixSummary();
+  $('editInfo').textContent = n ? `고친 행 ${n}개${f.n?` · ${f.txt}`:''}` : '';
 }
+$('cmpBtn').onclick=()=>{ state.cmp=!state.cmp; gc(state.cmp?'대조켬':'대조끔'); if (state.cmp) state.pages.forEach(P=>P.lines.forEach(tyPrune)); closeFixPop(); renderCurrent(); };
 const esc = (s)=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 // ---------- 내보내기 ----------
@@ -1110,6 +1151,131 @@ async function copyText(t, okMsg){
   try { await navigator.clipboard.writeText(t); setMsg(okMsg); }
   catch(e){ const box=$('copybox'); box.hidden=false; box.value=t; box.focus(); box.select(); setMsg('자동 복사가 막혀 있어 아래 칸에 전체를 선택해 두었습니다. Ctrl+C(⌘+C)로 복사하세요.'); }
 }
+// ---------- 고친 곳: 대조 보기, 고침 유형, 다시 읽어도 고친 곳 살리기 ----------
+// 판독기가 읽은 글(L.orig)은 그대로 두고 사람이 고친 글(L.text)과 글자 단위로 견준다.
+// 고친 자리마다 유형을 붙일 수 있다(L.ty: '고친 자리 열쇠' → {t:유형, m:메모}). 열쇠는 '판독기 글 위치|판독기 글|고친 글'.
+const FIXTYPES=[['오독','판독기가 잘못 읽음'],['이체','이체자·약자·자형'],['훼손','훼손·흐림으로 못 읽음'],['규칙','□·〃·협주 등 표기 규칙'],['기타','그 밖']];
+// 글자(자소 묶음) 배열 둘의 최장 공통 부분열로 a의 각 글자가 b의 몇째 글자에 맞는지(-1은 안 맞음)
+function alignG(a,b){
+  const n=a.length, m=b.length, W=m+1, D=new Uint16Array((n+1)*W);
+  for (let i=n-1;i>=0;i--) for (let j=m-1;j>=0;j--) D[i*W+j] = a[i]===b[j] ? D[(i+1)*W+j+1]+1 : Math.max(D[(i+1)*W+j], D[i*W+j+1]);
+  const map=new Int32Array(n).fill(-1); let i=0, j=0;
+  while (i<n && j<m){ if (a[i]===b[j]){ map[i]=j; i++; j++; } else if (D[(i+1)*W+j]>=D[i*W+j+1]) i++; else j++; }
+  return map;
+}
+// 판독기 글 → 고친 글의 바뀐 자리 목록 [{a0,a1,b0,b1}] (글자 단위)
+function hunksOf(orig,text){
+  const a=toksOf(orig), b=toksOf(text), map=alignG(a,b), out=[]; let i=0, j=0;
+  while (i<a.length || j<b.length){
+    if (i<a.length && map[i]===j){ i++; j++; continue; }
+    const a0=i, b0=j; while (i<a.length && map[i]<0) i++;
+    const nj = i<a.length ? map[i] : b.length; j = Math.max(j, nj);
+    out.push({a0,a1:i,b0,b1:j, from:a.slice(a0,i).join(''), to:b.slice(b0,j).join('')});
+  }
+  return out;
+}
+const hkey=h=>`${h.a0}|${h.from}|${h.to}`;
+function fixList(L){ if (L.removed || L.added || L.text===L.orig) return []; return hunksOf(L.orig||'', L.text); }
+function fixCount(P){ let n=0; const by={}; for (const L of P.lines){ for (const h of fixList(L)){ n++; const t=(L.ty&&L.ty[hkey(h)]||{}).t||''; by[t]=(by[t]||0)+1; } } return {n,by}; }
+// 고친 자리가 바뀌어 없어진 유형 표시는 지운다
+function tyPrune(L){ if (!L.ty) return; const keep=new Set(fixList(L).map(hkey)); for (const k of Object.keys(L.ty)) if (!keep.has(k)) delete L.ty[k]; if (!Object.keys(L.ty).length) delete L.ty; }
+
+// 대조 보기: 고친 자리를 판독기 글(지움)과 고친 글(넣음)로 보이고, 눌러서 유형을 붙인다
+function renderCompare(P, body){
+  const ol=document.createElement('ol'); ol.className='lines cmp'; ol.setAttribute('aria-label','판독기 글과 고친 글 대조');
+  P.lines.forEach((L,k)=>{
+    const li=document.createElement('li'); li.dataset.k=k;
+    const no=document.createElement('span'); no.className='no'; no.textContent=k+1; no.onclick=()=>select(k,true);
+    const tx=document.createElement('span'); tx.className='tx';
+    if (L.added){ li.classList.add('added'); tx.innerHTML=`<ins>${esc(L.text)}</ins>`; }
+    else if (L.removed){ li.classList.add('removed'); tx.textContent=L.text; }
+    else {
+      const t=toksOf(L.orig||''), b=toksOf(L.text), hs=fixList(L); let p=0, html='';
+      for (const h of hs){
+        html+=esc(t.slice(p,h.a0).join(''));
+        const ty=(L.ty||{})[hkey(h)], lab=ty&&ty.t ? `<b class="fty">${esc(ty.t)}</b>` : '';
+        html+=`<button type="button" class="hk${ty&&ty.t?' typed':''}" data-h="${esc(hkey(h))}" title="눌러서 고친 유형 고르기">${h.from?`<del>${esc(h.from)}</del>`:''}${h.to?`<ins>${esc(h.to)}</ins>`:''}${lab}</button>`;
+        p=h.a1;
+      }
+      html+=esc(t.slice(p).join('')); tx.innerHTML=html;
+      if (hs.length) li.classList.add('edited');
+    }
+    li.append(no,tx); ol.appendChild(li);
+  });
+  ol.addEventListener('click',e=>{ const b=e.target.closest('.hk'); if (!b) return; e.stopPropagation(); fixPop(P, +b.closest('li').dataset.k, b.dataset.h, b); });
+  body.appendChild(ol);
+}
+function fixSummary(){
+  let n=0; const by={}; for (const P of state.pages){ const c=fixCount(P); n+=c.n; for (const [t,v] of Object.entries(c.by)) by[t]=(by[t]||0)+v; }
+  const parts=FIXTYPES.map(([t])=>by[t]?`${t} ${by[t]}`:'').filter(Boolean); if (by['']) parts.push(`유형 안 고름 ${by['']}`);
+  return {n, txt: n ? `고친 곳 ${n}군데${parts.length?' ('+parts.join(' · ')+')':''}` : ''};
+}
+function fixPop(P,k,key,anchor){
+  closeFixPop(); const L=P.lines[k]; const cur=(L.ty||{})[key]||{};
+  const pop=document.createElement('div'); pop.className='fixpop'; pop.setAttribute('role','dialog'); pop.setAttribute('aria-label','고친 유형');
+  const [, from, to]=key.split('|');
+  pop.innerHTML=`<div class="fh">${k+1}행 <del>${esc(from)||'(없음)'}</del> → <ins>${esc(to)||'(지움)'}</ins></div>`+
+    FIXTYPES.map(([t,d])=>`<button type="button" data-t="${t}" class="${cur.t===t?'on':''}">${t}<small>${d}</small></button>`).join('')+
+    `<button type="button" data-t="" class="${!cur.t?'on':''}">고르지 않음</button><input type="text" placeholder="메모 (선택)" maxlength="200" value="${esc(cur.m||'')}">`;
+  const inp=pop.querySelector('input');
+  const save=t=>{ const m=inp.value.trim(); closeFixPop(); L.ty=L.ty||{}; if (t||m) L.ty[key]={...(t?{t}:{}), ...(m?{m}:{})}; else delete L.ty[key]; if (!Object.keys(L.ty).length) delete L.ty; state.dirty=true; renderCurrent(); renderEditInfo(); };
+  pop.querySelectorAll('button').forEach(b=>b.onclick=()=>save(b.dataset.t));
+  inp.onkeydown=e=>{ if (e.key==='Enter'){ e.preventDefault(); save(cur.t||''); } if (e.key==='Escape') closeFixPop(); };
+  document.body.appendChild(pop);
+  const r=anchor.getBoundingClientRect(), w=Math.min(260, document.documentElement.clientWidth-16);
+  pop.style.width=w+'px'; pop.style.left=Math.max(8, Math.min(window.scrollX+r.left, window.scrollX+document.documentElement.clientWidth-w-8))+'px'; pop.style.top=(window.scrollY+r.bottom+6)+'px';
+  setTimeout(()=>inp.focus(),0);
+}
+function closeFixPop(){ document.querySelectorAll('.fixpop').forEach(x=>x.remove()); }
+document.addEventListener('click',e=>{ if (!e.target.closest('.fixpop') && !e.target.closest('.hk')) closeFixPop(); });
+
+// 다시 읽어도 고친 곳 살리기: 옛 면(old)의 '판독기 글 → 고친 글'을 새로 읽은 면(P)의 판독기 글 위로 옮겨 붙인다.
+// 옛 판독기 글과 새 판독기 글을 글자 단위로 맞추고, 고친 자리의 앞뒤 글자가 맞으면 그 사이를 사람이 고친 글로 바꾼다(같은 자리를 새 판독이 달리 읽었어도 사람 쪽).
+// 앞뒤가 맞지 않아 자리를 못 찾은 고침은 지우지 않고 P.lost에 남겨 화면에 보인다.
+function carryEdits(old, P){
+  const res={moved:0, same:0, lost:[]};
+  if (!old || !old.lines || !P.lines.length) return res;
+  const OL=old.lines.map(l=>typeof l==='string'?{text:l,orig:l}:l);
+  if (!OL.some(l=>l.added || (l.removed && !l.auto) || l.text!==l.orig)) return res;
+  const O=[], oLine=[], oStart=[];
+  OL.forEach((L,i)=>{ oStart[i]=O.length; if (L.added) return; for (const g of toksOf(L.orig||'')){ O.push(g); oLine.push(i); } });
+  const N=[], nLine=[], nStart=[];
+  P.lines.forEach((L,k)=>{ nStart[k]=N.length; for (const g of toksOf(L.orig||'')){ N.push(g); nLine.push(k); } });
+  const m=alignG(O,N);
+  const del=new Uint8Array(N.length), before={}, after={}, tyq=[];
+  const ctx=(i,a,b)=>{ const L=OL[i]; const t=toksOf(L.orig||''); return t.slice(Math.max(0,a-4),a).join('')+'['+t.slice(a,b).join('')+']'+t.slice(b,b+4).join(''); };
+  OL.forEach((L,i)=>{
+    if (L.added || L.removed || L.text===L.orig) return;
+    for (const h of hunksOf(L.orig||'', L.text)){
+      const A=oStart[i]+h.a0, B=oStart[i]+h.a1;
+      const lA = A>0 ? m[A-1] : -1, rB = B<O.length ? m[B] : N.length;
+      const ty=(L.ty||{})[hkey(h)];
+      if ((A>0 && lA<0) || (B<O.length && rB<0) || rB<lA+1 || (rB-lA-1)>(B-A)+4){ res.lost.push({line:i+1, from:h.from, to:h.to, ctx:ctx(i,h.a0,h.a1), ...(ty?{ty}:{})}); continue; }
+      const s=lA+1, e=rB, cur=N.slice(s,e).join('');
+      if (cur===h.to){ res.same++; continue; }
+      for (let p=s;p<e;p++) del[p]=1;
+      if (h.to){ if (s<e) before[s]=(before[s]||'')+h.to; else if (h.a0>0 && lA>=0) after[lA]=(after[lA]||'')+h.to; else if (s<N.length) before[s]=(before[s]||'')+h.to; else after[N.length-1]=(after[N.length-1]||'')+h.to; }
+      if (ty) tyq.push({from:cur, to:h.to, ty});
+      res.moved++;
+    }
+  });
+  // 새 행 글 다시 짜기
+  P.lines.forEach((L,k)=>{ let t=''; for (let p=nStart[k]; p<nStart[k]+toksOf(L.orig||'').length; p++){ t+=(before[p]||'')+(del[p]?'':N[p])+(after[p]||''); } if (t!==L.text) L.text=t; });
+  // 유형 되붙이기: 새 고친 자리 가운데 '판독기 글|고친 글'이 같은 것
+  for (const q of tyq){ for (const L of P.lines){ const h=fixList(L).find(x=>x.from===q.from && x.to===q.to && !(L.ty&&L.ty[hkey(x)])); if (h){ (L.ty=L.ty||{})[hkey(h)]=q.ty; break; } } }
+  // 옛 행 → 새 행 (글자가 가장 많이 맞는 행)
+  const lineMap=i=>{ const c={}; for (let p=oStart[i]; p<O.length && oLine[p]===i; p++) if (m[p]>=0) c[nLine[m[p]]]=(c[nLine[m[p]]]||0)+1; let best=-1, bn=0; for (const [k,v] of Object.entries(c)) if (v>bn){ bn=v; best=+k; } const n=toksOf(OL[i].orig||'').length; return bn>=Math.max(1,0.6*n) ? best : -1; };
+  // 손으로 뺀 행
+  OL.forEach((L,i)=>{ if (L.removed && !L.auto && !L.added){ const k=lineMap(i); if (k>=0){ P.lines[k].removed=true; delete P.lines[k].auto; res.moved++; } else res.lost.push({line:i+1, from:L.orig, to:'(행 뺌)', ctx:L.orig}); } });
+  // 손으로 넣은 행: 바로 앞 행이 옮겨 간 자리 다음에
+  const adds=[]; OL.forEach((L,i)=>{ if (!L.added || !L.text) return; let j=i-1; while (j>=0 && OL[j].added) j--; const k = j>=0 ? lineMap(j) : -1; adds.push({k: j<0 ? -1 : (k>=0?k:P.lines.length-1), L}); });
+  adds.sort((x,y)=>y.k-x.k).forEach(({k,L})=>{ P.lines.splice(k+1,0,{text:L.text, orig:'', added:true}); if (P.conf) P.conf.splice(k+1,0,1); res.moved++; });
+  P.lines.forEach(tyPrune);
+  if (res.lost.length) P.lost=(P.lost||[]).concat(res.lost);
+  P.carried={moved:res.moved, same:res.same, lost:res.lost.length};
+  return res;
+}
+
 // ---------- 띄어쓰기: 판독문(행 단위, 띄어쓰기 없음)과 띄어쓴 글을 함께 들고 다닌다 ----------
 // 행마다 L.sp(행 안 글자 사이마다 띄우면 '1', 붙이면 '0')와 L.brk(행 끝에서 낱말이 끝나면 true)를 둔다.
 // 판독문을 고치면 L.spT(띄어쓰기를 맞춰 둔 글)와 견주어 바뀐 곳만 다시 맞추고, 띄어쓴 글을 고치면 행 글자와 띄어쓰기를 함께 고친다.
@@ -1372,7 +1538,7 @@ $('copyAll').onclick=()=>copyText(allText(), '전체 판독문을 복사했습�
 // ---------- 읽은 결과 보관: 브라우저에 자동 저장, 같은 파일을 다시 넣으면 이어서 ----------
 function snapshot(){
   const pages=state.pages.filter(P=>!P.sample).map(P=>({no:P.no, side:P.side||'', split:P.split||null, srcW:P.srcW||P.W, W:P.W, H:P.H, t:P.t, bt:P.bt, cols:P.cols,
-    lines:P.lines.map(l=>{ const o={text:l.text, orig:l.orig}; if (l.removed) o.removed=true; if (l.added) o.added=true; if (P.spDone){ spEnsure(l); o.sp=l.sp; if (l.brk) o.brk=true; } return o; }), conf:P.conf||[], status:P.status, note:P.note||'', reveal:!!P.reveal, flipped:!!P.flipped, spDone:!!P.spDone}));
+    lines:P.lines.map(l=>{ const o={text:l.text, orig:l.orig}; if (l.removed) o.removed=true; if (l.added) o.added=true; tyPrune(l); if (l.ty) o.ty=l.ty; if (P.spDone){ spEnsure(l); o.sp=l.sp; if (l.brk) o.brk=true; } return o; }), conf:P.conf||[], status:P.status, note:P.note||'', reveal:!!P.reveal, flipped:!!P.flipped, spDone:!!P.spDone, ...(P.lost&&P.lost.length?{lost:P.lost}:{})}));
   return {format:'bangakbon-ocr', version:1, src:state.name, model:runLabel(), made:new Date().toISOString(), fileKey:state.fileKey, pages};
 }
 const IDB={ db:null,
@@ -1392,7 +1558,8 @@ async function offerResume(f){
   state.resume=d; $('resume').hidden=false;
 }
 $('resumeGo').onclick=()=>{ if (!state.resume) return; state.imp={...state.resume, resumed:true}; $('resume').hidden=true; $('p0').value=1; $('p1').value=0; run(); };
-$('resumeNew').onclick=()=>{ state.resume=null; state.imp=null; $('resume').hidden=true; setMsg('처음부터 다시 읽습니다. 판독 시작을 누르세요. 저장해 둔 결과는 새로 읽은 결과로 바뀝니다.'); };
+$('resumeNew').onclick=()=>{ state.carry=state.resume ? state.resume.pages : null; state.resume=null; state.imp=null; $('resume').hidden=true;
+  setMsg('처음부터 다시 읽습니다. 판독 시작을 누르세요. 전에 고친 곳은 새 판독문 위에 옮겨 붙이고, 자리를 못 찾은 것은 면마다 남겨 둬요.'); };
 $('saveJson').onclick=async()=>{
   const data=JSON.stringify(snapshot()), name=`${state.name||'판독'}_판독결과.json`;
   if (downloads){ try { await downloads.save({filename:name, data}); setMsg('결과 파일을 저장했습니다. 나중에 같은 PDF와 함께 넣으면 그대로 불러옵니다.'); } catch(e){ setMsg(e&&e.code==='declined'?'저장을 취소했습니다.':'여기서는 파일 저장을 쓸 수 없습니다.', true); } return; }

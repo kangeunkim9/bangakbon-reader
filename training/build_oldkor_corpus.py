@@ -61,6 +61,7 @@ HOLD = re.compile(r'유이양문록|뉴니냥문녹|유니양문록|명행정의
 def loose(s):
     s = re.sub(r'[\s\(\)\[\]·,.]', '', nfc(s))
     s = unicodedata.normalize('NFD', s)
+    s = re.sub('[ᄂᄅᄋ](?=[ᅣᅤᅧᅨᅭᅲᅵ])', 'ᄋ', s)   # 량·냥·양, 린·닌·인을 같게
     s = s.replace('ᆞ', 'ᅡ').replace('ᆢ', 'ᅡ')          # 아래아 → ㅏ
     rep = {'ᄐ': 'ᄃ', 'ᄎ': 'ᄌ', 'ᄅ': 'ᄂ'}      # ㅌ→ㄷ, ㅊ→ㅈ, ㄹ→ㄴ(두음)
     s = ''.join(rep.get(c, c) for c in s)

@@ -11,6 +11,7 @@
 #   3. !wget -q https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/train_byt5_hanja.py
 #      !python train_byt5_hanja.py
 #      시간만 재 보려면  !STEPS=200 python train_byt5_hanja.py
+#      앞 학습 결과에서 이어 더 배우려면  !INIT=1 STEPS=1000 python train_byt5_hanja.py
 #      런타임이 끊기면 같은 명령을 다시 실행하면 저장된 걸음부터 이어 감(1_모델/byt5_hanja/ckpt.pt)
 #
 # 자료(저장소에 넣지 않음, 드라이브 4_말뭉치_비공개/byt5_hanja/)
@@ -34,8 +35,13 @@ MAXB = 500                    # 한 조각 최대 바이트(ByT5는 바이트 �
 BATCH = int(os.environ.get('BATCH', 16))
 EPOCHS = float(os.environ.get('EPOCHS', 1))
 STEPS = int(os.environ.get('STEPS', 0))      # 0이면 EPOCHS만큼
-NOVEL = {'윤하정삼문취록', '무목왕정튝녹', '신미록', '낙성비룡', '화씨충효록'}
-NOVEL_X = 2                   # 소설 쪽 조각은 두 번씩 봄
+# 작품마다 병기를 얼마나 촘촘히 했는지가 다르다(정미가례시일기 62%, 윤하정삼문취록 3%).
+# 성긴 작품에서 '병기 안 함'을 배우면 모델이 거의 안 달게 된다(12월 4일 첫 시험에서 확인).
+# 그래서 '달까 말까'는 촘촘한 작품(음절의 DENSE_MIN 이상에 병기)에서만 배우고,
+# 성긴 작품에서는 '병기된 자리에 어떤 한자인가'만 배운다.
+DENSE_MIN = float(os.environ.get('DENSE_MIN', 0.15))
+DENSE_X = int(os.environ.get('DENSE_X', 4))  # 촘촘한 작품 조각은 여러 번 봄
+INIT = os.environ.get('INIT', '')            # 앞 학습 결과(1_모델/byt5_hanja)에서 이어 시작하려면 INIT=1
 random.seed(0); torch.manual_seed(0)
 
 # ── 음절 나누기(판독기 화면과 같은 규칙으로 옮길 것) ──
@@ -80,6 +86,11 @@ def main():
     # 후보 사전과 한자 목록
     cnt = collections.defaultdict(collections.Counter)
     tr_ch = []
+    ns, ny = collections.Counter(), collections.Counter()
+    for r in tr_raw:
+        ns[r['w']] += len(SYL.findall(r['t'])); ny[r['w']] += len(r['y'])
+    DENSE = {w for w in ns if ny[w] / max(ns[w], 1) >= DENSE_MIN}
+    print('촘촘한 작품:', ', '.join(f'{w} {ny[w]/ns[w]:.0%}' for w in sorted(DENSE, key=lambda w: -ny[w] / ns[w])))
     for r in tr_raw:
         for ch in chunks(units(r['t'], r['y'], r['ig'])):
             tr_ch.append((r['w'], ch))
@@ -90,24 +101,28 @@ def main():
     cand = {k: [vid[h] for h, _ in c.most_common()] for k, c in cnt.items()}
     print(f'학습 조각 {len(tr_ch)}개, 한자 {len(vocab)-1}자, 한자가 붙은 적 있는 음절 {len(cand)}개')
 
-    # 소설 위주로, 개발용 2% 떼기(문턱 고르기)
+    # 문턱 고르기용 개발 조각은 촘촘한 작품에서 떼어 둠(시험 면도 촘촘한 쪽)
     random.shuffle(tr_ch)
-    ndev = max(200, len(tr_ch) // 50)
-    dev = [c for w, c in tr_ch[:ndev]]
+    dense_ch = [i for i, (w, c) in enumerate(tr_ch) if w in DENSE]
+    devi = set(dense_ch[:max(100, len(dense_ch) // 10)])
+    dev = [(c, True) for i, (w, c) in enumerate(tr_ch) if i in devi]
     train = []
-    for w, c in tr_ch[ndev:]: train += [c] * (NOVEL_X if w in NOVEL else 1)
+    for i, (w, c) in enumerate(tr_ch):
+        if i in devi: continue
+        train += [(c, w in DENSE)] * (DENSE_X if w in DENSE else 1)
     random.shuffle(train)
     test = [list(chunks(units(r['t'], r['y'], r['ig']))) for r in te_raw]
-    test = [c for cs in test for c in cs]
+    test = [(c, True) for cs in test for c in cs]
 
-    def encode(ch):
+    def encode(item):
+        ch, dense = item
         ids = []; pos = []; lab = []; cs = []; meta = []
         for c, syl, h, f, sk in ch:
             if syl:
                 cl = cand.get(key(c))
                 if cl:                       # 한자가 붙은 적 있는 음절만 고르게 한다
                     pos.append(len(ids)); cs.append([0] + cl)
-                    lab.append(-100 if sk else (0 if not h else (1 + cl.index(vid[h]) if h in vid and vid[h] in cl else -100)))
+                    lab.append(-100 if sk else ((0 if dense else -100) if not h else (1 + cl.index(vid[h]) if h in vid and vid[h] in cl else -100)))
                     meta.append((c, h, f, sk))
                 else:
                     meta.append((c, h, f, sk)); pos.append(None); cs.append(None); lab.append(None)
@@ -115,16 +130,19 @@ def main():
                 meta.append((c, None, 0, False)); pos.append(None); cs.append(None); lab.append(None)
             ids += [b + 3 for b in c.encode('utf-8')]
         ids.append(1)                        # </s>
-        return ids, pos, cs, lab, meta
+        return ids, pos, cs, lab, meta, dense
 
     from transformers import T5EncoderModel
     dev_t = 'cuda' if torch.cuda.is_available() else 'cpu'
     # bf16은 L4·A100(계산 능력 8 이상)에서만. T4는 bf16을 흉내만 내서 느리고, fp16은 T5가 넘침(NaN) → fp32
     bf16 = dev_t == 'cuda' and torch.cuda.get_device_capability()[0] >= 8
-    enc = T5EncoderModel.from_pretrained(BASE).to(dev_t)
+    init = INIT and os.path.exists(OUT + '/encoder/config.json')
+    enc = T5EncoderModel.from_pretrained(OUT + '/encoder' if init else BASE).to(dev_t)
     enc.gradient_checkpointing_enable()          # 메모리 절약(T4 15GB에서 터지지 않게), 대신 조금 느려짐
     H = enc.config.d_model
     head = nn.Linear(H, len(vocab)).to(dev_t)
+    if init:
+        head.load_state_dict(torch.load(OUT + '/head.pt', map_location=dev_t)); print('앞 학습 결과에서 시작')
 
     def forward(batch):
         enc_b = [encode(c) for c in batch]
@@ -135,11 +153,11 @@ def main():
             ids[i, :len(e[0])] = torch.tensor(e[0]); att[i, :len(e[0])] = 1
         with torch.autocast('cuda', dtype=torch.bfloat16, enabled=bf16):
             hs = enc(input_ids=ids.to(dev_t), attention_mask=att.to(dev_t)).last_hidden_state
-        bi, ti, cl, lb, back = [], [], [], [], []
-        for i, (_, pos, cs, lab, meta) in enumerate(enc_b):
+        bi, ti, cl, lb, back, noO = [], [], [], [], [], []
+        for i, (_, pos, cs, lab, meta, dense) in enumerate(enc_b):
             for k, p in enumerate(pos):
                 if p is None: continue
-                bi.append(i); ti.append(p); cl.append(cs[k]); lb.append(lab[k]); back.append((i, k))
+                bi.append(i); ti.append(p); cl.append(cs[k]); lb.append(lab[k]); back.append((i, k)); noO.append(not dense)
         if not bi: return None, None, None, enc_b, back
         x = hs[torch.tensor(bi, device=dev_t), torch.tensor(ti, device=dev_t)].float()
         logit = head(x)                                         # [N, V]
@@ -148,6 +166,8 @@ def main():
         for j, c in enumerate(cl): idx[j, :len(c)] = torch.tensor(c); msk[j, :len(c)] = True
         idx, msk = idx.to(dev_t), msk.to(dev_t)
         sub = logit.gather(1, idx).masked_fill(~msk, -1e9)      # 후보 안에서만 고름
+        if any(noO):                                            # 성긴 작품: '병기 없음'은 빼고 어떤 한자인지만
+            sub[torch.tensor(noO, device=dev_t), 0] = -1e9
         return sub, torch.tensor(lb, device=dev_t), idx, enc_b, back
 
     # 한 걸음 = BATCH조각. GPU에는 MICRO조각씩 나눠 올리고 기울기를 모은다(메모리 절약)
@@ -159,7 +179,7 @@ def main():
     os.makedirs(OUT, exist_ok=True); CK = OUT + '/ckpt.pt'; k = 0
     if os.path.exists(CK):
         ck = torch.load(CK, map_location=dev_t)
-        if ck.get('steps') == steps and ck.get('vocab') == len(vocab):
+        if ck.get('steps') == steps and ck.get('vocab') == len(vocab) and ck.get('ver') == 2:
             enc.load_state_dict(ck['enc']); head.load_state_dict(ck['head'])
             opt.load_state_dict(ck['opt']); sch.load_state_dict(ck['sch']); k = ck['k']
             print(f'이어서 학습: {k}걸음부터')
@@ -183,7 +203,7 @@ def main():
             print(f'{k}/{steps} 손실 {ema:.4f}  {el/60:.1f}분 (남은 {el/(k-k0)*(steps-k)/60:.0f}분쯤)', flush=True)
         if k % 500 == 0 or k == steps:
             torch.save({'enc': enc.state_dict(), 'head': head.state_dict(), 'opt': opt.state_dict(),
-                        'sch': sch.state_dict(), 'k': k, 'steps': steps, 'vocab': len(vocab)}, CK + '.tmp')
+                        'sch': sch.state_dict(), 'k': k, 'steps': steps, 'vocab': len(vocab), 'ver': 2}, CK + '.tmp')
             os.replace(CK + '.tmp', CK)
 
     # ── 예측: 음절마다 (확률 내림차순 [(한자, p)], p(O)) ──

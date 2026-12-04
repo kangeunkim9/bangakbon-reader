@@ -64,6 +64,8 @@ button:disabled{opacity:.5;cursor:default}
 .teach .how{color:var(--muted);font-size:.82rem}
 .teach .go{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
 .teach .go .count{flex-basis:100%}
+.teach .rkind select{font:inherit;font-size:.88rem;padding:6px 8px;min-height:36px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);color:var(--ink)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .teach .count{font-size:.8rem;color:var(--muted)}
 .intake{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
@@ -256,6 +258,8 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     </div>
     <div class="go">
       <button class="primary" id="randomPage" type="button">고칠 면 하나 받기</button>
+      <label class="rkind"><span class="vh">받을 판본</span><select id="randomKind" title="어떤 판본의 면을 받을지 고릅니다">
+        <option value="any">판본 아무거나</option><option value="bang">경판본(안성판 포함)</option><option value="wan">완판본</option><option value="pilsa">필사본</option></select></label>
       <a class="btn" id="contribLink" href="contributors.html" target="_blank" rel="noopener">함께 고친 사람들</a>
       <span class="count" id="teachCount"></span>
     </div>
@@ -1631,67 +1635,68 @@ const drop=$('drop');
 drop.addEventListener('drop',e=>pickFiles(e.dataTransfer.files));
 $('go').onclick=run;
 // ---------- 아무 면이나 읽고 고치기 (위키미디어 공용의 국립중앙도서관 소장 방각본) ----------
+// 고칠 면 하나 받기에 쓰는 방각본(위키미디어 공용의 국립중앙도서관 소장본). 셋째 칸은 판본:
+// k 경판(간행지 京城·漢陽, 또는 治洞 등 서울 간기), an 안성판(安城), w 완판(全州), '' 공용 정보만으로는 가리지 못함.
+// 성능 재기에 쓰는 검증 작품과 같은 판(같은 본의 다른 소장본 포함, 같을 수 있는 것도)은 뺐다:
+// 구운몽(경판32)·당태종전·숙영낭자전·월왕전(한남서림본·파리본)·퇴별가·진대방전(안성)·금방울전·임장군전(한남서림)·적성의전·숙향전(경판64)·홍길동전(완판36)·심청전(완판71)·초한전(완판88).
+// 필사본인 김홍전은 PILSA로 옮겼다.
 const EXAMPLES=[
-  ['File:CNTS-00047982700 장풍운젼.pdf', '장풍운전'],
-  ['File:CNTS-00047982702 구운몽.pdf', '구운몽'],
-  ['File:CNTS-00047982703 퇴별가.pdf', '퇴별가'],
-  ['File:CNTS-00047982705 숙영낭자젼.pdf', '숙영낭자전'],
-  ['File:CNTS-00047982709 양산 젼.pdf', '양산 젼'],
-  ['File:CNTS-00047982710 신미녹.pdf', '신미록'],
-  ['File:CNTS-00047982711 홍길동전.pdf', '홍길동전'],
-  ['File:CNTS-00047982712 1 월왕젼.pdf', '월왕전 1'],
-  ['File:CNTS-00047982712 2 월왕젼.pdf', '월왕전 2'],
-  ['File:CNTS-00047982712 3 월왕젼.pdf', '월왕전 3'],
-  ['File:CNTS-00047982713 당태죵젼.pdf', '당태종전'],
-  ['File:CNTS-00047982714 뎡슈졍전.pdf', '정수정전'],
-  ['File:CNTS-00047982715 진대방젼.pdf', '진대방전'],
-  ['File:CNTS-00047982716 임장군젼.pdf', '임장군전'],
-  ['File:CNTS-00047982717 금방울전.pdf', '금방울전'],
-  ['File:CNTS-00047982718 양풍운젼.pdf', '양풍운전'],
-  ['File:CNTS-00047982719 남훈태평가.pdf', '남훈태평가'],
-  ['File:CNTS-00047982720 흥부전.pdf', '흥부전'],
-  ['File:CNTS-00047982721 됴웅전.pdf', '조웅전'],
-  ['File:CNTS-00047982722 양풍뎡.pdf', '양풍전'],
-  ['File:CNTS-00047982723 쇼대성젼.pdf', '소대성전'],
-  ['File:CNTS-00047982724 젹성의전.pdf', '적성의전'],
-  ['File:CNTS-00047982726 1 슉향전. 中, 下.pdf', '숙향전 중'],
-  ['File:CNTS-00047982726 2 슉향전. 中, 下.pdf', '숙향전 하'],
-  ['File:CNTS-00047993839 됴웅젼.pdf', '조웅전'],
-  ['File:CNTS-00047993840 됴웅젼.pdf', '조웅전'],
-  ['File:CNTS-00047993841 됴웅젼.pdf', '조웅전'],
-  ['File:CNTS-00047993845 홍길동젼.pdf', '홍길동전'],
-  ['File:CNTS-00047993847 심쳥젼.pdf', '심청전'],
-  ['File:CNTS-00047993849 심쳥젼.pdf', '심청전'],
-  ['File:CNTS-00047993851 장풍운젼.pdf', '장풍운전'],
-  ['File:CNTS-00047993855 님쟝군젼.pdf', '임장군전'],
-  ['File:CNTS-00047993856 님쟝군젼단.pdf', '임장군전'],
-  ['File:CNTS-00060574834 슈호지=水滸志. 卷2.pdf', '수호지 권2'],
-  ['File:CNTS-00082399725 1 월봉긔.pdf', '월봉기 1'],
-  ['File:CNTS-00082399725 2 월봉긔.pdf', '월봉기 2'],
-  ['File:CNTS-00082399725 3 월봉긔.pdf', '월봉기 3'],
-  ['File:CNTS-00082399726 1 슉향젼.pdf', '숙향전 1'],
-  ['File:CNTS-00082399726 2 슉향젼.pdf', '숙향전 2'],
-  ['File:CNTS-00082399726 3 슉향젼.pdf', '숙향전 3'],
-  ['File:CNTS-00082399727 1 샤시남졍긔.pdf', '사씨남정기 1'],
-  ['File:CNTS-00082399727 2 샤시남졍긔.pdf', '사씨남정기 2'],
-  ['File:CNTS-00082399727 3 샤시남졍긔.pdf', '사씨남정기 3'],
-  ['File:CNTS-00082399737 1 월봉긔.pdf', '월봉기 1'],
-  ['File:CNTS-00082399737 2 월봉긔.pdf', '월봉기 2'],
-  ['File:CNTS-00082399742 1 슈호지.pdf', '수호지 1'],
-  ['File:CNTS-00082399742 2 슈호지.pdf', '수호지 2'],
-  ['File:CNTS-00082399743 1 남졍팔난긔.pdf', '남정팔난기 1'],
-  ['File:CNTS-00082399743 2 남졍팔난긔.pdf', '남정팔난기 2'],
-  ['File:CNTS-00082399744 1 김홍젼.pdf', '김홍전 1'],
-  ['File:CNTS-00082399744 2 김홍젼.pdf', '김홍전 2'],
-  ['File:CNTS-00082399745 1 곽분양젼.pdf', '곽분양전 1'],
-  ['File:CNTS-00082399745 2 곽분양젼.pdf', '곽분양전 2'],
-  ['File:CNTS-00082399746 1 월왕젼.pdf', '월왕전 1'],
-  ['File:CNTS-00082399746 2 월왕젼.pdf', '월왕전 2'],
-  ['File:CNTS-00082399746 3 월왕젼.pdf', '월왕전 3'],
-  ['File:CNTS-00060574842 월봉긔. 일- -著者未詳-.pdf', '월봉기 1']];
+  ['File:CNTS-00047982709 양산 젼.pdf', '양산백전', 'k'],
+  ['File:CNTS-00047982710 신미녹.pdf', '신미록', 'k'],
+  ['File:CNTS-00047982714 뎡슈졍전.pdf', '정수정전', 'k'],
+  ['File:CNTS-00047982719 남훈태평가.pdf', '남훈태평가', 'k'],
+  ['File:CNTS-00047982720 흥부전.pdf', '흥부전', 'k'],
+  ['File:CNTS-00047982721 됴웅전.pdf', '조웅전', 'k'],
+  ['File:CNTS-00047982722 양풍뎡.pdf', '양풍전', 'k'],
+  ['File:CNTS-00047982723 쇼대성젼.pdf', '소대성전', 'k'],
+  ['File:CNTS-00060574842 월봉긔. 일- -著者未詳-.pdf', '월봉기 1', 'k'],
+  ['File:CNTS-00047982718 양풍운젼.pdf', '양풍운전', 'an'],
+  ['File:CNTS-00047993845 홍길동젼.pdf', '홍길동전', 'an'],
+  ['File:CNTS-00047993847 심쳥젼.pdf', '심청전', 'an'],
+  ['File:CNTS-00047993856 님쟝군젼단.pdf', '임장군전', 'an'],
+  ['File:CNTS-00047982700 장풍운젼.pdf', '장풍운전', 'w'],
+  ['File:CNTS-00047993851 장풍운젼.pdf', '장풍운전', 'w'],
+  ['File:CNTS-00052473195 장풍운젼.pdf', '장풍운전', 'w'],
+  ['File:CNTS-00047982699 張風雲傳.pdf', '장풍운전', 'w'],
+  ['File:CNTS-00047993841 됴웅젼.pdf', '조웅전', 'w'],
+  ['File:CNTS-00047986786 됴웅젼.pdf', '조웅전', 'w'],
+  ['File:CNTS-00047982697 쟝경전.pdf', '장경전', 'w'],
+  ['File:CNTS-00047986784 화룡도.pdf', '화용도', 'w'],
+  ['File:CNTS-00047986785 화용도.pdf', '화용도', 'w'],
+  ['File:CNTS-00047987471 유충열젼.pdf', '유충렬전', 'w'],
+  ['File:CNTS-00047982687 유충열젼.pdf', '유충렬전', 'w'],
+  ['File:CNTS-00047993846 유충열젼. 上, 下- 朴敬輔 編.pdf', '유충렬전', 'w'],
+  ['File:CNTS-00047993858 춘향젼.pdf', '춘향전', 'w'],
+  ['File:CNTS-00047982708 열여춘향슈졀가라.pdf', '열녀춘향수절가', 'w'],
+  ['File:CNTS-00047993843 삼국지. 卷3 ,4- 卓鐘佶 編.pdf', '삼국지 권3·4', 'w'],
+  ['File:CNTS-00047993853 1 九雲夢. 上, 下- 梁珍泰 編.pdf', '구운몽 상', 'w'],
+  ['File:CNTS-00047993854 구운몽. 下- 梁珍泰 著.pdf', '구운몽 하', 'w'],
+  ['File:CNTS-00047982693 쇼대성젼.pdf', '소대성전', 'w'],
+  ['File:CNTS-00047982694 소대셩젼.pdf', '소대성전', 'w'],
+  ['File:CNTS-00047982716 임장군젼.pdf', '임장군전', ''],
+  ['File:CNTS-00047993839 됴웅젼.pdf', '조웅전', ''],
+  ['File:CNTS-00047993840 됴웅젼.pdf', '조웅전', ''],
+  ['File:CNTS-00060574834 슈호지=水滸志. 卷2.pdf', '수호지 권2', ''],
+  ['File:CNTS-00082399725 1 월봉긔.pdf', '월봉기 1', ''],
+  ['File:CNTS-00082399725 2 월봉긔.pdf', '월봉기 2', ''],
+  ['File:CNTS-00082399725 3 월봉긔.pdf', '월봉기 3', ''],
+  ['File:CNTS-00082399727 1 샤시남졍긔.pdf', '사씨남정기 1', ''],
+  ['File:CNTS-00082399727 2 샤시남졍긔.pdf', '사씨남정기 2', ''],
+  ['File:CNTS-00082399727 3 샤시남졍긔.pdf', '사씨남정기 3', ''],
+  ['File:CNTS-00082399737 1 월봉긔.pdf', '월봉기 1', ''],
+  ['File:CNTS-00082399737 2 월봉긔.pdf', '월봉기 2', ''],
+  ['File:CNTS-00082399742 1 슈호지.pdf', '수호지 1', ''],
+  ['File:CNTS-00082399742 2 슈호지.pdf', '수호지 2', ''],
+  ['File:CNTS-00082399743 1 남졍팔난긔.pdf', '남정팔난기 1', ''],
+  ['File:CNTS-00082399743 2 남졍팔난긔.pdf', '남정팔난기 2', ''],
+  ['File:CNTS-00082399745 1 곽분양젼.pdf', '곽분양전 1', ''],
+  ['File:CNTS-00082399745 2 곽분양젼.pdf', '곽분양전 2', '']];
+const PANBON={k:'경판본', an:'안성판', w:'완판본', '':'방각본'};
 // 필사본 (위키미디어 공용의 국립중앙도서관 소장 한글 필사본 소설). 검증 작품(옥루몽·현씨양웅쌍린기·산성일기 등)과
 // 학습에 쓴 작품(화씨충효록·유씨삼대록·명행정의록·국조고사 등)은 뺐다. 인쇄본이 섞인 창난호연녹도 뺐다.
 const PILSA=[
+  ['File:CNTS-00082399744 1 김홍젼.pdf', '김홍전 1'],
+  ['File:CNTS-00082399744 2 김홍젼.pdf', '김홍전 2'],
   ['File:CNTS-00047778926 금산사창업연녹.pdf', '금산사창업연록'],
   ['File:CNTS-00047778928 2 화진젼.pdf', '화진전 2'],
   ['File:CNTS-00047778943 명월부인젼.pdf', '명월부인전'],
@@ -1787,11 +1792,12 @@ async function openCommons(title,name,want){
     }
     const {blob,page,descr}=await commonsPage(title,want);
     const f=new File([blob],`${name} ${page}쪽.jpg`,{type:'image/jpeg'}); f.srcPage=page; f.srcName=name;
-    const isP=PILSA.some(e=>e[0]===title); setKind(isP ? 'pilsa' : state.kind==='pilsa' ? 'bang' : state.kind);
+    const isP=PILSA.some(e=>e[0]===title), ex=EXAMPLES.find(e=>e[0]===title), pb=ex ? ex[2] : (title===GH_TITLE ? 'k' : '');
+    setKind(isP ? 'pilsa' : pb==='w' ? 'wan' : 'bang');   // 판본을 모르는 책은 경판본 설정으로 읽는다
     state.commons=title; pick(f);
     const pq=pre ? pre.pages.filter(q=>q.no===page) : [];
     if (pq.length) state.imp={format:'bangakbon-ocr', version:1, src:title, model:pre.model, pages:pq.map(q=>({...q, no:1}))};
-    $('fname').innerHTML=''; const a=document.createElement('a'); a.href=descr; a.target='_blank'; a.rel='noopener'; a.textContent=`위키미디어 공용 · ${name} ${page}쪽 (국립중앙도서관 소장${isP?' 필사본':'본'})`; $('fname').appendChild(a);
+    $('fname').innerHTML=''; const a=document.createElement('a'); a.href=descr; a.target='_blank'; a.rel='noopener'; a.textContent=`위키미디어 공용 · ${name} ${page}쪽 (국립중앙도서관 소장 ${isP?'필사본':PANBON[pb]})`; $('fname').appendChild(a);
     await run();
     if (state.pages.length && state.pages[0].status==='ok') setMsg(`${name} ${page}쪽을 읽었습니다. 틀린 글자를 고친 뒤 아래 '학습용으로 보내기'를 눌러 주세요.`);
     else setMsg('본문이 없는 면이 걸렸습니다. 한 번 더 눌러 주세요.');
@@ -1805,17 +1811,21 @@ async function loadCounts(){
   catch(e){ COUNTS={}; }
 }
 const ckey=(title,page)=>title.replace(/^File:/,'').replace(/\.pdf$/i,'').slice(-24)+'|'+page;
-function pickTarget(){
-  if (Math.random()<0.15){ const c=GH_TEST.map(p=>[p,(COUNTS||{})[ckey(GH_TITLE,p)]||0]); const m=Math.min(...c.map(x=>x[1])); const pool=c.filter(x=>x[1]===m); return [GH_TITLE,'금향졍긔 권하',pool[Math.floor(Math.random()*pool.length)][0]]; }
+// 고를 판본: any 아무거나, bang 경판본(안성판 포함), wan 완판본, pilsa 필사본
+function pickTarget(kind){
+  kind=kind||'any';
+  if ((kind==='any' || kind==='bang') && Math.random()<0.15){ const c=GH_TEST.map(p=>[p,(COUNTS||{})[ckey(GH_TITLE,p)]||0]); const m=Math.min(...c.map(x=>x[1])); const pool=c.filter(x=>x[1]===m); return [GH_TITLE,'금향졍긔 권하',pool[Math.floor(Math.random()*pool.length)][0]]; }
   // 셋에 하나꼴로 필사본. 작품마다 같은 확률로 고른 뒤 그 작품의 책 하나를 고른다 (조웅전처럼 책이 많은 작품에 몰리지 않게)
-  const src=Math.random()<0.35 ? PILSA : EXAMPLES, wk=e=>e[1].replace(/ (\d+|상|중|하|권\d+)$/,'');
+  const src = kind==='pilsa' ? PILSA : kind==='wan' ? EXAMPLES.filter(e=>e[2]==='w') : kind==='bang' ? EXAMPLES.filter(e=>e[2]==='k'||e[2]==='an') : (Math.random()<0.35 ? PILSA : EXAMPLES), wk=e=>e[1].replace(/ (\d+|상|중|하|권\d+)$/,'');
   const works=[...new Set(src.map(wk))], w=works[Math.floor(Math.random()*works.length)];
   const pool=src.filter(e=>wk(e)===w); const [t,n]=pool[Math.floor(Math.random()*pool.length)]; return [t,n,0];
 }
+try { const v=localStorage.getItem('randomKind'); if (v) $('randomKind').value=v; } catch(e){}
+$('randomKind').onchange=()=>{ try { localStorage.setItem('randomKind',$('randomKind').value); } catch(e){} };
 $('randomPage').onclick=async()=>{
   if (state.running) return; if (!COUNTS) await loadCounts();
   for (let tries=0; tries<3; tries++){
-    const [t,n,p]=pickTarget(); await openCommons(t,n,p);
+    const [t,n,p]=pickTarget($('randomKind').value); await openCommons(t,n,p);
     const P=state.pages[0], conf=P&&P.conf&&P.conf.length ? P.conf.reduce((a,b)=>a+b,0)/P.conf.length : 0;
     if (P && P.status==='ok' && P.lines.length>=8 && conf>=CFG.minConf) return;
     if (tries<2) setMsg('판독이 잘 안 되는 면이 걸려서 다른 면을 가져옵니다…');

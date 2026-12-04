@@ -39,7 +39,13 @@ def val_works():
             name = re.sub(r'\(.*?\)', '', re.sub(r'^\d+\.\s*', '', nfc(d)).split('_')[0]).strip()
             if name: w.add(name)
     return w
-VW = val_works(); VW.discard('완월회맹연')   # 학습 코드와 같이 전부 학습에 씀(2026-11-29)
+VW = val_works(); VW.discard('완월회맹연')
+# 한자로 된 작품 이름(趙雄傳 등)은 한글 독음도 함께 넣는다(조웅전)
+try:
+    import hanja
+except ImportError:
+    os.system('pip -q install hanja'); import hanja
+VW |= {hanja.translate(w, 'substitution') for w in VW if re.search('[\u4e00-\u9fff]', w)}   # 학습 코드와 같이 전부 학습에 씀(2026-11-29)
 HOLD = re.compile(r'유이양문록|뉴니냥문녹|유니양문록|명행정의록8|경주최씨댁한글편지')
 
 # 옛 표기와 현대 이름을 느슨하게 맞추기: 받침·아래아·구개음화 차이를 줄여 비교

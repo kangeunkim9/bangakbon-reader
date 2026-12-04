@@ -227,6 +227,8 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 .splines{list-style:none;margin:0;padding:0}
 .splines li .tx{display:block;font-family:var(--f-old);font-size:1.18rem;line-height:1.9;word-break:keep-all;overflow-wrap:anywhere;outline:none;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);min-height:3em}
 .splines li .tx[role=textbox]{cursor:text;user-select:none;-webkit-user-select:none;white-space:pre-wrap}
+.spaced .spChk{display:block;margin-top:10px;font-size:.85rem}
+.spaced .spChk small{color:var(--muted)}
 .spaced .hjrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:10px}
 .spaced .hjrow small{color:var(--muted);font-size:.8rem}
 .splines li .tx:focus,.splines li .tx[contenteditable=true]:focus{border-color:var(--accent)}
@@ -654,7 +656,7 @@ async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판
         if (iq.flipped) g = KP.flipH(g);
         const sc=g.w/(iq.W||g.w);
         const P = {no: state.file.srcPage||no, side, ...meta, W:g.w, H:g.h, t:Math.round(iq.t*sc), bt:Math.round(iq.bt*sc), cols:(iq.cols||[]).map(([x0,x1])=>[Math.round(x0*sc),Math.round(x1*sc)]),
-          lines:(iq.lines||[]).map(t=>typeof t==='string' ? {text:t, orig:t} : {...t}), conf:iq.conf||[], status:iq.status||'ok', note:iq.note||'', reveal:!!iq.reveal, flipped:!!iq.flipped, spDone:!!iq.spDone, ...(iq.lost?{lost:iq.lost}:{}), url: await previewURL(g), full: await fullJPEG(g)};
+          lines:(iq.lines||[]).map(t=>typeof t==='string' ? {text:t, orig:t} : {...t}), conf:iq.conf||[], status:iq.status||'ok', note:iq.note||'', reveal:!!iq.reveal, flipped:!!iq.flipped, spDone:!!iq.spDone, ...(iq.spAuto?{spAuto:iq.spAuto}:{}), ...(iq.spChecked?{spChecked:true}:{}), ...(iq.lost?{lost:iq.lost}:{}), url: await previewURL(g), full: await fullJPEG(g)};
           if (!(iq.lines||[]).some(t=>typeof t==='object' && t.removed)) markEdgeJunk(P);
         state.pages.push(P); if (state.pages.length===1) state.cur=0;
         done++; setMsg(`${lab} 불러옴 (${state.imp.resumed?'저장해 둔 결과':'미리 판독한 결과'})`); setBar(done/(state.total||1)); renderPages(); if (state.cur===state.pages.length-1) renderCurrent(); await idle(); continue;
@@ -1272,6 +1274,7 @@ function carryEdits(old, P){
   adds.sort((x,y)=>y.k-x.k).forEach(({k,L})=>{ P.lines.splice(k+1,0,{text:L.text, orig:'', added:true}); if (P.conf) P.conf.splice(k+1,0,1); res.moved++; });
   P.lines.forEach(tyPrune);
   if (res.lost.length) P.lost=(P.lost||[]).concat(res.lost);
+  if (old.spDone && old.spAuto){ try { const cur=spacedOf(old); if (cur!==old.spAuto) P.spCarry={auto:old.spAuto, cur}; } catch(e){} }
   P.carried={moved:res.moved, same:res.same, lost:res.lost.length};
   return res;
 }
@@ -1346,7 +1349,7 @@ function spLineAt(P,pos){
 function spProxy(P){
   return { isSp:true, removed:false,
     get text(){ return spacedOf(P); },
-    set text(v){ const ch=applySpaced(P,v); spSyncLines(P,ch); state.dirty=true; },
+    set text(v){ const ch=applySpaced(P,v); spSyncLines(P,ch); state.dirty=true; clearTimeout(spProxy.t); spProxy.t=setTimeout(()=>spStatus(P),300); },
     get orig(){ return this.text; } };
 }
 function spSyncLines(P,ch){
@@ -1360,9 +1363,21 @@ function spRefresh(){
   const tx=spTx(); if (!tx) return;
   if (IME.on) paint(tx); else if (document.activeElement!==tx) tx.textContent=spacedOf(state.pages[state.cur]);
 }
+// a의 i번 글자 뒤 경계가 b의 몇째 글자 뒤 경계에 해당하는지. 경계 한쪽 글자만 맞아도 그 쪽으로 찾는다(글자를 고친 자리 옆 띄어쓰기도 잡으려고)
+function bmapOf(m,i,nb){ if (m[i]>=0 && m[i]<nb-1) return m[i]; if (i+1<m.length && m[i+1]>0) return m[i+1]-1; return -1; }
+function spFixCount(P){
+  if (!P.spAuto) return 0;
+  const seq=t=>{ const N=[], F=[]; for (const g of toksOf(t)){ if (isWS(g)){ if (N.length) F[N.length-1]=1; } else { N.push(g); F.push(0); } } return {N,F}; };
+  const a=seq(P.spAuto), b=seq(spacedOf(P)), m=alignG(a.N,b.N), seen=new Set();
+  for (let i=0;i<a.N.length-1;i++){ const j=bmapOf(m,i,b.N.length); if (j<0 || seen.has(j)) continue; seen.add(j); if (!!a.F[i]!==!!b.F[j]) seen.add('d'+j); }
+  return [...seen].filter(x=>typeof x==='string').length;
+}
 function spStatus(P){
   const box=document.querySelector('#spBody .spaced'); if (!box) return;
-  box.querySelector('.spst').textContent = P.spBusy ? '띄어 쓰는 중…' : P.spErr ? '띄어쓰기 모델을 불러오지 못했어요' : P.spDone ? '' : '아직 띄어 쓰지 않았어요';
+  if (P.spDone && P.spAuto==null) P.spAuto=spacedOf(P);   // 전에 저장한 결과·예시 면: 지금 띄어쓰기를 자동 결과로 본다
+  const nf=P.spDone && !P.spBusy ? spFixCount(P) : 0;
+  box.querySelector('.spst').textContent = P.spBusy ? '띄어 쓰는 중…' : P.spErr ? '띄어쓰기 모델을 불러오지 못했어요' : P.spDone ? (nf?`띄어쓰기 고친 곳 ${nf}군데`:'') : '아직 띄어 쓰지 않았어요';
+  const ck=box.querySelector('.spChk input'); if (ck) ck.checked=!!P.spChecked;
   box.querySelector('.spRe').textContent = P.spDone ? '다시 띄어쓰기' : '자동 띄어쓰기';
   box.querySelector('.spRe').disabled = !!P.spBusy;
 }
@@ -1371,11 +1386,13 @@ function spacedSection(P){
   box.innerHTML=`<div class="sph"><h3>띄어쓴 글</h3><small class="spst"></small><span class="sp"></span><button type="button" class="spRe" title="이 면을 처음부터 다시 자동으로 띄어 씁니다. 손으로 고친 띄어쓰기는 없어져요">자동 띄어쓰기</button><button type="button" class="spCopy">복사</button></div>`+
     `<p class="sphelp">판독문과 이어져 있어요. 판독문을 고치면 여기도, 여기를 고치면 판독문도 같이 바뀌어요. 띄어쓰기는 여기서 띄우거나 붙여서 고치세요. 자동 띄어쓰기라 틀린 곳이 있을 수 있어요.</p>`+
     `<ol class="splines"><li data-k="sp"><span class="tx" spellcheck="false" aria-label="띄어쓴 글"></span></li></ol>`+
+    `<label class="spChk"><input type="checkbox"> 이 면 띄어쓰기를 다 확인했어요 <small>(학습용으로 보낼 때 띄어쓰기 학습 자료로 함께 갑니다)</small></label>`+
     `<div class="hjrow"><button type="button" class="primary hjGo" title="띄어쓴 글 전체(모든 면)를 새 창으로 넘겨 한자 병기를 제안받습니다">한자 자동 병기</button><small>새 창에서 열려요. 읽은 면 전체를 넘겨요.</small></div>`;
   const tx=box.querySelector('.tx'); bindLine(tx);
   box.querySelector('.spRe').onclick=()=>{ P.spErr=null; spAuto(P, true); };
   box.querySelector('.spCopy').onclick=()=>copyText(spacedOf(P), `${plab(P)} 띄어쓴 글을 복사했어요.`);
   box.querySelector('.hjGo').onclick=toHanja;
+  box.querySelector('.spChk input').onchange=e=>{ P.spChecked=e.target.checked; state.dirty=true; };
   setTimeout(()=>spStatus(P),0);
   return box;
 }
@@ -1407,7 +1424,22 @@ async function spaceRun(P){
   let s=0;
   ls.forEach(({L},li)=>{ const n=toksOf(snap[li]).length;   // 띄어 쓰는 동안 고친 행은 spEnsure가 다시 맞춘다
     L.sp=f.slice(s,s+Math.max(0,n-1)).map(x=>x?'1':'0').join(''); if (n) L.brk=!!f[s+n-1]; L.spT=snap[li]; s+=n; });
-  P.spDone=true; state.dirty=true;
+  P.spDone=true; P.spAuto=spacedOf(P); state.dirty=true;
+  if (P.spCarry){ spApplyCarry(P, P.spCarry); delete P.spCarry; }
+}
+// 다시 읽은 면에, 전에 사람이 고친 띄어쓰기(자동 결과와 다른 경계)만 옮겨 놓는다. 글자가 맞는 경계에서만
+function spApplyCarry(P, c){
+  const seq=t=>{ const N=[], F=[]; for (const g of toksOf(t)){ if (isWS(g)){ if (N.length) F[N.length-1]=1; } else { N.push(g); F.push(0); } } return {N,F}; };
+  const A=seq(c.auto), H=seq(c.cur), X=seq(spacedOf(P));
+  const mh=alignG(H.N, A.N), mx=alignG(H.N, X.N); let n=0;
+  for (let i=0;i<H.N.length-1;i++){
+    const a=bmapOf(mh,i,A.N.length), x=bmapOf(mx,i,X.N.length); if (a<0 || x<0) continue;
+    if (!!H.F[i]===!!A.F[a]) continue;   // 사람이 고치지 않은 경계
+    if (!!X.F[x]!==!!H.F[i]){ X.F[x]=H.F[i]; n++; }
+  }
+  if (!n) return;
+  let out=''; X.N.forEach((g,i)=>{ out+=g; if (X.F[i] && i<X.N.length-1) out+=' '; });
+  applySpaced(P, out); P.spCarried=n;
 }
 async function spAuto(P, again){
   if (P.spBusy) return;
@@ -1469,14 +1501,16 @@ function renderTrain(){
   if (DB || CFG.inbox){ let pages=0, lines=0; for (const d of SENT.values()){ pages++; lines+=(d.lines||[]).length; } $('trainCount').textContent = pages ? `${DB?'학습용으로 모은 면':'이번에 보낸 면'} ${pages}면, 행 ${lines}개` : ''; }
 }
 function b64(blob){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(',')[1]); r.onerror=rej; r.readAsDataURL(blob); }); }
-function trainLines(P){ return P.lines.map(l=>l.added?{orig:'',text:l.text,added:true}:l.removed?{orig:l.orig,text:'',removed:true}:{orig:l.orig,text:l.text}); }
+function trainLines(P){ return P.lines.map(l=>{ const o=l.added?{orig:'',text:l.text,added:true}:l.removed?{orig:l.orig,text:'',removed:true}:{orig:l.orig,text:l.text}; tyPrune(l); if (l.ty && !l.removed) o.ty=l.ty; if (P.spDone && !l.removed){ spEnsure(l); o.sp=l.sp; if (l.brk) o.brk=true; } return o; }); }
+// 띄어쓰기 학습 자료: 자동으로 띄운 글, 지금 띄어쓴 글(사람이 고쳤거나 확인한 것), 고친 수
+function trainSpace(P){ if (!P.spDone) return {}; return {spaced:spacedOf(P), spacedAuto:P.spAuto||'', spEdits:spFixCount(P), spChecked:!!P.spChecked}; }
 try { $('trainBy').value = localStorage.getItem('trainBy')||''; } catch(e){}
 $('trainBy').addEventListener('change',()=>{ try { localStorage.setItem('trainBy',$('trainBy').value.trim()); } catch(e){} });
 async function sendInbox(P){
   const btn=$('sendTrain'); btn.disabled=true; setMsg(`${plab(P)}을 학습용으로 보내는 중…`);
   try {
     const doc={src:state.name, commons:state.commons||'', page:P.no, side:P.side||'', W:P.W, H:P.H, t:P.t, bt:P.bt, cols:P.cols.map(c=>({a:c[0],c:c[1]})),
-      lines:trainLines(P), note:(P.note||'').slice(0,2000), model:runLabel(), lm:!!state.useLM, by:$('trainBy').value.trim().slice(0,40), at:new Date().toISOString(), from:location.host};
+      lines:trainLines(P), ...trainSpace(P), note:(P.note||'').slice(0,2000), model:runLabel(), lm:!!state.useLM, by:$('trainBy').value.trim().slice(0,40), at:new Date().toISOString(), from:location.host};
     const body=JSON.stringify(Object.assign({image: await b64(P.full)}, doc));
     const r=await fetch(CFG.inbox,{method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body});
     const j=await r.json();
@@ -1511,7 +1545,7 @@ async function sendTrain(){
     if (!image){ const r=await ASSETS.upload(P.full,{type:'image/jpeg'}); image=r.id; }
     P.imageId=image;
     const doc={src:state.name, page:P.no, side:P.side||'', W:P.W, H:P.H, t:P.t, bt:P.bt, cols:P.cols.map(c=>({a:c[0],c:c[1]})),
-      lines:trainLines(P), note:(P.note||'').slice(0,2000), image, model:runLabel(), lm:!!state.useLM, by:UID, at:new Date().toISOString()};
+      lines:trainLines(P), ...trainSpace(P), note:(P.note||'').slice(0,2000), image, model:runLabel(), lm:!!state.useLM, by:UID, at:new Date().toISOString()};
     await DB.collection('training').doc(key).set(doc);
     SENT.set(key, doc); renderPages();
     gc('학습용보내기'); setMsg(`${plab(P)}을 학습용으로 보냈습니다. 고친 행 ${doc.lines.filter(l=>l.removed||l.added||l.text!==l.orig).length}개.`);
@@ -1538,7 +1572,7 @@ $('copyAll').onclick=()=>copyText(allText(), '전체 판독문을 복사했습�
 // ---------- 읽은 결과 보관: 브라우저에 자동 저장, 같은 파일을 다시 넣으면 이어서 ----------
 function snapshot(){
   const pages=state.pages.filter(P=>!P.sample).map(P=>({no:P.no, side:P.side||'', split:P.split||null, srcW:P.srcW||P.W, W:P.W, H:P.H, t:P.t, bt:P.bt, cols:P.cols,
-    lines:P.lines.map(l=>{ const o={text:l.text, orig:l.orig}; if (l.removed) o.removed=true; if (l.added) o.added=true; tyPrune(l); if (l.ty) o.ty=l.ty; if (P.spDone){ spEnsure(l); o.sp=l.sp; if (l.brk) o.brk=true; } return o; }), conf:P.conf||[], status:P.status, note:P.note||'', reveal:!!P.reveal, flipped:!!P.flipped, spDone:!!P.spDone, ...(P.lost&&P.lost.length?{lost:P.lost}:{})}));
+    lines:P.lines.map(l=>{ const o={text:l.text, orig:l.orig}; if (l.removed) o.removed=true; if (l.added) o.added=true; tyPrune(l); if (l.ty) o.ty=l.ty; if (P.spDone){ spEnsure(l); o.sp=l.sp; if (l.brk) o.brk=true; } return o; }), conf:P.conf||[], status:P.status, note:P.note||'', reveal:!!P.reveal, flipped:!!P.flipped, spDone:!!P.spDone, ...(P.spAuto?{spAuto:P.spAuto}:{}), ...(P.spChecked?{spChecked:true}:{}), ...(P.lost&&P.lost.length?{lost:P.lost}:{})}));
   return {format:'bangakbon-ocr', version:1, src:state.name, model:runLabel(), made:new Date().toISOString(), fileKey:state.fileKey, pages};
 }
 const IDB={ db:null,

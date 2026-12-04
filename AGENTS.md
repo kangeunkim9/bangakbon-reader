@@ -15,6 +15,7 @@
   - 대량 판독: `bulk_ocr.py`
   - 성능 재기: `eval_set.py` (아래 '성능 재기')
   - 필사본 언어 모델 만들기: `build_lm_pilsa.py`
+  - 옛한글 익히기(ByT5 분야 적응 사전학습): 말뭉치 `build_oldkor_corpus.py`(KOHICO·AI허브·행자료·장서각, 검증 작품·시험용 제외) → 학습 `pretrain_byt5_oldkor.py`
   - 문맥 보고 한자 병기하기 시험(ByT5-small): `train_byt5_hanja.py`. 자료는 드라이브 `4_말뭉치_비공개/byt5_hanja/`(장서각·세종 전사에서 뽑음, 저장소에 넣지 않음)
   - 검증 작품의 원문이 정답을 다 덮는지 확인: `cover_check.py`, `cover_pending.py`
 

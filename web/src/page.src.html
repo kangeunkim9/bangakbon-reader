@@ -143,7 +143,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .splitdlg .acts{display:flex;flex-wrap:wrap;gap:8px}
 .notice{margin:10px 14px;padding:10px 12px;border-radius:var(--r);background:var(--warn-soft);color:var(--warn);font-size:.86rem}
 .foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.stepbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;background:var(--bg);margin:12px 0}
+.stepbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;background:var(--bg);margin:12px 0;position:sticky;bottom:max(8px,env(safe-area-inset-bottom,0px));z-index:5;box-shadow:0 2px 12px rgba(0,0,0,.12)}
 .stepbar p{margin:0;flex:1 1 280px;min-width:0}
 .stepbar .stepopts{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.9rem}
 .stepbar .stepbtns{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}

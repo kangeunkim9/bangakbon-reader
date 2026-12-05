@@ -328,7 +328,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     <p id="stepTxt"></p>
     <div class="stepopts">
       <label title="이 책에서 고친 면의 글을 판독기가 기억해, 다음 면을 읽을 때 같은 낱말을 더 잘 고르고 여러 번 똑같이 고친 글자는 미리 바꿔 둬요"><input type="checkbox" id="adaptOn" checked> 앞 면에서 고친 것 반영</label>
-      <label id="stepSendL" title="고친 면 사진과 판독문을 판독기 학습 자료로 보내요. 보낸 면은 다음 학습 때 판독 모델을 좋게 하는 데 쓰여요"><input type="checkbox" id="stepSend"> 넘어갈 때 이 면을 학습용으로 보내기</label>
+      <label id="stepSendL" title="고친 면 사진과 판독문을 판독기 학습 자료로 보내요. 보낸 면은 다음 학습 때 판독 모델을 좋게 하는 데 쓰여요"><input type="checkbox" id="stepSend" checked> 넘어갈 때 이 면을 학습용으로 보내기</label>
     </div>
     <div class="stepbtns">
       <button type="button" id="stepAll" title="남은 쪽을 모두 이어서 읽어요. 그동안에도 읽은 면은 고칠 수 있어요">남은 쪽 한꺼번에 읽기</button>
@@ -1666,7 +1666,7 @@ $('stepNext').onclick=stepNext;
 $('stepAll').onclick=stepAll;
 try { const m=localStorage.getItem('readMode'); if (m){ const r=document.querySelector(`input[name=mode][value="${m}"]`); if (r) r.checked=true; } } catch(e){}
 document.querySelectorAll('input[name=mode]').forEach(r=>r.addEventListener('change',()=>{ try { localStorage.setItem('readMode', readMode()); } catch(e){} }));
-try { $('adaptOn').checked = localStorage.getItem('adaptOn')!=='0'; $('stepSend').checked = localStorage.getItem('stepSend')==='1'; } catch(e){}
+try { $('adaptOn').checked = localStorage.getItem('adaptOn')!=='0'; $('stepSend').checked = localStorage.getItem('stepSend')!=='0'; } catch(e){}
 $('adaptOn').addEventListener('change',()=>{ try { localStorage.setItem('adaptOn', adaptOn()?'1':'0'); } catch(e){} renderStep(); });
 $('stepSend').addEventListener('change',()=>{ try { localStorage.setItem('stepSend', $('stepSend').checked?'1':'0'); } catch(e){} });
 

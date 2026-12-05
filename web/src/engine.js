@@ -381,6 +381,34 @@ KP.makeLM = function(js){
   }
   return {lmp, N};
 };
+// 이 책에서 사람이 고친 글로 만든 작은 빈도표(캐시 언어 모델)를 원래 언어 모델과 섞는다.
+// p = (1-λ)·원래 + λ·이 책. 이 책 글이 적을 때는 λ를 작게(글자 수 n에 따라 lamMax·n/(n+half)).
+// lines: 고친 판독문 행들, chars: 판독 모델의 자모 목록(이 목록에 없는 글자에서는 문맥을 끊는다)
+KP.cacheLM = function(base, lines, chars, lamMax=0.25, half=1500){
+  const N=base.N, V=chars.length, ok=new Set(chars), ctx=new Map(); let n=0;
+  const add=(h,c)=>{ let e=ctx.get(h); if (!e){ e=[0,0,new Map()]; ctx.set(h,e); } const v=e[2].get(c)||0; if (!v) e[1]++; e[2].set(c,v+1); e[0]++; };
+  for (const line of lines){
+    let seq='^'.repeat(N-1), st=N-1;   // 행 첫머리는 원래 언어 모델처럼 ^로 채운다
+    for (const c of (line||'').normalize('NFD')){
+      if (!ok.has(c)){ seq=''; st=0; continue; }   // 목록에 없는 글자(□, 띄어쓰기, 한자 등)에서 문맥을 끊는다
+      seq+=c; const i=seq.length-1; n++;
+      for (let h=0; h<=Math.min(N-1, i); h++) add(seq.slice(i-h,i), c);
+    }
+  }
+  if (!n) return base;
+  const lam=lamMax*n/(n+half), memo=new Map();
+  function pc(h,c){
+    const e=ctx.get(h);
+    if (h===''){ return e ? ((e[2].get(c)||0)+e[1]/V)/(e[0]+e[1]) : 1/V; }
+    const lo=pc(h.slice(1),c); return (!e) ? lo : ((e[2].get(c)||0)+e[1]*lo)/(e[0]+e[1]);
+  }
+  function lmp(h,c){
+    const key=h+'\u0001'+c; const hit=memo.get(key); if (hit!==undefined) return hit;
+    const v=(1-lam)*base.lmp(h,c)+lam*pc(h,c);
+    if (memo.size>500000) memo.clear(); memo.set(key,v); return v;
+  }
+  return {lmp, N, lam, n};
+};
 KP.beam = function(lp, T, C, chars, LM, alpha=0.3, beta=1.0, Bw=10){
   const thr=Math.log(1e-3), pad='^'.repeat(LM.N-1);
   let beams=new Map([['',[0.0,NEG]]]);

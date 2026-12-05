@@ -143,6 +143,10 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .splitdlg .acts{display:flex;flex-wrap:wrap;gap:8px}
 .notice{margin:10px 14px;padding:10px 12px;border-radius:var(--r);background:var(--warn-soft);color:var(--warn);font-size:.86rem}
 .foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.stepbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;background:var(--bg);margin:12px 0}
+.stepbar p{margin:0;flex:1 1 280px;min-width:0}
+.stepbar .stepopts{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.9rem}
+.stepbar .stepbtns{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 .foot .sp{flex:1}
 .foot small{color:var(--muted)}
 .oldk{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--surface)}
@@ -277,6 +281,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     </label>
     <div class="opts">
       <span class="field kind">판본<span class="seg"><label><input type="radio" name="kind" value="bang" checked>경판본</label><label><input type="radio" name="kind" value="wan">완판본</label><label><input type="radio" name="kind" value="pilsa">필사본</label></span></span>
+      <span class="field mode" title="한 면씩: 한 면을 읽고, 고친 뒤 '다음 면으로'를 누르면 다음 면으로 넘어가요. 다음 면은 뒤에서 미리 읽어 둬요">읽는 방식<span class="seg"><label><input type="radio" name="mode" value="step" checked>한 면씩</label><label><input type="radio" name="mode" value="all">한꺼번에</label></span></span>
       <label class="field">시작 쪽<input type="number" id="p0" min="1" value="1"></label>
       <label class="field">끝 쪽 (0 = 끝까지)<input type="number" id="p1" min="0" value="0"></label>
       <button class="primary" id="go" disabled>판독 시작</button>
@@ -317,6 +322,18 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
       <div id="textBody"></div>
     </div>
     <div class="panel" id="spPanel" hidden><div id="spBody"></div></div>
+  </section>
+
+  <section class="stepbar" id="stepbar" hidden aria-label="한 면씩 읽기">
+    <p id="stepTxt"></p>
+    <div class="stepopts">
+      <label title="이 책에서 고친 면의 글을 판독기가 기억해, 다음 면을 읽을 때 같은 낱말을 더 잘 고르고 여러 번 똑같이 고친 글자는 미리 바꿔 둬요"><input type="checkbox" id="adaptOn" checked> 앞 면에서 고친 것 반영</label>
+      <label id="stepSendL" title="고친 면 사진과 판독문을 판독기 학습 자료로 보내요. 보낸 면은 다음 학습 때 판독 모델을 좋게 하는 데 쓰여요"><input type="checkbox" id="stepSend"> 넘어갈 때 이 면을 학습용으로 보내기</label>
+    </div>
+    <div class="stepbtns">
+      <button type="button" id="stepAll" title="남은 쪽을 모두 이어서 읽어요. 그동안에도 읽은 면은 고칠 수 있어요">남은 쪽 한꺼번에 읽기</button>
+      <button type="button" class="primary" id="stepNext">이 면 다 고쳤어요, 다음 면으로</button>
+    </div>
   </section>
 
   <section class="foot">
@@ -517,10 +534,19 @@ function grayFromPdfImage(obj){
   else { const rb=Math.ceil(w/8); for (let y=0;y<h;y++) for (let x=0;x<w;x++) d[y*w+x]=(s[y*rb+(x>>3)]&(128>>(x&7)))?255:0; }
   return {w,h,d};
 }
+const isPDF = f => /\.pdf$/i.test(f.name) || f.type==='application/pdf';
+// 한 면씩 읽을 때 쪽마다 PDF를 다시 열지 않도록, 연 문서를 파일별로 하나 들고 있는다
+async function pdfDoc(file){
+  if (state.pdf && state.pdf.file===file) return state.pdf.doc;
+  const lib = await pdfjs();
+  const doc = await lib.getDocument({data: new Uint8Array(await file.arrayBuffer()), isOffscreenCanvasSupported:false}).promise;
+  if (state.pdf && state.pdf.doc!==doc){ try { state.pdf.doc.destroy(); } catch(e){} }
+  state.pdf = {file, doc}; return doc;
+}
 async function* pagesOf(file, a, b){
-  if (/\.pdf$/i.test(file.name) || file.type==='application/pdf'){
+  if (isPDF(file)){
     const lib = await pdfjs();
-    const doc = await lib.getDocument({data: new Uint8Array(await file.arrayBuffer()), isOffscreenCanvasSupported:false}).promise;
+    const doc = await pdfDoc(file);
     const last = b<=0 ? doc.numPages : Math.min(b, doc.numPages);
     state.total = last-Math.max(1,a)+1;
     for (let i=Math.max(1,a); i<=last; i++){
@@ -605,7 +631,7 @@ async function prepNotes(g, seg, eng, useLM, ab){
 async function noteRead(g,eng,useLM,ab,a,c,t,b){
   const p=KP.prepLine(g,a,c,t,b); const {y,T,C}=await eng.run(p.data,p.shape); const lp=KP.logSoftmax(y,T,C);
   let sm=0,nn=0; for (let t2=0;t2<T;t2++){ let m=-Infinity,kk=0; for (let c2=0;c2<C;c2++) if (lp[t2*C+c2]>m){ m=lp[t2*C+c2]; kk=c2; } if (kk){ sm+=Math.exp(m); nn++; } }
-  return {text: useLM ? KP.beam(lp,T,C,eng.cs,eng.LM,...ab) : KP.greedy(lp,T,C,eng.cs), conf:nn?sm/nn:0, n:nn};
+  return {text: useLM ? KP.beam(lp,T,C,eng.cs,eng.LMx||eng.LM,...ab) : KP.greedy(lp,T,C,eng.cs), conf:nn?sm/nn:0, n:nn};
 }
 async function readNotes(g, seg, k, eng, useLM, ab){
   const [x0,x1]=seg.cols[k], [y0,y1]=seg.rows[k], box=[x0,y0,x1,y1];
@@ -635,24 +661,33 @@ async function readNotes(g, seg, k, eng, useLM, ab){
   if ((y1-y0)-yy>0.4*seg.w0){ const M=await rd(x0,x1,y0+yy,y1); parts.push(M.text); cs+=M.conf*M.n; cn+=M.n; }
   return {text:parts.join(''), conf:cn?cs/cn:0};
 }
-async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판독'+(state.kind==='pilsa'?'_필사본':state.kind==='wan'?'_완판':''));
-  if (!state.file || state.running) return;
-  const useLM = only ? !!state.useLM : !!CFG.lm; if (!only){ state.runKind = state.kind; state.splitAt = {}; state.force = {}; }
+// opt: {a, b} 읽을 쪽 범위(없으면 시작·끝 쪽 칸), append 지금 면들 뒤에 이어 붙이기(한 면씩 읽기의 다음 면),
+//      step 한 면씩 읽기(행마다 판독 확률을 남겨 두고, 다음 면으로 넘어갈 때 앞 면에서 고친 것을 반영해 다시 풂)
+async function run(only, opt){ if (typeof only!=='number') only=0; opt=opt||{}; const app=!!opt.append;
+  if (!only && !app) gc('판독'+(state.kind==='pilsa'?'_필사본':state.kind==='wan'?'_완판':''));
+  if (!state.file || state.running) return false;
+  const useLM = (only||app) ? !!state.useLM : !!CFG.lm; if (!only && !app){ state.runKind = state.kind; state.splitAt = {}; state.force = {}; }
   let ins = -1;   // 한 쪽만 다시 읽을 때(두 면 나눈 곳을 고친 뒤) 그 쪽이 있던 자리
-  state.running=true; state.stop=false; $('go').disabled=true; $('stop').hidden=false; $('stop').disabled=false;
+  let ok = false, nBefore = state.pages.length;
+  state.running=true; state.stop=false; state.bg=app; $('go').disabled=true; $('stop').hidden=false; $('stop').disabled=false;
+  if (app) state.bgPrefix='다음 면 미리 읽는 중 · ';
   const prevPages = state.pages, prevName = state.name, runFile = state.file;
   // 다시 읽을 때 전에 고친 곳을 옮겨 붙일 옛 면: 한 쪽만 다시 읽으면 지금 면, '처음부터 다시'면 저장해 둔 결과
   const carryFrom = only ? prevPages.filter(p=>p.no===only) : (state.carry||[]);
+  if (!app && !only) state.step = opt.step ? state.step : null;
   const oldOf = P => carryFrom.find(q=>q.no===P.no && (q.side||'')===(P.side||''));
   let carried=0, carryLost=0;
   try {
     let eng = state.imp ? null : await loadEngine(useLM);   // 미리 판독한 결과만 띄울 때는 엔진을 받지 않는다
-    if (state.stop){ setMsg('판독을 멈췄습니다. 파일을 다시 고르고 판독 시작을 누르세요.'); return; }   // 엔진을 받는 동안 멈추기를 눌렀으면 읽지 않고 끝낸다
+    if (state.stop){ setMsg('판독을 멈췄습니다. 파일을 다시 고르고 판독 시작을 누르세요.'); return false; }   // 엔진을 받는 동안 멈추기를 눌렀으면 읽지 않고 끝낸다
     if (only){ ins = state.pages.findIndex(p=>p.no===only); if (ins<0) ins=state.pages.length; state.pages = state.pages.filter(p=>p.no!==only); }
-    else { state.pages=[]; state.name=state.file.srcName||state.file.name.replace(/\.[^.]+$/,''); state.fileKey=fnv(state.file.name+'|'+state.file.size); state.cur=0; state.useLM=useLM; }
+    else if (!app){ state.pages=[]; state.name=state.file.srcName||state.file.name.replace(/\.[^.]+$/,''); state.fileKey=fnv(state.file.name+'|'+state.file.size); state.cur=0; state.useLM=useLM; }
     renderPages();
-    const nBefore = state.pages.length;
-    const a=only||+$('p0').value||1, b=only||+$('p1').value||0; let done=0, lineMs=[], t0=performance.now(); const pend=[];
+    nBefore = state.pages.length;
+    // 이 책에서 확인한(다음 면으로 넘긴) 면의 고친 글로 언어 모델을 이 책에 맞춘다
+    if (eng && useLM) eng.LMx = bookLM(eng, only ? state.pages.filter(p=>p.no===only) : []);
+    const keepLP = !opt.noLP && !!(opt.step || app || (state.step && only));   // 남은 쪽 한꺼번에 읽기는 메모리를 아끼려 남기지 않는다
+    const a=only||opt.a||+$('p0').value||1, b=only||opt.b||+$('p1').value||0; let done=0, lineMs=[], t0=performance.now(); const pend=[];
     for await (let [no,g,side,iq,meta] of halves(pagesOf(state.file,a,b))){
       const ow = g.w; g = KP.normWidth(g); const lab = no+'쪽'+(side?' '+side:'');
       if (state.stop) break;
@@ -660,12 +695,12 @@ async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판
         if (iq.flipped) g = KP.flipH(g);
         const sc=g.w/(iq.W||g.w);
         const P = {no: state.file.srcPage||no, side, ...meta, W:g.w, H:g.h, t:Math.round(iq.t*sc), bt:Math.round(iq.bt*sc), cols:(iq.cols||[]).map(([x0,x1])=>[Math.round(x0*sc),Math.round(x1*sc)]),
-          lines:(iq.lines||[]).map(t=>typeof t==='string' ? {text:t, orig:t} : {...t}), conf:iq.conf||[], status:iq.status||'ok', note:iq.note||'', reveal:!!iq.reveal, flipped:!!iq.flipped, spDone:!!iq.spDone, ...(iq.spAuto?{spAuto:iq.spAuto}:{}), ...(iq.spChecked===false?{spChecked:false}:{}), ...(iq.lost?{lost:iq.lost}:{}), url: await previewURL(g), full: await fullJPEG(g)};
+          lines:(iq.lines||[]).map(t=>typeof t==='string' ? {text:t, orig:t} : {...t}), conf:iq.conf||[], status:iq.status||'ok', note:iq.note||'', reveal:!!iq.reveal, flipped:!!iq.flipped, spDone:!!iq.spDone, ...(iq.spAuto?{spAuto:iq.spAuto}:{}), ...(iq.spChecked===false?{spChecked:false}:{}), ...(iq.lost?{lost:iq.lost}:{}), ...(iq.checked?{checked:true}:{}), url: await previewURL(g), full: await fullJPEG(g)};
           if (!(iq.lines||[]).some(t=>typeof t==='object' && t.removed)) markEdgeJunk(P);
         state.pages.push(P); if (state.pages.length===1) state.cur=0;
         done++; setMsg(`${lab} 불러옴 (${state.imp.resumed?'저장해 둔 결과':'미리 판독한 결과'})`); setBar(done/(state.total||1)); renderPages(); if (state.cur===state.pages.length-1) renderCurrent(); await idle(); continue;
       }
-      if (!eng) eng = await loadEngine(useLM);
+      if (!eng){ eng = await loadEngine(useLM); if (useLM) eng.LMx = bookLM(eng, []); }
       // 표지·빈 면은 행을 나눠 읽기 전에 걸러 바로 넘어간다: 먹이 거의 없거나(빈 면), 필사본 행 찾기 모델이 본문 행을 거의 못 찾으면(표지·빈 면)
       let skipped = '';
       if (!(state.force && state.force[state.file.srcPage||no])){
@@ -679,26 +714,27 @@ async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판
       else { try { seg = KP.segment(g); } catch(e){ seg = {t:0,bt:g.h,cols:[]}; } }
       const P = {no: state.file.srcPage||no, side, ...meta, W:g.w, H:g.h, t:seg.t, bt:seg.bt, cols:seg.cols, lines:[], status:'ok', small: ow<700, url: await previewURL(g), full: await fullJPEG(g)};
       delete P.lboxes; if (seg.rows) P.rows=seg.rows; if (skipped) P.skipped=skipped;
-      state.pages.push(P); const idx=state.pages.length-1;
+      state.pages.push(P); const idx=state.pages.length-1; if (app) P._bg=true;
       if (seg.cols.length<6){ P.status='empty'; P.cols=[]; }
       else {
-        if (idx===0 || state.cur===idx-1){ state.cur=idx; }
+        if (idx===0 || (!opt.step && !app && state.cur===idx-1)){ state.cur=idx; }
         // 행 그림을 만들어 여러 판독기(워커)에 나눠 맡긴다. 처음 6행을 먼저 읽어 표지·빈 면이면 그만 읽는다
         let n=seg.cols.length, res=new Array(n); let got=0;
         if (seg.rows && state.runKind==='pilsa'){ try { g=await prepNotes(g,seg,eng,useLM,(CFG.lmAB||{})[state.runKind]||[]); } catch(e){ console.warn('협주 훑기 실패', e); } }
         const one=async(k)=>{
           const p=prepCol(g,seg,k);
           const tl=performance.now(); const {y,T,C}=await eng.run(p.data,p.shape); lineMs.push((performance.now()-tl)/eng.par);
-          const lp=KP.logSoftmax(y,T,C); const ab = (CFG.lmAB||{})[state.runKind] || []; let text = useLM ? KP.beam(lp,T,C,eng.cs,eng.LM,...ab) : KP.greedy(lp,T,C,eng.cs);
+          const lp=KP.logSoftmax(y,T,C); const ab = (CFG.lmAB||{})[state.runKind] || []; let text = useLM ? KP.beam(lp,T,C,eng.cs,eng.LMx||eng.LM,...ab) : KP.greedy(lp,T,C,eng.cs);
           let sm=0, nn=0; for (let t=0;t<T;t++){ let m=-Infinity, kk=0; for (let c=0;c<C;c++) if (lp[t*C+c]>m){ m=lp[t*C+c]; kk=c; } if (kk){ sm+=Math.exp(m); nn++; } }
           let conf=nn?sm/nn:0;
-          if (seg.rows && state.runKind==='pilsa'){ const r=await readNotes(g,seg,k,eng,useLM,ab); if (r){ text=r.text; conf=r.conf; } }
-          res[k]={text, conf}; got++;
+          let keep = keepLP && useLM;
+          if (seg.rows && state.runKind==='pilsa'){ const r=await readNotes(g,seg,k,eng,useLM,ab); if (r){ text=r.text; conf=r.conf; keep=false; } }
+          res[k]={text, conf, lp: keep ? {lp,T,C} : null}; got++;
           const per = median(lineMs)/1000, remainPages = Math.max(0,(state.total||1)-done-1);
           setMsg(`${lab} ${got}/${n}행 판독 중 · 남은 시간 약 ${fmtTime(per*((n-got)+remainPages*n))} · ${eng.label||''}로 읽는 중`);
           setBar((done + got/n)/(state.total||1));
           // 앞에서부터 이어진 행까지만 화면에 넣는다
-          let changed=false; while (P.lines.length<n && res[P.lines.length]){ const r=res[P.lines.length]; P.lines.push({text:r.text, orig:r.text}); (P.conf=P.conf||[]).push(r.conf); changed=true; }
+          let changed=false; while (P.lines.length<n && res[P.lines.length]){ const r=res[P.lines.length]; const L={text:r.text, orig:r.text}; if (r.lp) L._lp=r.lp; P.lines.push(L); (P.conf=P.conf||[]).push(r.conf); changed=true; }
           if (changed && state.cur===idx) renderCurrent(true);
         };
         // runAll: 행들을 워커 수만큼 동시에 맡긴다. started는 마지막 행까지 다 맡겼을 때, all은 다 읽었을 때 풀린다
@@ -739,24 +775,34 @@ async function run(only){ if (typeof only!=='number') only=0; if (!only) gc('판
         const old=oldOf(P); if (old){ const r=carryEdits(old,P); carried+=r.moved; carryLost+=r.lost.length; }
         const avgConf = P.conf && P.conf.length ? P.conf.reduce((u,v)=>u+v,0)/P.conf.length : 1;
         if (P.lines.length && (median(P.lines.map(l=>KP.graphemes(l.text)))<8 || avgConf<0.55)) P.status='nomatch';
-        done++; state.dirty=true; renderPages(); if (state.cur===idx) renderCurrent();
+        delete P._bg; done++; state.dirty=true; renderPages(); if (state.cur===idx) renderCurrent();
         };
         pend.push(rest.all.then(fin));
         continue;
       }
-      done++; state.dirty=true; renderPages(); if (state.cur===idx) renderCurrent();
+      delete P._bg; done++; state.dirty=true; renderPages(); if (state.cur===idx) renderCurrent();
     }
     await Promise.all(pend);
     if (only){ const got=state.pages.splice(nBefore); state.pages.splice(ins,0,...got); state.cur=ins; state.dirty=true; }
+    if (app && state.stop) state.pages.splice(nBefore);   // 미리 읽다 멈췄으면 반쯤 읽은 면은 버린다(다음에 다시 읽음)
     const nOK = state.pages.filter(p=>p.status==='ok').length;
-    if (!only) state.carry=null;
-    setMsg(`${state.stop?'멈춤. ':''}${state.pages.length}쪽 가운데 본문 ${nOK}면 판독 완료 (${fmtTime((performance.now()-t0)/1000)}).`+(carried||carryLost ? ` 전에 고친 곳 ${carried}군데를 옮겨 붙였어요${carryLost?`, ${carryLost}군데는 자리를 못 찾아 면마다 남겨 뒀어요`:''}.` : ' 판독문을 고친 뒤 저장하세요.'));
-    setBar(1); renderAll();
+    if (!only && !opt.step && !app) state.carry=null;
+    state.bgPrefix='';
+    const took=fmtTime((performance.now()-t0)/1000), carryTxt = carried||carryLost ? ` 전에 고친 곳 ${carried}군데를 옮겨 붙였어요${carryLost?`, ${carryLost}군데는 자리를 못 찾아 면마다 남겨 뒀어요`:''}.` : '';
+    if (app) setMsg(state.stop ? '다음 면 미리 읽기를 멈췄어요.' : `다음 면(${a}쪽)을 미리 읽어 뒀어요 (${took}).`+carryTxt);
+    else if (opt.step && !state.stop) setMsg(`${a===b?a+'쪽':a+'~'+b+'쪽'} 판독 완료 (${took}). 판독문과 띄어쓰기를 고친 뒤 아래 '다음 면으로'를 누르세요. 다음 면은 뒤에서 미리 읽어 둘게요.`+carryTxt);
+    else setMsg(`${state.stop?'멈춤. ':''}${state.pages.length}쪽 가운데 본문 ${nOK}면 판독 완료 (${took}).`+(carryTxt || ' 판독문을 고친 뒤 저장하세요.'));
+    if (!app) setBar(1);
+    if (app){ renderPages(); renderEditInfo(); } else renderAll();
+    ok = !state.stop;
   } catch(e){
-    console.error(e); setMsg('판독하지 못했습니다: '+(e.message||e)+' 파일이 PDF·JPG·PNG인지 확인하고 다시 시도하세요.', true);
+    console.error(e); state.bgPrefix=''; setMsg((app?'다음 면을 미리 읽지 못했습니다: ':'판독하지 못했습니다: ')+(e.message||e)+' 파일이 PDF·JPG·PNG인지 확인하고 다시 시도하세요.', true);
+    if (app) state.pages.splice(nBefore);
     if (!state.pages.length){ state.pages=prevPages; state.name=prevName; renderAll(); }
-  } finally { state.running=false; $('go').disabled=!state.file; $('stop').hidden=true; renderTrain();
+  } finally { state.running=false; state.bg=false; state.bgPrefix=''; if (state.eng) state.eng.LMx=null; state.pages.forEach(p=>delete p._bg);
+    $('go').disabled=!state.file; $('stop').hidden=true; renderTrain(); renderStep();
     if (state.file!==runFile) setMsg(`읽던 파일을 멈췄습니다. 새로 고른 ${state.file.name}은 판독 시작을 누르면 읽습니다.`); }
+  return ok;
 }
 const idle = ()=>new Promise(r=>setTimeout(r,0));
 // 두 면 나눈 곳 고치기: 펼친 사진 위에 세로선을 끌어 옮기고, 그 쪽을 다시 읽는다
@@ -827,7 +873,7 @@ async function* halves(gen){ for await (const [no,g] of gen){
 function cropX(g,x0,x1){ x0=Math.max(0,x0); x1=Math.min(g.w,x1); const w=x1-x0, d=new Uint8Array(w*g.h); for (let y=0;y<g.h;y++) d.set(g.d.subarray(y*g.w+x0, y*g.w+x1), y*w); return {w, h:g.h, d}; }
 function plab(P){ return P.no+'쪽'+(P.side?' '+P.side:''); }
 function fmtTime(s){ s=Math.max(1,Math.round(s)); return s<60 ? s+'초' : Math.floor(s/60)+'분 '+(s%60)+'초'; }
-function setMsg(t,err){ const m=$('msg'); m.textContent=t; m.classList.toggle('err',!!err); }
+function setMsg(t,err){ const m=$('msg'); m.textContent=(state.bgPrefix&&!err?state.bgPrefix:'')+t; m.classList.toggle('err',!!err); }
 function setBar(f){ $('barI').style.width=(Math.max(0,Math.min(1,f))*100).toFixed(1)+'%'; }
 
 // ---------- 화면 ----------
@@ -837,7 +883,7 @@ function renderPages(){
   if (state.pages.length<2){ nav.hidden=true; return; } nav.hidden=false;
   state.pages.forEach((p,i)=>{
     const b=document.createElement('button'); b.type='button';
-    b.innerHTML=`${plab(p)} <span class="n">${p.status==='ok'?p.lines.length+'행':p.status==='nomatch'?'표지·빈 면?':p.skipped?'표지·빈 면':'본문 없음'}</span>${sentDoc(p)?'<span class="s">보냄</span>':''}`;
+    b.innerHTML=`${plab(p)} <span class="n">${p.status==='ok'?p.lines.length+'행':p.status==='nomatch'?'표지·빈 면?':p.skipped?'표지·빈 면':'본문 없음'}</span>${p.checked?'<span class="s" title="고친 뒤 다음 면으로 넘긴 면">확인</span>':''}${sentDoc(p)?'<span class="s">보냄</span>':''}`;
     if (p.status!=='ok') b.classList.add('empty');
     b.setAttribute('aria-current', i===state.cur?'true':'false');
     b.onclick=()=>{ state.cur=i; renderPages(); renderCurrent(); };
@@ -887,6 +933,14 @@ function renderCurrent(partial){
       ((P.lost&&P.lost.length)?` 자리를 찾지 못한 고침 ${P.lost.length}군데는 아래에 남겨 뒀어요. 판본을 보고 직접 고쳐 주세요.<ul>${P.lost.map(x=>`<li>전 ${x.line}행 ${esc(x.ctx||'')}: <del>${esc(x.from||'')}</del> → <ins>${esc(x.to||'')}</ins></li>`).join('')}</ul>`:'')+
       ' <button type="button" class="carryOk">확인, 알림 닫기</button>';
     d.querySelector('.carryOk').onclick=()=>{ delete P.carried; delete P.lost; state.dirty=true; renderCurrent(); };
+    body.appendChild(d);
+  }
+  if (P.adapted && (P.adapted.redo || P.adapted.memo)){
+    const A=P.adapted, d=document.createElement('div'); d.className='notice';
+    d.innerHTML=`앞 면에서 고친 것을 반영했어요.${A.redo?` 이 책에서 고친 글에 맞춰 다시 풀어서 ${A.redo}행이 바뀌었어요.`:''}${A.memo?` 앞 면에서 여러 번 똑같이 고친 글자 ${A.memo}군데를 미리 바꿨어요(고친 행처럼 색이 달라요).`:''} `+
+      (A.memo?'<button type="button" class="memoUndo">미리 바꾼 것 되돌리기</button> ':'')+'<button type="button" class="memoOk">알림 닫기</button>';
+    const u=d.querySelector('.memoUndo'); if (u) u.onclick=()=>{ P.lines.forEach(L=>{ if (L.memoTo!=null && L.text===L.memoTo) L.text=L.orig; delete L.memoTo; }); A.memo=0; state.dirty=true; renderCurrent(); renderEditInfo(); };
+    d.querySelector('.memoOk').onclick=()=>{ delete P.adapted; renderCurrent(); };
     body.appendChild(d);
   }
   $('cmpBtn').setAttribute('aria-pressed', state.cmp?'true':'false'); $('cmpBtn').textContent = state.cmp ? '대조 끄고 고치기' : '고친 곳 대조';
@@ -1485,6 +1539,137 @@ $('spaceSave').onclick=async()=>{
   if (downloads){ try { await downloads.save({filename:fn, data}); setMsg('저장했어요.'); } catch(e){ setMsg('저장하지 못했어요. 복사를 쓰세요.', true); } return; }
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([data],{type:'text/plain;charset=utf-8'})); a.download=fn; document.body.appendChild(a); a.click(); a.remove(); setMsg('저장했어요.');
 };
+// ---------- 한 면씩 읽기 ----------
+// PDF를 한 면(한 쪽)씩 읽는다. 지금 면을 고치는 동안 다음 면을 뒤에서 미리 읽어 두고, '다음 면으로'를 누르면
+// 그때까지 확인한 면의 고친 글을 반영해 다음 면을 다시 풀어(판독 확률은 남겨 둔 것을 씀) 보여 준다.
+// 반영은 두 가지: ① 이 책에서 고친 글로 만든 빈도표를 언어 모델에 섞기(KP.cacheLM) ② 여러 번 똑같이 고친 글자를 미리 바꾸기
+const readMode=()=>{ const r=document.querySelector('input[name=mode]:checked'); return r ? r.value : 'step'; };
+const adaptOn=()=>$('adaptOn').checked;
+// 반영에 쓰는 면: 다음 면으로 넘기며 확인했거나 학습용으로 보낸 면
+function adaptSrc(excl){ return state.pages.filter(P=>!P.sample && P.status==='ok' && (P.checked || sentDoc(P)) && !(excl||[]).includes(P)); }
+function bookLM(eng, excl){
+  if (!eng || !eng.LM || !adaptOn()) return null;
+  const lines=adaptSrc(excl).flatMap(P=>live(P).map(l=>l.text));
+  if (!lines.length) return null;
+  const L=KP.cacheLM(eng.LM, lines, eng.cs); return L===eng.LM ? null : L;
+}
+// 여러 번 똑같이 고친 글자: 판독기가 '가'로 읽은 것을 '나'로 고친 일이 2번 이상이고, 확인한 면에서 판독기가 '가'로 읽은 곳의
+// 75% 이상(한 글자짜리는 3번 이상, 90% 이상)을 그렇게 고쳤으면 다음 면에서도 미리 바꾼다
+function memoRules(excl){
+  const src=adaptSrc(excl), fix=new Map();
+  for (const P of src) for (const L of P.lines){ if (L.removed || L.added) continue; for (const h of fixList(L)){ if (!h.from || /\s/.test(h.from+h.to)) continue; const k=h.from+'\u0001'+h.to; fix.set(k,(fix.get(k)||0)+1); } }
+  const best=new Map(); for (const [k,n] of fix){ const [f,t]=k.split('\u0001'); const b=best.get(f); if (!b || n>b.n) best.set(f,{to:t,n}); }
+  const origs=src.flatMap(P=>P.lines.filter(L=>!L.removed && !L.added).map(L=>toksOf(L.orig||'')));
+  const count=ft=>{ let c=0; for (const o of origs) for (let i=0;i+ft.length<=o.length;i++){ let m=true; for (let j=0;j<ft.length;j++) if (o[i+j]!==ft[j]){ m=false; break; } if (m){ c++; i+=ft.length-1; } } return c; };
+  const out=[];
+  for (const [f,{to,n}] of best){ if (n<2) continue; const ft=toksOf(f), seen=Math.max(n, count(ft)); const one=ft.length===1;
+    if ((one && (n<3 || n/seen<0.9)) || n/seen<0.75) continue; out.push({ft, tt:toksOf(to), from:f, to, n, seen}); }
+  return out.sort((x,y)=>y.ft.length-x.ft.length);
+}
+function applyMemo(P, rules){
+  if (!rules.length) return 0; let n=0;
+  for (const L of P.lines){
+    if (L.removed || L.added || L.text!==L.orig) continue;
+    const o=toksOf(L.orig||''), out=[]; let c=0;
+    for (let i=0;i<o.length;){ const r=rules.find(r=>r.ft.every((g,j)=>o[i+j]===g)); if (r){ out.push(...r.tt); i+=r.ft.length; c++; } else out.push(o[i++]); }
+    if (c){ L.text=out.join(''); L.memoTo=L.text; n+=c; }
+  }
+  return n;
+}
+// 확인하지 않았고 손대지 않은 면을, 앞 면에서 고친 것을 반영해 다시 푼다
+function adaptPage(P){
+  if (!P) return;
+  const drop=()=>P.lines.forEach(L=>delete L._lp);
+  if (!adaptOn() || P.sample || P.status!=='ok' || P.checked || P.spBusy || P._bg){ drop(); return; }
+  const memoOnly=L=>L.memoTo!=null && L.text===L.memoTo;
+  if (P.lines.some(L=>lchg(L) && !memoOnly(L)) || (P.spDone && spFixCount(P)>0)){ drop(); return; }
+  P.lines.forEach(L=>{ if (memoOnly(L)) L.text=L.orig; delete L.memoTo; });
+  const eng=state.eng; let redo=0, lam=0;
+  if (eng && eng.LM && state.useLM && P.lines.some(L=>L._lp)){
+    const LMx=bookLM(eng,[P]);
+    if (LMx){ lam=LMx.lam; const ab=(CFG.lmAB||{})[state.runKind]||[];
+      for (const L of P.lines){ if (!L._lp || L.removed) continue; const {lp,T,C}=L._lp; const t=KP.beam(lp,T,C,eng.cs,LMx,...ab); if (t!==L.orig){ L.text=L.orig=t; redo++; } } }
+  }
+  drop();
+  const memo=applyMemo(P, memoRules([P]));
+  if (redo || memo){
+    if (P.spDone){ P.spDone=false; delete P.spAuto; delete P.spChecked; delete P.spCarry; P.lines.forEach(L=>{ delete L.sp; delete L.spT; delete L.brk; }); }
+    P.adapted={redo, memo}; state.dirty=true;
+  }
+}
+function trainable(P){ return P && !P.sample && P.status!=='empty' && !(P.status==='nomatch' && !P.reveal) && P.lines.length && ((DB && ASSETS) || CFG.inbox); }
+async function startRun(){
+  if (!state.file || state.running) return;
+  if (readMode()!=='step' || !isPDF(state.file) || state.file.srcPage){ state.step=null; return run(); }
+  let n; try { setMsg('PDF 여는 중…'); n=(await pdfDoc(state.file)).numPages; } catch(e){ state.step=null; return run(); }
+  const a=Math.max(1,+$('p0').value||1), b0=+$('p1').value||0, last=b0>0?Math.min(b0,n):n;
+  if (a>=last){ state.step=null; return run(); }
+  let end=a;   // 저장해 둔 결과를 이어서 할 때는 저장된 쪽까지 한 번에 불러온다
+  if (state.imp && state.imp.pages && state.imp.pages.length){ const mx=Math.max(...state.imp.pages.map(q=>q.no)); if (mx>a) end=Math.min(last,mx); }
+  const S=state.step={next:end+1, last, want:false};
+  const ok=await run(0,{step:true, a, b:end});
+  if (state.step!==S) return;
+  if (!ok){ renderStep(); return; }
+  if (end>a){ const i=state.pages.findIndex(p=>!p.checked && p.status==='ok'); if (i>=0 && i!==state.cur){ state.cur=i; renderAll(); } }
+  renderStep(); stepPrefetch();
+}
+async function stepPrefetch(){
+  const S=state.step; if (!S || state.running || S.next>S.last) return;
+  if (!S.want && state.cur < state.pages.length-1) return;   // 앞에 읽어 둔 면이 있으면 그 면으로 넘어갈 때 읽는다
+  const no=S.next, before=state.pages.length;
+  const ok=await run(0,{append:true, a:no, b:no});
+  if (state.step!==S) return;
+  if (!ok){ S.want=false; renderStep(); return; }
+  S.next=no+1;
+  if (S.want && state.pages.length>before){ S.want=false; state.cur=before; adaptPage(state.pages[before]); renderAll(); benchTop(); }
+  renderStep();
+  if (state.cur===state.pages.length-1) stepPrefetch();
+}
+function benchTop(){ const b=$('bench'); if (b && b.getBoundingClientRect().top<0) b.scrollIntoView({block:'start'}); }
+async function stepNext(){
+  const S=state.step, P=state.pages[state.cur]; if (!S || !P) return;
+  P.checked=true; state.dirty=true; P.lines.forEach(L=>delete L._lp);
+  if ($('stepSend').checked && !$('stepSendL').hidden && trainable(P) && !isValBook()){
+    const d=sentDoc(P); if (!d || JSON.stringify(d.lines)!==JSON.stringify(trainLines(P))) sendTrain();
+  }
+  if (state.cur < state.pages.length-1){
+    state.cur++; const Q=state.pages[state.cur];
+    if (Q.lines.some(L=>L._lp)){ setMsg(`${plab(Q)}을 앞 면에서 고친 것에 맞춰 다시 푸는 중…`); await idle(); }
+    adaptPage(Q); renderAll(); benchTop();
+    const A=Q.adapted; if (A && (A.redo||A.memo)) setMsg(`${plab(Q)}: 앞 면에서 고친 것을 반영했어요.`+(A.redo?` 다시 풀어서 바뀐 행 ${A.redo}개.`:'')+(A.memo?` 여러 번 똑같이 고친 글자 ${A.memo}군데를 미리 바꿨어요.`:''));
+    else setMsg(`${plab(Q)}입니다. 고친 뒤 '다음 면으로'를 누르세요.`);
+    stepPrefetch();
+  } else if (S.next<=S.last){
+    S.want=true; renderPages(); renderStep();
+    if (state.running) setMsg('다음 면을 아직 읽고 있어요. 다 읽으면 바로 넘어갈게요.'); else stepPrefetch();
+  } else { renderPages(); renderStep(); setMsg('마지막 면까지 확인했어요. 아래에서 전체 판독문이나 결과 파일(.json)을 저장하세요.'); }
+}
+function stepAll(){
+  const S=state.step; if (!S || state.running || S.next>S.last) return;
+  const from=S.next; S.want=false;
+  run(0,{append:true, a:from, b:S.last, noLP:true}).then(ok=>{ if (state.step!==S) return; if (ok) S.next=S.last+1; renderStep(); });
+}
+function renderStep(){
+  const S=state.step, bar=$('stepbar'), P=state.pages[state.cur];
+  if (!S || !P || P.sample){ bar.hidden=true; return; }
+  bar.hidden=false;
+  const ahead=state.pages.length-1-state.cur, reading=state.running && state.bg, end=S.next>S.last && ahead===0 && !reading;
+  const nSrc=adaptSrc().length;
+  $('stepTxt').textContent=`${plab(P)}${P.checked?'(확인함)':''} · ${S.last}쪽까지. `+
+    (S.want ? '다음 면을 읽는 중이에요. 다 읽으면 바로 넘어갈게요.' : reading ? '다음 면을 뒤에서 미리 읽고 있어요.' : ahead ? `다음 면(${plab(state.pages[state.cur+1])})은 읽어 뒀어요.` : end ? '마지막 면이에요.' : '')+
+    (adaptOn() && nSrc ? ` 확인한 면 ${nSrc}개의 고친 글을 다음 면에 반영해요.` : '');
+  const nb=$('stepNext'); nb.textContent = end ? '이 면 다 고쳤어요' : '이 면 다 고쳤어요, 다음 면으로'; nb.disabled=!!S.want || (end && P.checked);
+  $('stepAll').hidden = S.next>S.last; $('stepAll').disabled = !!state.running;
+  $('stepSendL').hidden = !((DB && ASSETS) || CFG.inbox) || isValBook();
+}
+$('stepNext').onclick=stepNext;
+$('stepAll').onclick=stepAll;
+try { const m=localStorage.getItem('readMode'); if (m){ const r=document.querySelector(`input[name=mode][value="${m}"]`); if (r) r.checked=true; } } catch(e){}
+document.querySelectorAll('input[name=mode]').forEach(r=>r.addEventListener('change',()=>{ try { localStorage.setItem('readMode', readMode()); } catch(e){} }));
+try { $('adaptOn').checked = localStorage.getItem('adaptOn')!=='0'; $('stepSend').checked = localStorage.getItem('stepSend')==='1'; } catch(e){}
+$('adaptOn').addEventListener('change',()=>{ try { localStorage.setItem('adaptOn', adaptOn()?'1':'0'); } catch(e){} renderStep(); });
+$('stepSend').addEventListener('change',()=>{ try { localStorage.setItem('stepSend', $('stepSend').checked?'1':'0'); } catch(e){} });
+
 // ---------- 학습용으로 보내기 ----------
 let DB=null, ASSETS=null, UID=null, SENT=new Map();
 function fnv(str){ let h=0x811c9dc5; for (const ch of str){ h^=ch.codePointAt(0); h=Math.imul(h,0x01000193)>>>0; } return h.toString(16).padStart(8,'0'); }
@@ -1493,7 +1678,7 @@ const sentDoc=(P)=>(!P.sample && state.fileKey) ? SENT.get(pageKey(P)) : null;
 function renderTrain(){
   const P=state.pages[state.cur], bar=$('trainbar');
   const can = (DB && ASSETS) || CFG.inbox;
-  const ok = can && P && !P.sample && P.status!=='empty' && !(P.status==='nomatch' && !P.reveal) && P.lines.length && !state.running;
+  const ok = can && P && !P.sample && P.status!=='empty' && !(P.status==='nomatch' && !P.reveal) && P.lines.length && !(state.running && (!state.bg || P._bg));
   $('trainBy').hidden = $('trainNote').hidden = !(CFG.github && ok);
   bar.hidden=!ok;
   if (ok){
@@ -1502,6 +1687,7 @@ function renderTrain(){
     $('trainHint').innerHTML = d ? `<span class="done">학습용으로 보냈습니다</span> (${new Date(d.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}, 고친 행 ${d.lines.filter(lchg).length}개). 더 고쳤다면 다시 보내 주세요.`
       : `모든 행을 확인한 뒤 보내 주세요. <b>고치지 않은 행도 맞는 것으로 학습</b>합니다. 읽을 수 없는 글자는 □, 반복 부호는 〃로 적어 주세요.${n?` 지금 고친 행 ${n}개.`:''}`;
   }
+  renderStep();
   if (DB || CFG.inbox){ let pages=0, lines=0; for (const d of SENT.values()){ pages++; lines+=(d.lines||[]).length; } $('trainCount').textContent = pages ? `${DB?'학습용으로 모은 면':'이번에 보낸 면'} ${pages}면, 행 ${lines}개` : ''; }
 }
 function b64(blob){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(',')[1]); r.onerror=rej; r.readAsDataURL(blob); }); }
@@ -1581,7 +1767,7 @@ $('copyAll').onclick=()=>copyText(allText(), '전체 판독문을 복사했습�
 // ---------- 읽은 결과 보관: 브라우저에 자동 저장, 같은 파일을 다시 넣으면 이어서 ----------
 function snapshot(){
   const pages=state.pages.filter(P=>!P.sample).map(P=>({no:P.no, side:P.side||'', split:P.split||null, srcW:P.srcW||P.W, W:P.W, H:P.H, t:P.t, bt:P.bt, cols:P.cols,
-    lines:P.lines.map(l=>{ const o={text:l.text, orig:l.orig}; if (l.removed) o.removed=true; if (l.added) o.added=true; tyPrune(l); if (l.ty) o.ty=l.ty; if (P.spDone){ spEnsure(l); o.sp=l.sp; if (l.brk) o.brk=true; } return o; }), conf:P.conf||[], status:P.status, note:P.note||'', reveal:!!P.reveal, flipped:!!P.flipped, spDone:!!P.spDone, ...(P.spAuto?{spAuto:P.spAuto}:{}), ...(P.spChecked===false?{spChecked:false}:{}), ...(P.lost&&P.lost.length?{lost:P.lost}:{})}));
+    lines:P.lines.map(l=>{ const o={text:l.text, orig:l.orig}; if (l.removed) o.removed=true; if (l.added) o.added=true; tyPrune(l); if (l.ty) o.ty=l.ty; if (P.spDone){ spEnsure(l); o.sp=l.sp; if (l.brk) o.brk=true; } return o; }), conf:P.conf||[], status:P.status, note:P.note||'', reveal:!!P.reveal, flipped:!!P.flipped, spDone:!!P.spDone, ...(P.spAuto?{spAuto:P.spAuto}:{}), ...(P.spChecked===false?{spChecked:false}:{}), ...(P.lost&&P.lost.length?{lost:P.lost}:{}), ...(P.checked?{checked:true}:{})}));
   return {format:'bangakbon-ocr', version:1, src:state.name, model:runLabel(), made:new Date().toISOString(), fileKey:state.fileKey, pages};
 }
 const IDB={ db:null,
@@ -1600,7 +1786,7 @@ async function offerResume(f){
   $('resumeTxt').textContent=`이 파일은 전에 ${n}면까지 읽었습니다(${new Date(d.made).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}, 고친 행 ${ed}개).`;
   state.resume=d; $('resume').hidden=false;
 }
-$('resumeGo').onclick=()=>{ if (!state.resume) return; state.imp={...state.resume, resumed:true}; $('resume').hidden=true; $('p0').value=1; $('p1').value=0; run(); };
+$('resumeGo').onclick=()=>{ if (!state.resume) return; state.imp={...state.resume, resumed:true}; $('resume').hidden=true; $('p0').value=1; $('p1').value=0; startRun(); };
 $('resumeNew').onclick=()=>{ state.carry=state.resume ? state.resume.pages : null; state.resume=null; state.imp=null; $('resume').hidden=true;
   setMsg('처음부터 다시 읽습니다. 판독 시작을 누르세요. 전에 고친 곳은 새 판독문 위에 옮겨 붙이고, 자리를 못 찾은 것은 면마다 남겨 둬요.'); };
 $('saveJson').onclick=async()=>{
@@ -1632,13 +1818,14 @@ async function pickFiles(fs){
   }
 }
 function pick(f){ if (!f) return; if (state.running && !f.srcPage){ state.stop=true; $('stop').disabled=true; }   // 읽는 중에 다른 파일을 고르면 읽던 것을 멈춘다
+  state.step=null; renderStep();
   if (!f.srcPage) state.commons=''; else state.imp=null; setTimeout(()=>{ if (!state.imp && !f.srcPage) offerResume(f); },0); state.file=f; $('fname').textContent=f.name+' · '+(f.size/1e6).toFixed(1)+'MB'; $('go').disabled=state.running; setMsg('준비됐습니다. 쪽 범위를 확인하고 판독 시작을 누르세요.'); }
 $('file').addEventListener('change',e=>pickFiles(e.target.files));
 const drop=$('drop');
 ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.remove('over'); }));
 drop.addEventListener('drop',e=>pickFiles(e.dataTransfer.files));
-$('go').onclick=run;
+$('go').onclick=()=>startRun();
 // ---------- 아무 면이나 읽고 고치기 (위키미디어 공용의 국립중앙도서관 소장 방각본) ----------
 // 고칠 면 하나 받기에 쓰는 방각본(위키미디어 공용의 국립중앙도서관 소장본). 셋째 칸은 판본:
 // k 경판(간행지 京城·漢陽, 또는 治洞 등 서울 간기), an 안성판(安城), w 완판(全州), '' 공용 정보만으로는 가리지 못함.

@@ -52,7 +52,7 @@ textarea{width:100%;min-height:160px;padding:10px;border:1px solid var(--line);b
 .s.cand{border-bottom:2px dotted var(--cand)} .s.cand sup{color:var(--cand);font-size:.62em;vertical-align:super}
 .s.pick{background:var(--candbg)}
 .s.off{background:none} .s.off sup{color:var(--off);text-decoration:line-through}
-#pop{position:absolute;z-index:9;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:8px;min-width:180px;max-width:calc(100vw - 32px)}
+#pop{position:absolute;z-index:9;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:8px;min-width:180px;max-width:min(380px,calc(100vw - 32px))}
 #pop .t{color:var(--muted);font-size:.78rem;margin-bottom:4px;font-family:var(--f-old)}
 #pop button{display:block;width:100%;text-align:left;margin:3px 0;padding:4px 8px;min-height:32px;font-family:var(--f-old)}
 #pop button .hun{display:block;font-size:.74rem;color:var(--muted);font-family:var(--f-ui, inherit);line-height:1.3}
@@ -136,6 +136,7 @@ a{color:var(--accent)}
 <p>사전은 한국학중앙연구원 장서각 원문 텍스트와 국립국어원 21세기 세종계획 역사 말뭉치에서 '표기(漢字)' 꼴 병기 약 16만 곳을 모아 만들었어요(판독기 성능을 재는 검증용 작품은 빼고, 국문소설 쪽 빈도에 가중치). 3회 이상 나오고 한 한자로 90% 넘게 쏠린 표기는 미리 달고, 그 밖은 후보를 3개까지 보여 줘요. 어절 앞에서부터 가장 긴 표기를 찾고, 뒤에 남는 꼬리가 조사·어미가 아니면 달지 않아요. 한 글자 말은 어절 전체가 그 글자일 때만 달아요.</p>
 <p>유이양문록 권11(사전에 넣지 않은 검증 작품)의 정답 본문으로 재 보니 미리 단 병기의 약 92%가 원문 병기와 같았어요. 판독 오류와 자동 띄어쓰기 오류가 섞인 글에서는 이보다 낮을 수 있어요. 한 글자 한자어와 작품마다 다른 인명은 아직 잘 못 잡아요.</p>
 <p>'LLM으로 고치기'는 고르는 사람만 쓰는 선택 기능이에요. 켜고 내 API 키를 넣은 때에만, 규칙으로 못 알아들은 지시와 표기 목록·앞뒤 글 일부를 고른 회사로 보내요. 끄면 아무것도 보내지 않아요.</p>
+<p id="glossNote" hidden>후보 한자의 낱말 뜻풀이는 국립국어원 <a href="https://opendict.korean.go.kr" target="_blank" rel="noopener">우리말샘</a>에서 가져왔어요(CC BY-SA 2.0 KR). 우리말샘에 없는 낱말은 글자 뜻과 음을 보여 줘요.</p>
 <p>사전은 비영리 연구·교육용이에요. 자세한 출처와 이용 조건은 <a href="https://github.com/kangeunkim9/bangakbon-reader/blob/main/NOTICE.md" target="_blank" rel="noopener">NOTICE.md</a>에 있어요.</p>
 <p><a href="./">판독기로 돌아가기</a></p>
 </details>
@@ -228,8 +229,12 @@ function refresh(){
   $('stat').textContent=`미리 단 병기 ${a}곳 · 후보 ${c}곳 · 지금 켜진 병기 ${on}곳`;
 }
 // 한자 글자마다 뜻과 음(훈음). libhangul의 hanja.txt(BSD-3)에서 뽑은 hj_hun.json. 낱말 전체의 뜻이 아니라 글자 뜻을 이어 보여 준다
-let HUN=null;
+let HUN=null, GLOSS=null;
 fetch('hj_hun.json').then(r=>r.ok?r.json():null).then(d=>{ HUN=d; }).catch(()=>{});
+// 낱말 뜻풀이: 국립국어원 우리말샘(CC BY-SA 2.0 KR)에서 원어(한자)가 같은 항목의 뜻풀이. {한자어: [[표제어, 뜻풀이], ...]}
+fetch('hj_gloss.json').then(r=>r.ok?r.json():null).then(d=>{ GLOSS=d; if (d) $('glossNote').hidden=false; }).catch(()=>{});
+function glossOf(w){ const g=GLOSS && GLOSS[w]; if (!g || !g.length) return null;
+  return {short: g[0][1].length>60 ? g[0][1].slice(0,58)+'…' : g[0][1], full: g.map((x,i)=>`${g.length>1?(i+1)+'. ':''}${x[0]}: ${x[1]}`).join('\n')+'\n(우리말샘)'}; }
 function hunOf(w){ if (!HUN) return null; const cs=[...w].filter(c=>/[\u3400-\u9fff\uf900-\ufaff]/.test(c)); if (!cs.length) return null;
   const xs=cs.map(c=>HUN[c]); if (xs.every(x=>!x)) return null;
   // 글자마다 뜻 둘까지(같은 음이면 '주장할·장수 수'처럼 묶음). 'X와 同字' 같은 풀이는 다른 뜻이 있으면 뺀다
@@ -244,7 +249,7 @@ $('docs').addEventListener('click',e=>{ const el=e.target.closest('.s'); if(!el)
   const setOne=(on,val)=>{ MAN.set(k,{on,val,t:++TICK}); recompute(); pop.hidden=true; };
   const setAll=(on,val)=>{ pop.hidden=true; addCmd({type:on?'set':'off', form:s.form, val, a:0, b:0, text: on?`${s.form} → ${val}`:`${s.form} 병기 안 함`, force:false}); };
   s.opts.forEach(o=>{ const b=document.createElement('button'); b.type='button'; b.textContent=(s.on&&s.val===o?'✓ ':'')+o;
-    const h=hunOf(o); if (h){ const e=document.createElement('span'); e.className='hun'; e.textContent=h.short; b.title=h.full; b.append(e); }
+    const h=glossOf(o)||hunOf(o); if (h){ const e=document.createElement('span'); e.className='hun'; e.textContent=h.short; b.title=h.full; b.append(e); }
     b.onclick=()=>setOne(true,o); pop.append(b); });
   const off=document.createElement('button'); off.type='button'; off.textContent=(s.on?'':'✓ ')+'병기 안 함'; off.onclick=()=>setOne(false,null); pop.append(off);
   const inp=document.createElement('input'); inp.placeholder='직접 입력 후 Enter'; inp.onkeydown=ev=>{ if(ev.key==='Enter'&&inp.value.trim()){ const v=inp.value.trim(); if(!s.opts.includes(v)) s.opts=[...s.opts,v]; setOne(true,v); } }; pop.append(inp);

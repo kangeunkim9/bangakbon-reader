@@ -71,7 +71,8 @@ details{color:var(--muted);font-size:.86rem} details p{max-width:70ch}
 .terms table{border-collapse:collapse;width:100%;font-size:.9rem}
 .terms td,.terms th{padding:4px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 .terms th{position:sticky;top:0;background:var(--surface);font-weight:600;color:var(--muted);font-size:.8rem}
-.terms td.f{font-family:var(--f-old);white-space:nowrap}
+.terms td.f{font-family:var(--f-old);white-space:nowrap} .terms td.f button{font-family:var(--f-old);font-size:.95rem;border:0;background:none;color:var(--accent);padding:2px 4px;min-height:0;text-decoration:underline dotted}
+#selPut{position:absolute;z-index:8;font-size:.82rem;padding:4px 10px;min-height:30px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
 .terms td.v{font-family:var(--f-old)}
 .terms input{width:7em;padding:3px 6px;font:inherit;font-family:var(--f-old);border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}
 .terms button{min-height:28px;padding:2px 8px;font-size:.82rem}
@@ -104,7 +105,7 @@ a{color:var(--accent)}
   <div class="card" style="display:grid;gap:8px">
     <div class="bar"><button id="allOn">초록 모두 켜기</button><button id="allOff">초록 모두 끄기</button><span class="stat" id="stat"></span></div>
     <form class="cmd" id="cmdForm" autocomplete="off"><label for="cmd">고칠 내용</label><input id="cmd" placeholder="예: 부인 → 夫人"><button type="submit">미리 보기</button></form>
-    <div class="ex">눌러서 넣기: <code>부인 → 夫人</code> · <code>소져 병기 안 함</code> · <code>3쪽부터 왈 → 曰</code> · <code>5~8쪽 부인 → 婦人</code> · <code>되돌리기</code>. '부인은 모두 夫人으로 바꿔 줘'처럼 문장으로 써도 되고, 쉼표로 여러 개를 한 번에 쓸 수 있어요.</div>
+    <div class="ex">옛한글 표기는 본문에서 글자를 끌어 고르거나, 본문의 병기 자리·표기 목록의 표기를 눌러 칸에 넣을 수 있어요. 예시: <code>부인 → 夫人</code> · <code>소져 병기 안 함</code> · <code>3쪽부터 왈 → 曰</code> · <code>5~8쪽 부인 → 婦人</code> · <code>되돌리기</code>. '부인은 모두 夫人으로 바꿔 줘'처럼 문장으로 써도 되고, 쉼표로 여러 개를 한 번에 쓸 수 있어요.</div>
     <div class="prev" id="prev" hidden></div>
     <div class="hist" id="hist"></div>
     <details id="llmBox"><summary>LLM으로 고치기 (선택, 내 API 키로)</summary>
@@ -138,6 +139,7 @@ a{color:var(--accent)}
 <p><a href="./">판독기로 돌아가기</a></p>
 </details>
 <div id="pop" hidden></div>
+<button type="button" id="selPut" hidden></button>
 </div>
 <script>
 const $=id=>document.getElementById(id);
@@ -233,6 +235,7 @@ $('docs').addEventListener('click',e=>{ const el=e.target.closest('.s'); if(!el)
   s.opts.forEach(o=>{ const b=document.createElement('button'); b.type='button'; b.textContent=(s.on&&s.val===o?'✓ ':'')+o; b.onclick=()=>setOne(true,o); pop.append(b); });
   const off=document.createElement('button'); off.type='button'; off.textContent=(s.on?'':'✓ ')+'병기 안 함'; off.onclick=()=>setOne(false,null); pop.append(off);
   const inp=document.createElement('input'); inp.placeholder='직접 입력 후 Enter'; inp.onkeydown=ev=>{ if(ev.key==='Enter'&&inp.value.trim()){ const v=inp.value.trim(); if(!s.opts.includes(v)) s.opts=[...s.opts,v]; setOne(true,v); } }; pop.append(inp);
+  const put=document.createElement('button'); put.type='button'; put.textContent=`'${s.form}' 고칠 내용 칸에 넣기`; put.onclick=()=>{ pop.hidden=true; putCmd(s.form); }; pop.append(put);
   if (same>1){ const t2=document.createElement('div'); t2.className='t'; t2.style.marginTop='8px'; t2.textContent=`같은 표기 ${same}곳 모두`; pop.append(t2);
     const cur=s.on?s.val:null;
     if (cur){ const b=document.createElement('button'); b.type='button'; b.textContent=`모두 ${cur}로`; b.onclick=()=>setAll(true,cur); pop.append(b); }
@@ -356,15 +359,33 @@ function renderTerms(){
   const tb=box.querySelector('tbody');
   for (const [f,list] of rows){ const now={}; list.forEach(s=>{ const v=s.on?s.val:'없음'; now[v]=(now[v]||0)+1; });
     const tr=document.createElement('tr'); const top=Object.entries(now).sort((a,b)=>b[1]-a[1]);
-    tr.innerHTML=`<td class="f">${esc(f)}</td><td>${list.length}</td><td class="v">${top.map(([v,n])=>`${esc(v)}${top.length>1?' '+n:''}`).join(' · ')}</td><td><input aria-label="${esc(f)} 한자" placeholder="${esc((list.find(s=>s.opts.length)||{opts:['']}).opts[0])}"> <button type="button" class="tSet">적용</button> <button type="button" class="tOff">빼기</button></td>`;
-    const inp=tr.querySelector('input');
+    tr.innerHTML=`<td class="f"><button type="button" class="tPut" title="고칠 내용 칸에 넣기">${esc(f)}</button></td><td>${list.length}</td><td class="v">${top.map(([v,n])=>`${esc(v)}${top.length>1?' '+n:''}`).join(' · ')}</td><td><input aria-label="${esc(f)} 한자" placeholder="${esc((list.find(s=>s.opts.length)||{opts:['']}).opts[0])}"> <button type="button" class="tSet">적용</button> <button type="button" class="tOff">빼기</button></td>`;
+    const inp=tr.querySelector('input'); tr.querySelector('.tPut').onclick=()=>putCmd(f);
     tr.querySelector('.tSet').onclick=()=>{ const v=(inp.value.trim()||inp.placeholder).trim(); if (!HJ.test(v)) { inp.focus(); return; } addCmd({type:'set', form:f, val:v, a:0, b:0, text:`${f} → ${v}`}); };
     inp.onkeydown=e=>{ if (e.key==='Enter') tr.querySelector('.tSet').click(); };
     tr.querySelector('.tOff').onclick=()=>addCmd({type:'off', form:f, a:0, b:0, text:`${f} 병기 안 함`});
     tb.append(tr); }
 }
+// 옛한글은 이 칸에서 바로 치기 어려우니, 본문·표기 목록에서 골라 칸에 넣는다
+function putCmd(form){
+  const c=$('cmd'), v=c.value; let a=c.selectionStart??v.length, b=c.selectionEnd??v.length;
+  if (document.activeElement!==c){ a=b=v.length; }
+  const pre=v.slice(0,a), post=v.slice(b), sep=pre && !/[\s,]$/.test(pre) ? ', ' : '';
+  const ins=sep+form+(post.trim()?'':' → ');
+  c.value=pre+ins+post; const p=(pre+ins).length; c.focus(); c.setSelectionRange(p,p);
+  c.scrollIntoView({block:'nearest'});
+}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 $('termBox').addEventListener('toggle',renderTerms);
+// 본문에서 글자를 끌어 고르면 '고칠 내용 칸에 넣기' 단추를 띄운다
+let SELTXT='';
+document.addEventListener('mouseup',e=>{ if (e.target.id==='selPut') return; setTimeout(()=>{
+  const sel=getSelection(), t=(sel && !sel.isCollapsed) ? sel.toString().replace(/\([^)]*\)/g,'').replace(/[·\u3400-\u9fff\uf900-\ufaff]/g,'').trim() : '';
+  const inDocs=sel && sel.anchorNode && $('docs').contains(sel.anchorNode);
+  if (!t || !inDocs || /\s/.test(t) || t.length>20){ $('selPut').hidden=true; return; }
+  SELTXT=t; const r=sel.getRangeAt(0).getBoundingClientRect(); const b=$('selPut'); b.textContent=`'${t}' 고칠 내용 칸에 넣기`;
+  b.style.left=Math.max(8,window.scrollX+r.left)+'px'; b.style.top=(window.scrollY+r.bottom+6)+'px'; b.hidden=false; },0); });
+$('selPut').onclick=()=>{ $('selPut').hidden=true; putCmd(SELTXT); getSelection().removeAllRanges(); };
 // ---- LLM(선택): 이용자가 자기 키를 넣고 켠 때만. 지시를 우리 지시 꼴(JSON)로 바꿔 달라고만 한다 ----
 const LLM_DEF={deepseek:'deepseek-flash', anthropic:'claude-haiku-5-5', google:'gemini-3.6-flash'};
 const LLM_NAME={deepseek:'DeepSeek', anthropic:'Claude', google:'Gemini'};

@@ -345,7 +345,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
   <section class="stepbar" id="stepbar" hidden aria-label="한 면씩 읽기">
     <p id="stepTxt"></p>
     <div class="stepopts">
-      <label title="이 책에서 고친 면의 글을 판독기가 기억해, 다음 면을 읽을 때 앞 면에서 고친 글자는 미리 바꿔 둬요(필사본은 고친 글에 맞춰 낱말도 더 잘 골라요). 판독기가 같게 읽은 곳을 대부분 고쳤을 때만 바꿔요"><input type="checkbox" id="adaptOn" checked> 앞 면에서 고친 것 반영</label>
+      <label title="이 책에서 고친 면의 글을 판독기가 기억해, 다음 면을 읽을 때 여러 번 똑같이 고친 글자는 미리 바꿔 둬요(필사본은 고친 글에 맞춰 낱말도 더 잘 골라요)"><input type="checkbox" id="adaptOn" checked> 앞 면에서 고친 것 반영</label>
       <label id="stepSendL" title="고친 면 사진과 판독문을 판독기 학습 자료로 보내요. 보낸 면은 다음 학습 때 판독 모델을 좋게 하는 데 쓰여요"><input type="checkbox" id="stepSend" checked> 넘어갈 때 이 면을 학습용으로 보내기</label>
     </div>
     <div class="stepbtns">
@@ -1546,7 +1546,7 @@ function renderCurrent(partial){
   }
   if (P.adapted && (P.adapted.redo || P.adapted.memo)){
     const A=P.adapted, d=document.createElement('div'); d.className='notice';
-    d.innerHTML=`앞 면에서 고친 것을 반영했어요.${A.redo?` 이 책에서 고친 글에 맞춰 다시 풀어서 ${A.redo}행이 바뀌었어요.`:''}${A.memo?` 앞 면에서 고친 글자와 같은 곳 ${A.memo}군데를 미리 바꿨어요. 바꾼 글자는 노란 바탕에 밑줄로, 그 행 번호 옆에는 '미리'로 표시돼요.`:''} `+
+    d.innerHTML=`앞 면에서 고친 것을 반영했어요.${A.redo?` 이 책에서 고친 글에 맞춰 다시 풀어서 ${A.redo}행이 바뀌었어요.`:''}${A.memo?` 앞 면에서 여러 번 똑같이 고친 글자 ${A.memo}군데를 미리 바꿨어요. 바꾼 글자는 노란 바탕에 밑줄로, 그 행 번호 옆에는 '미리'로 표시돼요.`:''} `+
       (A.memo?'<button type="button" class="memoUndo">미리 바꾼 것 되돌리기</button> ':'')+'<button type="button" class="memoOk">알림 닫기</button>';
     const u=d.querySelector('.memoUndo'); if (u) u.onclick=()=>{ P.lines.forEach(L=>{ if (L.memoTo!=null && L.text===L.memoTo) L.text=L.orig; delete L.memoTo; delete L.memoAt; }); A.memo=0; state.dirty=true; renderCurrent(); renderEditInfo(); };
     d.querySelector('.memoOk').onclick=()=>{ delete P.adapted; renderCurrent(); };
@@ -2189,7 +2189,7 @@ $('spaceSave').onclick=async()=>{
 // ---------- 한 면씩 읽기 ----------
 // PDF를 한 면(한 쪽)씩 읽는다. 지금 면을 고치는 동안 다음 면을 뒤에서 미리 읽어 두고, '다음 면으로'를 누르면
 // 그때까지 확인한 면의 고친 글을 반영해 다음 면을 다시 풀어(판독 확률은 남겨 둔 것을 씀) 보여 준다.
-// 반영은 두 가지: ① 이 책에서 고친 글로 만든 빈도표를 언어 모델에 섞기(KP.cacheLM) ② 앞 면에서 고친 글자를 미리 바꾸기
+// 반영은 두 가지: ① 이 책에서 고친 글로 만든 빈도표를 언어 모델에 섞기(KP.cacheLM) ② 여러 번 똑같이 고친 글자를 미리 바꾸기
 const readMode=()=>{ const r=document.querySelector('input[name=mode]:checked'); return r ? r.value : 'step'; };
 const adaptOn=()=>$('adaptOn').checked;
 // 반영에 쓰는 면: 다음 면으로 넘기며 확인했거나 학습용으로 보낸 면
@@ -2201,8 +2201,9 @@ function bookLM(eng, excl){
   if (!lines.length) return null;
   const L=KP.cacheLM(eng.LM, lines, eng.cs); return L===eng.LM ? null : L;
 }
-// 앞 면에서 고친 글자: 판독기가 '가'로 읽은 것을 '나'로 한 번이라도 고쳤고, 확인한 면에서 판독기가 '가'로 읽은 곳의
-// 75% 이상(한 글자짜리는 90% 이상)을 그렇게 고쳤으면 다음 면에서도 미리 바꾼다. 맞게 읽은 '가'를 그대로 둔 곳이 많으면 바꾸지 않는다
+// 여러 번 똑같이 고친 글자: 판독기가 '가'로 읽은 것을 '나'로 고친 일이 2번 이상이고, 확인한 면에서 판독기가 '가'로 읽은 곳의
+// 75% 이상(한 글자짜리는 3번 이상, 90% 이상)을 그렇게 고쳤으면 다음 면에서도 미리 바꾼다
+// (12월 6일 한 번만 고쳐도 바꾸게 했다가, 써 보니 오히려 불편하다고 해서 이 기준으로 되돌림)
 function memoRules(excl){
   const src=adaptSrc(excl), fix=new Map();
   for (const P of src) for (const L of P.lines){ if (L.removed || L.added) continue; for (const h of fixList(L)){ if (!h.from || /\s/.test(h.from+h.to)) continue; const k=h.from+'\u0001'+h.to; fix.set(k,(fix.get(k)||0)+1); } }
@@ -2210,8 +2211,8 @@ function memoRules(excl){
   const origs=src.flatMap(P=>P.lines.filter(L=>!L.removed && !L.added).map(L=>toksOf(L.orig||'')));
   const count=ft=>{ let c=0; for (const o of origs) for (let i=0;i+ft.length<=o.length;i++){ let m=true; for (let j=0;j<ft.length;j++) if (o[i+j]!==ft[j]){ m=false; break; } if (m){ c++; i+=ft.length-1; } } return c; };
   const out=[];
-  for (const [f,{to,n}] of best){ if (n<1) continue; const ft=toksOf(f), seen=Math.max(n, count(ft)); const one=ft.length===1;
-    if ((one && n/seen<0.9) || n/seen<0.75) continue; out.push({ft, tt:toksOf(to), from:f, to, n, seen}); }
+  for (const [f,{to,n}] of best){ if (n<2) continue; const ft=toksOf(f), seen=Math.max(n, count(ft)); const one=ft.length===1;
+    if ((one && (n<3 || n/seen<0.9)) || n/seen<0.75) continue; out.push({ft, tt:toksOf(to), from:f, to, n, seen}); }
   return out.sort((x,y)=>y.ft.length-x.ft.length);
 }
 function applyMemo(P, rules){
@@ -2289,7 +2290,7 @@ async function stepNext(){
     state.cur++; const Q=state.pages[state.cur];
     if (Q.lines.some(L=>L._lp)){ setMsg(`${plab(Q)}을 앞 면에서 고친 것에 맞춰 다시 푸는 중…`); await idle(); }
     adaptPage(Q); renderAll(); benchTop();
-    const A=Q.adapted; if (A && (A.redo||A.memo)) setMsg(`${plab(Q)}: 앞 면에서 고친 것을 반영했어요.`+(A.redo?` 다시 풀어서 바뀐 행 ${A.redo}개.`:'')+(A.memo?` 앞 면에서 고친 글자와 같은 곳 ${A.memo}군데를 미리 바꿨어요.`:''));
+    const A=Q.adapted; if (A && (A.redo||A.memo)) setMsg(`${plab(Q)}: 앞 면에서 고친 것을 반영했어요.`+(A.redo?` 다시 풀어서 바뀐 행 ${A.redo}개.`:'')+(A.memo?` 앞 면에서 여러 번 똑같이 고친 글자 ${A.memo}군데를 미리 바꿨어요.`:''));
     else setMsg(`${plab(Q)}입니다. 고친 뒤 '다음 면으로'를 누르세요.`);
     stepPrefetch();
   } else if (S.next<=S.last){

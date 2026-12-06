@@ -12,7 +12,9 @@
 import os, json, math, random, requests, gc
 RAW = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/'
 LC_FRACS = globals().get('LC_FRACS', [0.25, 0.5, 1.0]); LC_EP = globals().get('LC_EP', 3); LC_NPS = globals().get('LC_NPS', 60000)
-LC_BOOKS = globals().get('LC_BOOKS', False); LC_REF = globals().get('LC_REF', 'p7')
+LC_BOOKS = globals().get('LC_BOOKS', False); LC_NAH = globals().get('LC_NAH', 25000); LC_NKP = globals().get('LC_NKP', 10**9); LC_REP_BOOK = globals().get('LC_REP_BOOK', 3)
+#   빨리 돌리려면(그래픽 카드가 느릴 때): LC_NAH(AI허브 목판본 행), LC_NKP(경판 행), LC_REP_BOOK(원문+정답 작품 되풀이)을 줄인다. 세 몫에 똑같이 적용된다.
+LC_REF = globals().get('LC_REF', 'p7')
 ROOT = '/content/drive/MyDrive/방각본_판독기'; OUTF = ROOT + '/기록/학습곡선_필사본.json'
 RES = json.load(open(OUTF)) if os.path.exists(OUTF) else {}
 tag_of = lambda f: f'lc{int(round(f * 100))}'
@@ -25,6 +27,8 @@ if todo_train:
     exec(_p[:_p.index('\n# ---------------- 4) 학습')], globals())
     _loop = _p[_p.index('\n# ---------------- 4) 학습'):_p.index('\n# ---------------- 5) 시험')]
     _loop = _loop.replace('NPS = min(len(PALL), 60000)', 'NPS = LC_NPS').replace('EP = SV_EP;', 'EP = LC_EP;')
+    _loop = _loop.replace('NAH = min(len(AHtr), 25000)', 'NAH = min(len(AHtr), LC_NAH)').replace('NKP = len(KTR)', 'NKP = min(len(KTR), LC_NKP)')
+    REP_BOOK = LC_REP_BOOK
     assert 'NPS = LC_NPS' in _loop and 'EP = LC_EP;' in _loop, '학습 코드 모양이 바뀌었어요. 이 스크립트를 고쳐야 해요.'
     INIT_STATE = torch.load(SV_INIT, map_location='cpu', weights_only=False)['state']
     PB = [(ALL[i][0], ALL[i][1], ALL[i][2]) for i in sorted(keep) if i not in EXV]   # PALL과 같은 행, 책 이름을 붙여서

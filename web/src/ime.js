@@ -149,6 +149,8 @@ function kbdKeydown(e){
   }
   if (e.key==='`'){ e.preventDefault(); insertText('□'); return; }
   if (e.key==='"'){ e.preventDefault(); insertText('〃'); return; }   // 반복 부호 (Shift+')
+  if (e.key==='['){ e.preventDefault(); insertText('〔'); return; }   // 협주 여는 괄호
+  if (e.key===']'){ e.preventDefault(); insertText('〕'); return; }   // 협주 닫는 괄호
   if (e.key.length===1){ e.preventDefault(); insertText(e.key); return; }
 }
 function imeToggle(on){

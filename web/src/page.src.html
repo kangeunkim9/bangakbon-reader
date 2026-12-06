@@ -5,14 +5,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* 판독 작업대: 왼쪽은 판본 사진(행 틀 표시), 오른쪽은 같은 순서의 판독문. 위에는 입력 띠. */
+@font-face{font-family:"고소설 옛한글";src:url(oldhangul.woff2) format("woff2");font-display:swap;unicode-range:U+1100-11FF,U+3130-318F,U+A960-A97F,U+D7B0-D7FF,U+AC00-D7A3,U+302E-302F,U+3014-3015,U+3003,U+25A1}   /* Noto Serif CJK KR(OFL)에서 한글·옛한글만 뽑은 것. 맥 사파리 등 옛한글을 못 맞추는 환경용 */
 :root{
   --bg:#eef0ec; --surface:#fbfcfa; --sunk:#e3e6e1; --ink:#1b1f24; --muted:#5b636b; --line:#cfd4ce;
   --accent:#264a7c; --accent-ink:#ffffff; --accent-soft:rgba(38,74,124,.12); --box:#264a7c; --box2:#2f7a6e;
   --warn:#8a5a00; --warn-soft:#f6ecd6; --ok:#2f6b3f; --del:#a3261b; --del-soft:rgba(190,40,30,.12); --ins:#1f6b3b; --ins-soft:rgba(40,140,70,.14);
   --f-display:"Gowun Batang","Noto Serif KR",serif;
-  --f-ui:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --f-ui:"IBM Plex Sans KR","고소설 옛한글","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
-  --f-old:"함초롬바탕","HCR Batang","함초롬돋움","HCR Dotum","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif;
+  --f-old:"함초롬바탕","HCR Batang","함초롬돋움","HCR Dotum","Malgun Gothic","맑은 고딕","고소설 옛한글","Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif;
   --r:6px;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -245,7 +246,8 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 .spaced .spChk{display:block;margin-top:10px;font-size:.85rem}
 .spaced .spChk small{color:var(--muted)}
 .spaced .hjrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:10px}
-.spaced .hjrow small{color:var(--muted);font-size:.8rem}
+.spaced .hjrow small{color:var(--muted);font-size:.8rem;flex-basis:100%}
+.spaced .hjrow .hjlab{font-size:.85rem;color:var(--muted)}
 .splines li .tx:focus,.splines li .tx[contenteditable=true]:focus{border-color:var(--accent)}
 </style>
 
@@ -267,7 +269,6 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     <div>
       <h2>판독기를 함께 가르쳐 주세요</h2>
       <p>단추를 누르면 위키미디어 공용에 공개된 국립중앙도서관 소장 방각본 가운데 한 면을 골라 판독기가 읽어 둡니다. 틀린 글자를 고친 뒤 <b>학습용으로 보내기</b>를 눌러 주세요. 사람이 고친 면이 모일수록 판독기가 정확해집니다.</p>
-      <p class="how">원문 표기 그대로, 띄어쓰기 없이, 판본 한 행을 한 줄로 고칩니다. 읽을 수 없는 글자는 <kbd>`</kbd> 키로 □를, 반복 부호는 풀어 쓰지 말고 <kbd>Shift</kbd>+<kbd>'</kbd> 키로 〃를 넣습니다. 필사본 본문 사이의 두 줄 잔글씨(협주)는 〔 〕로 묶고 오른쪽 줄, 왼쪽 줄 순서로 적어요.</p>
     </div>
     <div class="go">
       <button class="primary" id="randomPage" type="button">고칠 면 하나 받기</button>
@@ -326,7 +327,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
       </div>
       <div class="oldk" id="oldk" hidden aria-label="옛한글 입력">
         <label class="imesw"><input type="checkbox" id="imeOn" checked> 옛한글 자판</label>
-        <p class="help" id="imeHelp">평소 두벌식대로 치면 됩니다. <span class="kk"><kbd>ㅏ</kbd><kbd>ㅏ</kbd> ㆍ</span> <span class="kk"><kbd>⇧ㅁ</kbd> ㅿ</span> <span class="kk"><kbd>⇧ㅇ</kbd> ㆁ</span> <span class="kk"><kbd>⇧ㅎ</kbd> ㆆ</span> <span class="kk"><kbd>ㅅ</kbd><kbd>ㄱ</kbd> ㅺ</span> <span class="kk"><kbd>`</kbd> □ 못 읽는 글자</span> <span class="kk"><kbd>⇧'</kbd> 〃 반복 부호</span></p>
+        <p class="help" id="imeHelp"><span class="kk"><kbd>ㅏ</kbd><kbd>ㅏ</kbd> ㆍ</span> <span class="kk"><kbd>⇧ㅁ</kbd> ㅿ</span> <span class="kk"><kbd>⇧ㅇ</kbd> ㆁ</span> <span class="kk"><kbd>⇧ㅎ</kbd> ㆆ</span> <span class="kk"><kbd>ㅅ</kbd><kbd>ㄱ</kbd> ㅺ</span> <span class="kk"><kbd>`</kbd> □ 못 읽는 글자</span> <span class="kk"><kbd>⇧'</kbd> 〃 반복 부호</span> <span class="kk"><kbd>[</kbd><kbd>]</kbd> 〔 〕 협주</span></p>
       </div>
       <input type="password" id="kbd" class="kbd" autocomplete="off" data-lpignore="true" data-1p-ignore aria-label="판독문 입력" tabindex="-1">
       <div id="textBody"></div>
@@ -365,14 +366,6 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
   </section>
 
   <section class="about">
-    <div class="goal">
-      <h3>이 판독기가 가려는 곳</h3>
-      <ol>
-        <li><b>판독</b>: 면 사진을 판본 행 그대로, 원문 표기대로 읽습니다. 글자 오류율 1% 미만이 목표입니다. <em>지금 이 단계입니다.</em></li>
-        <li><b>띄어쓰기한 전사문</b>: 판독문에 문맥을 따져 띄어쓰기를 자동으로 넣어, 바로 읽고 인용할 수 있는 전사문을 만듭니다. 원문 표기는 손대지 않고 띄어쓰기만 더합니다. 면마다 판독문 옆(좁은 화면에서는 아래)에 <b>띄어쓴 글</b>로 바로 보여 주고, 판독문과 띄어쓴 글 어느 쪽을 고쳐도 다른 쪽이 같이 바뀌어요(시험판).</li>
-        <li><b>넓히기</b>: 경판에서 완판과 다른 목판본으로, 나아가 필사본으로 넓힙니다. 9차부터 장서각 필사본을 함께 배웠습니다.</li>
-      </ol>
-    </div>
     <div>
       <h3>어떻게 읽나</h3>
       <p>먼저 면을 세로 행으로 나눕니다. 경판본·완판본은 테두리선을 지우고 먹이 몰린 곳을 따라 나누고, 필사본은 행 찾기 모델(NDLOCR-Lite)로 행을 찾습니다. 그다음 행마다 판독 모델이 글자를 읽습니다. 판독문은 <b>한 줄이 판본 한 행</b>이고 오른쪽 행부터 차례로 놓입니다. 필사본 본문 사이의 두 줄 잔글씨(협주)는 〔 〕로 묶어 적습니다.</p>
@@ -389,7 +382,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
       <p>판독문은 바로 고칠 수 있습니다. 고친 내용은 이 브라우저에 저절로 저장되어, 창을 닫았다가 같은 파일을 다시 올리면 이어서 볼 수 있습니다. 최근에 고친 파일 다섯 개는 원본 파일도 이 브라우저 안에만 보관해 두어서, 위쪽 <b>최근 작업</b>에서 이름을 누르면 파일을 다시 고르지 않고 바로 이어 할 수 있어요(×로 지울 수 있음).</p>
       <p>검수를 마친 면은 <b>학습용으로 보내기</b>를 누르면 면 사진과 고친 판독문이 이 판독기에 모이고, 다음 판 모델을 학습시킬 때 쓰입니다. 원문 표기 그대로, 띄어쓰기 없이 적어 주세요.</p>
     </div>
-        <p class="credit">기획·제작 성균관대학교 국어국문학과 고전소설 연구실<br>자료: 국립중앙도서관 소장본(위키미디어 공용), 국립국어원 「국어 역사 자료 말뭉치 2023」, AI 허브 「옛한글 문자인식(OCR) 인공지능 학습용 데이터」, 장서각 국문장편소설 전사문<br>글자 판독 모델은 <a href="https://github.com/Topdu/OpenOCR" target="_blank" rel="noopener">OpenOCR</a>의 SVTRv2(Apache-2.0)를 옛한글로 다시 학습시킨 것이고, 필사본 행 찾기는 일본 국립국회도서관 <a href="https://github.com/ndl-lab/ndlocr-lite" target="_blank" rel="noopener">NDLOCR-Lite</a>(CC BY 4.0) 모델을 씁니다<br>코드는 MIT 라이선스, 모델은 비영리 연구·교육용 · <a href="https://github.com/kangeunkim9/bangakbon-reader" target="_blank" rel="noopener">GitHub</a></p>
+        <p class="credit">기획·제작 성균관대학교 국어국문학과 고전소설 연구실<br>자료: 국립중앙도서관 소장본(위키미디어 공용), 국립국어원 「국어 역사 자료 말뭉치 2023」, AI 허브 「옛한글 문자인식(OCR) 인공지능 학습용 데이터」, 장서각 국문장편소설 전사문<br>글자 판독 모델은 <a href="https://github.com/Topdu/OpenOCR" target="_blank" rel="noopener">OpenOCR</a>의 SVTRv2(Apache-2.0)를 옛한글로 다시 학습시킨 것이고, 필사본 행 찾기는 일본 국립국회도서관 <a href="https://github.com/ndl-lab/ndlocr-lite" target="_blank" rel="noopener">NDLOCR-Lite</a>(CC BY 4.0) 모델을 씁니다. 옛한글 글꼴은 Noto Serif CJK(SIL OFL 1.1)에서 한글만 뽑아 씁니다<br>코드는 MIT 라이선스, 모델은 비영리 연구·교육용 · <a href="https://github.com/kangeunkim9/bangakbon-reader" target="_blank" rel="noopener">GitHub</a></p>
   </section>
 </div>
 
@@ -684,7 +677,7 @@ async function run(only, opt){ if (typeof only!=='number') only=0; opt=opt||{}; 
   const prevPages = state.pages, prevName = state.name, runFile = state.file;
   // 다시 읽을 때 전에 고친 곳을 옮겨 붙일 옛 면: 한 쪽만 다시 읽으면 지금 면, '처음부터 다시'면 저장해 둔 결과
   const carryFrom = only ? prevPages.filter(p=>p.no===only) : (state.carry||[]);
-  if (!app && !only) state.step = opt.step ? state.step : null;
+  if (!app && !only) state.step = (opt.step || opt.bulk) ? state.step : null;
   const oldOf = P => carryFrom.find(q=>q.no===P.no && (q.side||'')===(P.side||''));
   let carried=0, carryLost=0;
   try {
@@ -1151,6 +1144,8 @@ function kbdKeydown(e){
   }
   if (e.key==='`'){ e.preventDefault(); insertText('□'); return; }
   if (e.key==='"'){ e.preventDefault(); insertText('〃'); return; }   // 반복 부호 (Shift+')
+  if (e.key==='['){ e.preventDefault(); insertText('〔'); return; }   // 협주 여는 괄호
+  if (e.key===']'){ e.preventDefault(); insertText('〕'); return; }   // 협주 닫는 괄호
   if (e.key.length===1){ e.preventDefault(); insertText(e.key); return; }
 }
 function imeToggle(on){
@@ -1455,11 +1450,12 @@ function spacedSection(P){
     `<p class="sphelp">판독문과 이어져 있어요. 판독문을 고치면 여기도, 여기를 고치면 판독문도 같이 바뀌어요. 띄어쓰기는 여기서 띄우거나 붙여서 고치세요. 자동 띄어쓰기라 틀린 곳이 있을 수 있어요.</p>`+
     `<ol class="splines"><li data-k="sp"><span class="tx" spellcheck="false" aria-label="띄어쓴 글"></span></li></ol>`+
     `<label class="spChk"><input type="checkbox" checked> 이 면 띄어쓰기를 다 확인했어요 <small>(학습용으로 보낼 때 띄어쓰기 학습 자료로 함께 갑니다. 띄어쓰기를 안 봤으면 꺼 주세요)</small></label>`+
-    `<div class="hjrow"><button type="button" class="primary hjGo" title="띄어쓴 글 전체(모든 면)를 새 창으로 넘겨 한자 병기를 제안받습니다">한자 자동 병기</button><small>새 창에서 열려요. 읽은 면 전체를 넘겨요.</small></div>`;
+    `<div class="hjrow"><span class="hjlab">넘길 면</span><span class="seg hjScope" role="radiogroup" aria-label="한자 병기에 넘길 면"></span><button type="button" class="primary hjGo" title="고른 면의 띄어쓴 글을 새 창으로 넘겨 한자 병기를 제안받습니다">한자 자동 병기</button><small class="hjNote"></small></div>`;
   const tx=box.querySelector('.tx'); bindLine(tx);
   box.querySelector('.spRe').onclick=()=>{ P.spErr=null; spAuto(P, true); };
   box.querySelector('.spCopy').onclick=()=>copyText(spacedOf(P), `${plab(P)} 띄어쓴 글을 복사했어요.`);
-  box.querySelector('.hjGo').onclick=toHanja;
+  hjScopeUI(box, P);
+  box.querySelector('.hjGo').onclick=()=>toHanja(hjPages(P, box.querySelector('.hjScope input:checked').value));
   box.querySelector('.spChk input').onchange=e=>{ P.spChecked=e.target.checked; state.dirty=true; };
   setTimeout(()=>spStatus(P),0);
   return box;
@@ -1518,13 +1514,35 @@ async function spAuto(P, again){
   if (state.pages[state.cur]===P){ spStatus(P); spRefresh(); if (again && !P.spErr) setMsg(`${plab(P)}을 다시 띄어 썼어요.`); }
 }
 // 한자 자동 병기: 띄어쓴 글을 브라우저 저장소에 두고 새 창(hanja.html)에서 연다. 판독 화면(PDF·면 사진)은 그대로 둔다
-async function toHanja(){
+// 넘길 면 고르기: 한 면씩 읽을 때는 '이 면만·확인한 면', 한꺼번에 읽을 때는 '작품 전체'도 둔다
+const hjOK=P=>!P.sample && P.status!=='empty' && !(P.status==='nomatch' && !P.reveal);
+function hjPages(P, scope){
+  if (scope==='cur') return [P];
+  if (scope==='all') return state.pages.filter(hjOK);
+  return state.pages.filter(q=>hjOK(q) && (q.checked || q===P));   // 확인한 면, 지금 면이 아직 확인 전이면 그 면도
+}
+function hjScopeUI(box, P){
+  const seg=box.querySelector('.hjScope'), note=box.querySelector('.hjNote');
+  const stepMode = !!(state.step && !state.step.bulk);
+  const opts=[['cur','이 면만'],['checked','확인한 면']].concat(stepMode ? [] : [['all','작품 전체']]);
+  let cur=state.hjScope; if (!opts.some(o=>o[0]===cur)) cur = stepMode ? 'checked' : 'all';
+  seg.innerHTML=opts.map(([v,l])=>`<label><input type="radio" name="hjScope" value="${v}"${v===cur?' checked':''}>${l}</label>`).join('');
+  const upd=()=>{
+    const v=seg.querySelector('input:checked').value, n=hjPages(P,v).length, nk=state.pages.filter(q=>hjOK(q) && q.checked).length;
+    note.textContent = v==='cur' ? `지금 보는 ${plab(P)}만 새 창으로 넘겨요.`
+      : v==='checked' ? (nk ? `'다음 면으로'를 눌러 확인한 면 ${nk}개${!P.checked&&hjOK(P)?'와 지금 보는 면':''}, 모두 ${n}면을 새 창으로 넘겨요.` : `아직 확인한 면이 없어서 지금 보는 ${plab(P)}만 넘겨요.`)
+      : `읽은 면 ${n}개를 모두 새 창으로 넘겨요. 아직 안 고친 면도 들어가요.`;
+  };
+  seg.querySelectorAll('input').forEach(r=>r.onchange=()=>{ state.hjScope=r.value; upd(); });
+  upd();
+}
+async function toHanja(sel){
   gc('한자병기');
   const w=window.open('','_blank');   // 누른 순간에 창을 열어야 팝업 차단에 안 걸린다
   try {
     setMsg('띄어쓴 글을 넘기는 중…');
     const pages=[];
-    for (const P of state.pages){ if (P.status==='empty' || (P.status==='nomatch' && !P.reveal)) continue; if (!P.spDone) await spaceRun(P); const t=spacedOf(P); if (t.trim()) pages.push({label:plab(P), text:t}); }
+    for (const P of (sel || state.pages.filter(hjOK))){ if (!hjOK(P)) continue; if (!P.spDone) await spaceRun(P); const t=spacedOf(P); if (t.trim()) pages.push({label:plab(P), text:t}); }
     if (!pages.length){ if (w) w.close(); setMsg('넘길 띄어쓴 글이 없어요.', true); return; }
     localStorage.setItem('bangakbon-reader:hanja-in', JSON.stringify({name:state.name||'', made:Date.now(), pages}));
     if (w) w.location.href='hanja.html'; else location.href='hanja.html';
@@ -1610,7 +1628,11 @@ function adaptPage(P){
 function trainable(P){ return P && !P.sample && P.status!=='empty' && !(P.status==='nomatch' && !P.reveal) && P.lines.length && ((DB && ASSETS) || CFG.inbox); }
 async function startRun(){
   if (!state.file || state.running) return;
-  if (readMode()!=='step' || !isPDF(state.file) || state.file.srcPage){ state.step=null; return run(); }
+  if (!isPDF(state.file) || state.file.srcPage){ state.step=null; return run(); }
+  if (readMode()!=='step'){   // 한꺼번에 읽어도 '다음 면으로'로 확인한 면을 표시할 수 있게 막대는 둔다(미리 읽기는 없음)
+    state.step={bulk:true, next:Infinity, last:0, want:false};
+    const S=state.step; await run(0,{bulk:true}); if (state.step===S) renderStep(); return;
+  }
   let n; try { setMsg('PDF 여는 중…'); n=(await pdfDoc(state.file)).numPages; } catch(e){ state.step=null; return run(); }
   const a=Math.max(1,+$('p0').value||1), b0=+$('p1').value||0, last=b0>0?Math.min(b0,n):n;
   if (a>=last){ state.step=null; return run(); }
@@ -1652,6 +1674,7 @@ async function stepNext(){
   } else if (S.next<=S.last){
     S.want=true; renderPages(); renderStep();
     if (state.running) setMsg('다음 면을 아직 읽고 있어요. 다 읽으면 바로 넘어갈게요.'); else stepPrefetch();
+  } else if (S.bulk && state.running){ renderPages(); renderStep(); setMsg('다음 면을 아직 읽고 있어요. 다 읽히면 쪽 단추에서 넘어가 주세요.');
   } else { renderPages(); renderStep(); setMsg('마지막 면까지 확인했어요. 아래에서 전체 판독문이나 결과 파일(.json)을 저장하세요.'); }
 }
 function stepAll(){
@@ -1662,6 +1685,13 @@ function stepAll(){
 function renderStep(){
   const S=state.step, bar=$('stepbar'), P=state.pages[state.cur];
   if (!S || !P || P.sample){ bar.hidden=true; return; }
+  if (S.bulk){
+    bar.hidden=false; const nk=state.pages.filter(p=>p.checked).length, last=state.cur===state.pages.length-1;
+    $('stepTxt').textContent=`${plab(P)}${P.checked?'(확인함)':''} · 읽은 면 ${state.pages.length}개 가운데 ${nk}개 확인. 고친 뒤 '다음 면으로'를 누르면 확인한 면으로 표시돼요.`+(state.running?' 뒤쪽 면은 아직 읽고 있어요.':'');
+    const nb=$('stepNext'); nb.textContent = last && !state.running ? '이 면 다 고쳤어요' : '이 면 다 고쳤어요, 다음 면으로'; nb.disabled = last && !!P.checked && !state.running;
+    $('stepAll').hidden=true; $('stepSendL').hidden = !((DB && ASSETS) || CFG.inbox) || isValBook();
+    return;
+  }
   bar.hidden=false;
   const ahead=state.pages.length-1-state.cur, reading=state.running && state.bg, end=S.next>S.last && ahead===0 && !reading;
   const nSrc=adaptSrc().length;

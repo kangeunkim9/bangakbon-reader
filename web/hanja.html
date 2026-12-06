@@ -8,13 +8,14 @@
 <script data-goatcounter="https://kangeunkim9.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 <style>
 /* 고소설 판독기의 '띄어쓴 글'을 받아 한자 병기를 제안하는 쪽. 판독기 본 화면과 같은 색·글꼴을 쓴다 */
+@font-face{font-family:"고소설 옛한글";src:url(oldhangul.woff2) format("woff2");font-display:swap;unicode-range:U+1100-11FF,U+3130-318F,U+A960-A97F,U+D7B0-D7FF,U+AC00-D7A3,U+302E-302F,U+3014-3015,U+3003,U+25A1}   /* Noto Serif CJK KR(OFL)에서 한글·옛한글만 뽑은 것. 맥 사파리 등 옛한글을 못 맞추는 환경용 */
 :root{
   --bg:#eef0ec; --surface:#fbfcfa; --ink:#1b1f24; --muted:#5b636b; --line:#cfd4ce;
   --accent:#264a7c; --accent-ink:#ffffff; --accent-soft:rgba(38,74,124,.12);
   --auto:#1f6b3b; --autobg:#e2f0e5; --cand:#2f55a0; --candbg:#e3eaf7; --off:#9aa1a8; --warn:#8a5a00; --warn-soft:#f6ecd6;
   --f-display:"Gowun Batang","Noto Serif KR",serif;
-  --f-ui:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
-  --f-old:"함초롬바탕","HCR Batang","함초롬돋움","HCR Dotum","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif;
+  --f-ui:"IBM Plex Sans KR","고소설 옛한글","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --f-old:"함초롬바탕","HCR Batang","함초롬돋움","HCR Dotum","Malgun Gothic","맑은 고딕","고소설 옛한글","Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#14171b; --surface:#1c2025; --ink:#e4e7ea; --muted:#9aa3ab; --line:#30363d;

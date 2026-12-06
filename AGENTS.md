@@ -18,6 +18,7 @@
   - 옛한글 익히기(ByT5 분야 적응 사전학습): 말뭉치 `build_oldkor_corpus.py`(KOHICO·AI허브·행자료·장서각, 검증 작품·시험용 제외) → 학습 `pretrain_byt5_oldkor.py`
   - 앞 면에서 고친 글로 판독 모델의 마지막 층만 책에 맞추면 뒤 면이 나아지는지 재기: `adapt_head_probe.py`
   - 필사본에서 자주 틀리는 글자 짝·오류 종류 세기: `confusion_pilsa.py`
+  - 판독 모델이 확신하는 자리는 보정이 뒤집지 못하게 하는 시험(문턱·비례): `gate_lm_probe.py`
   - ByT5가 문맥을 읽는지 재기(검증 작품에서 음절 가리고 헷갈리는 음절 가운데 고르기, 7-gram과 비교): `t5_context_probe.py`
   - 문맥 보고 한자 병기하기 시험(ByT5-small): `train_byt5_hanja.py`. 자료는 드라이브 `4_말뭉치_비공개/byt5_hanja/`(장서각·세종 전사에서 뽑음, 저장소에 넣지 않음)
   - 검증 작품의 원문이 정답을 다 덮는지 확인: `cover_check.py`, `cover_pending.py`

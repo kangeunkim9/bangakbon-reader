@@ -87,6 +87,11 @@ details{color:var(--muted);font-size:.86rem} details p{max-width:70ch}
 .terms td.v{font-family:var(--f-old)}
 .terms input{width:7em;padding:3px 6px;font:inherit;font-family:var(--f-old);border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}
 .terms button{min-height:28px;padding:2px 8px;font-size:.82rem}
+.llmStrip{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:.84rem;background:var(--candbg);border-radius:8px;padding:8px 10px}
+.llmStrip b{font-weight:600}
+.llmStrip .chips{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.llmStrip .chips button{font-size:.8rem;padding:2px 8px;min-height:26px;border-radius:13px;background:var(--bg);border:1px solid var(--line);cursor:pointer;font-family:var(--f-old)}
+.llmStrip .go{font-size:.82rem;padding:3px 10px}
 .llm{display:grid;gap:8px;margin-top:8px;color:var(--ink)} .llm p{margin:0;font-size:.86rem;color:var(--muted)} .llm p.warn{color:var(--warn)}
 .llm input,.llm select{padding:5px 8px;font:inherit;font-size:.88rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-width:0;max-width:100%}
 a{color:var(--accent)}
@@ -115,7 +120,8 @@ a{color:var(--accent)}
 <section id="work" hidden>
   <div class="card side" style="display:grid;gap:8px">
     <div class="bar"><button id="allOn">초록 모두 켜기</button><button id="allOff">초록 모두 끄기</button><span class="stat" id="stat"></span></div>
-    <form class="cmd" id="cmdForm" autocomplete="off"><label for="cmd">고칠 내용</label><input id="cmd" placeholder="예: 부인 → 夫人"><button type="submit">미리 보기</button></form>
+    <form class="cmd" id="cmdForm" autocomplete="off"><label for="cmd">고칠 내용</label><input id="cmd" placeholder="예: 부인 → 夫人, 관직명은 모두 달아 줘"><button type="submit">미리 보기</button><button type="button" id="askLLM" hidden title="규칙으로 알아들을 수 있는 지시도 LLM에게 물어요">LLM에게 묻기</button></form>
+    <div class="llmStrip" id="llmStrip"></div>
     <div class="ex">옛한글 표기는 본문에서 글자를 끌어 고르거나, 본문의 병기 자리·표기 목록의 표기를 눌러 칸에 넣을 수 있어요. 예시: <code>부인 → 夫人</code> · <code>소져 병기 안 함</code> · <code>3쪽부터 왈 → 曰</code> · <code>5~8쪽 부인 → 婦人</code> · <code>처음 한 번만 병기</code> · <code>되돌리기</code>. '부인은 모두 夫人으로 바꿔 줘'처럼 문장으로 써도 되고, 쉼표로 여러 개를 한 번에 쓸 수 있어요.</div>
     <div class="prev" id="prev" hidden></div>
     <div class="hist" id="hist"></div>
@@ -359,12 +365,13 @@ const rangeTxt=c=> c.a&&c.b ? (c.a===c.b?`${c.a}쪽 `:`${c.a}~${c.b}쪽 `) : c.a
 function cmdText(c){ return rangeTxt(c)+(c.type==='set'?`${c.form} → ${c.val}` : c.type==='first' ? `${c.form||'모든 표기'} 처음 한 번만 병기` : `${c.form} 병기 안 함`); }
 // 'first' 지시를 적용하면 꺼질 곳(지금 상태 기준)
 function firstOff(c){ const seen=new Set(), out=[]; for (const k of docOrder()){ if (!hits(c,k) || !S[k].on) continue; const f=S[k].form; if (seen.has(f)) out.push(k); else seen.add(f); } return out; }
-async function preview(text){
+async function preview(text, forceLLM){
   let parts=text.split(/[,，\n]/).map(parseCmd).filter(Boolean); const pv=$('prev'); pv.innerHTML=''; let note='';
   document.querySelectorAll('.s.hl').forEach(e=>e.classList.remove('hl'));
   if (!parts.length){ pv.hidden=true; return; }
   if (parts.length===1 && parts[0].type==='undo'){ if (CMDS.length){ CMDS.pop(); recompute(); pv.hidden=true; $('cmd').value=''; } else { pv.hidden=false; pv.innerHTML='<div class="err">되돌릴 지시가 없어요.</div>'; } return; }
   let bad=parts.filter(c=>c.type==='bad'||c.type==='undo');
+  if (forceLLM && llmReady()) bad=[{type:'bad',text}];
   if (bad.length && llmReady()){
     pv.hidden=false; pv.innerHTML='<div>규칙으로 못 알아들어서 LLM에게 묻는 중이에요… <span class="llmT">0</span>초</div>';
     const t0=Date.now(), tick=setInterval(()=>{ const e=pv.querySelector('.llmT'); if (e) e.textContent=Math.round((Date.now()-t0)/1000); else clearInterval(tick); },1000);
@@ -372,7 +379,8 @@ async function preview(text){
     try { const r=await askLLM(text); parts=r.parts; note=r.note; bad=[]; if (!parts.length){ pv.innerHTML=`<div class="err">LLM도 바꿀 지시를 찾지 못했어요.${note?' ('+esc(note)+')':''}</div>`; return; } }
     catch(e){ pv.innerHTML=`<div class="err">LLM에 묻지 못했어요: ${esc(e.message||e)}</div>`; return; }
   }
-  if (bad.length){ pv.hidden=false; pv.innerHTML=`<div class="err">알아듣지 못했어요: ${bad.map(b=>esc(b.text||'되돌리기')).join(', ')}<br>이렇게 써 주세요: 부인 → 夫人 · 소져 병기 안 함 · 3쪽부터 왈 → 曰 · 5~8쪽 부인 → 婦人</div>`; return; }
+  if (bad.length){ pv.hidden=false; pv.innerHTML=`<div class="err">알아듣지 못했어요: ${bad.map(b=>esc(b.text||'되돌리기')).join(', ')}<br>이렇게 써 주세요: 부인 → 夫人 · 소져 병기 안 함 · 3쪽부터 왈 → 曰 · 5~8쪽 부인 → 婦人</div><div class="bar" style="margin-top:6px"><span>문장 그대로 알아듣게 하려면</span><button type="button" class="pri" id="pvLLM">LLM 연결하고 다시 묻기</button></div>`;
+    $('pvLLM').onclick=()=>{ openLLM(); const k=$('llmKey'); const retry=()=>{ if (llmReady()){ k.removeEventListener('change',retry); preview(text); } }; k.addEventListener('change',retry); }; return; }
   const rows=[]; let manTot=0, any=0;
   for (const c of parts){
     if (c.type==='first'){ const ks=firstOff(c); ks.forEach(k=>document.querySelector(`.s[data-k="${k}"]`).classList.add('hl')); any+=ks.length;
@@ -446,8 +454,19 @@ function llmLoad(){ try { const c=JSON.parse(localStorage.getItem('hj-llm')||'{}
 function llmSave(){ try { localStorage.setItem('hj-llm',JSON.stringify({on:$('llmOn').checked,prov:$('llmProv').value,model:$('llmModel').value.trim(),keep:$('llmKeep').checked}));
     localStorage.removeItem('hj-llm-key'); sessionStorage.removeItem('hj-llm-key'); if ($('llmKey').value.trim()) store().setItem('hj-llm-key',$('llmKey').value.trim()); } catch(e){} llmMsg(); }
 const llmReady=()=>$('llmOn').checked && $('llmKey').value.trim() && $('llmModel').value.trim();
-function llmMsg(){ $('llmMsg').textContent = !$('llmOn').checked ? '꺼져 있어요. 규칙으로만 알아들어요.' : !$('llmKey').value.trim() ? 'API 키를 넣어야 써요.' : `켜져 있어요. 규칙으로 못 알아들은 지시만 ${LLM_NAME[$('llmProv').value]}에게 물어요.`; }
+// LLM을 쓰면 할 수 있는 일을 고칠 내용 칸 바로 아래에서 늘 보여 준다(켜져 있으면 상태와 예시, 꺼져 있으면 연결하기)
+const LLM_EX=['관직명으로 보이는 건 모두 달아 줘','사람 이름은 병기하지 마','지명은 모두 병기해 줘','한 번 병기한 낱말은 뒤에서 빼 줘'];
+function openLLM(){ const d=$('llmBox'); d.open=true; d.scrollIntoView({block:'nearest',behavior:'smooth'}); if (!$('llmOn').checked){ $('llmOn').checked=true; llmSave(); } setTimeout(()=>$('llmKey').focus(),200); }
+function renderStrip(){ const el=$('llmStrip'); if (!el) return; const ready=llmReady();
+  el.innerHTML = ready
+    ? `<span>✨ <b>LLM 연결됨</b> (${esc(LLM_NAME[$('llmProv').value])}) · 문장으로 써도 돼요. 규칙으로 못 알아들으면 LLM에게 물어요.</span><button type="button" class="go" data-a="set">설정</button><div class="chips">${LLM_EX.map(x=>`<button type="button" data-x="${esc(x)}">${esc(x)}</button>`).join('')}</div>`
+    : `<span>✨ <b>LLM을 연결하면</b> '관직명은 모두 달아 줘', '사람 이름은 빼 줘'처럼 문장이나 범주로 한꺼번에 고칠 수 있어요. 내 API 키로 쓰고, 켠 때만 표기 목록이 보내져요.</span><button type="button" class="go pri" data-a="set">LLM 연결하기</button>`;
+  el.querySelectorAll('[data-a="set"]').forEach(b=>b.onclick=openLLM);
+  el.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{ $('cmd').value=b.dataset.x; $('cmd').focus(); });
+  $('askLLM').hidden=!ready; }
+function llmMsg(){ renderStrip(); $('llmMsg').textContent = !$('llmOn').checked ? '꺼져 있어요. 규칙으로만 알아들어요.' : !$('llmKey').value.trim() ? 'API 키를 넣어야 써요.' : `켜져 있어요. 규칙으로 못 알아들은 지시만 ${LLM_NAME[$('llmProv').value]}에게 물어요.`; }
 ['llmOn','llmKeep','llmKey','llmModel'].forEach(id=>$(id).addEventListener('change',llmSave));
+$('llmKey').addEventListener('input',renderStrip);
 $('llmProv').addEventListener('change',()=>{ $('llmModel').value=LLM_DEF[$('llmProv').value]; llmSave(); });
 $('llmForget').onclick=()=>{ $('llmKey').value=''; llmSave(); };
 llmLoad();
@@ -493,6 +512,7 @@ ${rows.join('\n')}
   return {parts, note:String(d.note||'').slice(0,200)};
 }
 $('cmdForm').onsubmit=e=>{ e.preventDefault(); preview($('cmd').value); };
+$('askLLM').onclick=()=>{ if ($('cmd').value.trim()) preview($('cmd').value, true); };
 document.querySelectorAll('.ex code').forEach(c=>c.onclick=()=>{ $('cmd').value=c.textContent; $('cmd').focus(); });
 $('copy').onclick=async()=>{ try{ await navigator.clipboard.writeText($('out').value); $('copied').textContent='복사했어요.'; }catch(e){ $('out').focus(); $('out').select(); $('copied').textContent='선택해 두었어요. Ctrl+C로 복사하세요.'; } };
 $('save').onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([$('out').value],{type:'text/plain;charset=utf-8'})); a.download=`${IN.name||'판독'}_한자병기.txt`; document.body.appendChild(a); a.click(); a.remove(); $('copied').textContent='저장했어요.'; };

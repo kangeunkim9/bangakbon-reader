@@ -22,8 +22,8 @@ if todo_train:
     # ---- 1) 자료: train_svtrv2_pilsa.py의 앞부분(학습 직전까지)을 그대로 돈다. 출발 모델은 v2 ----
     SV_FROM = 'v2'; SV_ADD = False; SV_TAG = 'lc'
     _p = requests.get(RAW + 'train_svtrv2_pilsa.py', timeout=60).text
-    exec(_p[:_p.index('# ---------------- 4) 학습')], globals())
-    _loop = _p[_p.index('# ---------------- 4) 학습'):_p.index('# ---------------- 5) 시험')]
+    exec(_p[:_p.index('\n# ---------------- 4) 학습')], globals())
+    _loop = _p[_p.index('\n# ---------------- 4) 학습'):_p.index('\n# ---------------- 5) 시험')]
     _loop = _loop.replace('NPS = min(len(PALL), 60000)', 'NPS = LC_NPS').replace('EP = SV_EP;', 'EP = LC_EP;')
     assert 'NPS = LC_NPS' in _loop and 'EP = LC_EP;' in _loop, '학습 코드 모양이 바뀌었어요. 이 스크립트를 고쳐야 해요.'
     INIT_STATE = torch.load(SV_INIT, map_location='cpu', weights_only=False)['state']

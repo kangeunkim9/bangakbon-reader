@@ -245,10 +245,13 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 .splines li .tx[role=textbox]{cursor:text;user-select:none;-webkit-user-select:none;white-space:pre-wrap}
 .spaced .spChk{display:block;margin-top:10px;font-size:.85rem}
 .spaced .spChk small{color:var(--muted)}
-.foot .hjrow{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
-.foot .hjrow[hidden]{display:none}
-.foot .hjrow small{color:var(--muted);font-size:.8rem;flex-basis:100%}
-.foot .hjrow .hjlab{font-size:.88rem;font-weight:600}
+.hjrow{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;border-top:1px solid var(--line);padding-top:8px}
+.hjrow[hidden]{display:none}
+.hjrow small{color:var(--muted);font-size:.8rem;flex-basis:100%}
+.hjrow .hjlab{font-size:.88rem;font-weight:600}
+.stepbar .hjrow{justify-content:flex-end}
+.stepbar .hjrow small{display:none}
+.stepbar .hjrow .seg label{padding:4px 10px}
 .splines li .tx:focus,.splines li .tx[contenteditable=true]:focus{border-color:var(--accent)}
 </style>
 
@@ -353,7 +356,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     <button id="saveJson" hidden title="다른 컴퓨터에서 이어서 하거나 보관할 때. PDF와 함께 다시 넣으면 그대로 불러옵니다">결과 파일(.json) 저장</button>
     <button id="copyAll">전체 복사</button>
     <button id="spaceBtn" title="면마다 띄어쓴 글을 모아 한 파일로 만듭니다">띄어쓴 전사문 모으기</button>
-    <div class="hjrow" id="hjFoot" hidden><span class="hjlab">마지막으로, 한자 병기</span><span class="seg hjScope" role="radiogroup" aria-label="한자 병기에 넘길 면"></span><button type="button" class="hjGo" title="고른 면의 띄어쓴 글을 새 창으로 넘겨 한자 병기를 제안받습니다">한자 자동 병기</button><small class="hjNote"></small></div>
+    <div class="hjrow" id="hjFoot" hidden><span class="hjlab">한자 병기</span><span class="seg hjScope" role="radiogroup" aria-label="한자 병기에 넘길 면"></span><button type="button" class="hjGo" title="고른 면의 띄어쓴 글을 새 창으로 넘겨 한자 병기를 제안받습니다">한자 자동 병기</button><small class="hjNote"></small></div>
     <small id="editInfo"></small>
     <small id="trainCount"></small>
     <span class="sp"></span>
@@ -2129,6 +2132,7 @@ function hjScopeUI(box, P){
     note.textContent = v==='cur' ? `지금 보는 ${plab(P)}만 새 창으로 넘겨요.`
       : v==='checked' ? (nk ? `'다음 면으로'를 눌러 확인한 면 ${nk}개${!P.checked&&hjOK(P)?'와 지금 보는 면':''}, 모두 ${n}면을 새 창으로 넘겨요.` : `아직 확인한 면이 없어서 지금 보는 ${plab(P)}만 넘겨요.`)
       : `읽은 면 ${n}개를 모두 새 창으로 넘겨요. 아직 안 고친 면도 들어가요.`;
+    const g=box.querySelector('.hjGo'); if (g) g.title=note.textContent;
   };
   seg.querySelectorAll('input').forEach(r=>r.onchange=()=>{ state.hjScope=r.value; upd(); });
   upd();
@@ -2282,7 +2286,11 @@ function stepAll(){
 function renderHjFoot(){
   const box=$('hjFoot'), P=state.pages[state.cur];
   if (!P || P.sample || !state.pages.some(hjOK)){ box.hidden=true; return; }
+  // 아래 막대(이 면 다 고쳤어요)가 있으면 그 밑에, 없으면(면 사진 한 장 등) 맨 아래 단추 줄에 둔다
+  const host = (state.step && !P.sample) ? $('stepbar') : document.querySelector('section.foot');
+  if (box.parentNode!==host){ if (host.id==='stepbar') host.appendChild(box); else host.insertBefore(box, $('editInfo')); }
   box.hidden=false; hjScopeUI(box, P);
+  box.querySelector('.hjGo').title = box.querySelector('.hjNote').textContent;
 }
 $('hjFoot').querySelector('.hjGo').onclick=()=>{ const P=state.pages[state.cur]; if (P) toHanja(hjPages(P, $('hjFoot').querySelector('.hjScope input:checked').value)); };
 function renderStep(){

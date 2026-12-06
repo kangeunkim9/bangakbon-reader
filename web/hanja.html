@@ -57,11 +57,29 @@ textarea{width:100%;min-height:160px;padding:10px;border:1px solid var(--line);b
 #pop button{display:block;width:100%;text-align:left;margin:3px 0;padding:4px 8px;min-height:32px;font-family:var(--f-old)}
 #pop input{width:100%;padding:5px 7px;margin-top:4px;font:inherit;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}
 details{color:var(--muted);font-size:.86rem} details p{max-width:70ch}
+.cmd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cmd label{font-weight:600;font-size:.9rem}
+.cmd input{flex:1 1 260px;min-width:0;padding:8px 10px;font:1.05rem var(--f-old);border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
+.ex{font-size:.82rem;color:var(--muted)} .ex code{font-family:var(--f-old);background:var(--bg);padding:0 4px;border-radius:3px;cursor:pointer}
+.prev{border:1px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:10px 12px;display:grid;gap:8px;font-size:.92rem}
+.prev .err{color:var(--warn)}
+.hist{display:flex;flex-wrap:wrap;gap:6px;font-size:.86rem}
+.hist span{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 10px;font-family:var(--f-old)}
+.hist button{min-height:24px;padding:0 8px;border:0;background:none;color:var(--muted)}
+.s.hl{outline:2px solid var(--warn);outline-offset:1px;background:var(--warn-soft)}
+.terms{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.terms table{border-collapse:collapse;width:100%;font-size:.9rem}
+.terms td,.terms th{padding:4px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.terms th{position:sticky;top:0;background:var(--surface);font-weight:600;color:var(--muted);font-size:.8rem}
+.terms td.f{font-family:var(--f-old);white-space:nowrap}
+.terms td.v{font-family:var(--f-old)}
+.terms input{width:7em;padding:3px 6px;font:inherit;font-family:var(--f-old);border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}
+.terms button{min-height:28px;padding:2px 8px;font-size:.82rem}
 a{color:var(--accent)}
 </style></head><body><div class="wrap">
 <header>
   <h1>한자 자동 병기</h1>
-  <p class="sub">판독기에서 넘겨받은 띄어쓴 글에 한자를 제안해요. 초록은 확신이 높아 미리 단 것, 파란 점선은 후보만 있는 것이에요. 눌러서 바꾸거나 끄고, 다 고르면 결과를 저장하거나 복사하세요.</p>
+  <p class="sub">판독기에서 넘겨받은 띄어쓴 글에 한자를 제안해요. 초록은 확신이 높아 미리 단 것, 파란 점선은 후보만 있는 것이에요. 한 곳은 눌러서 바꾸고, 같은 표기를 한꺼번에 고칠 때는 '고칠 내용' 칸에 <b>부인 → 夫人</b>처럼 쓰거나 표기 목록을 쓰세요. 다 고르면 결과를 저장하거나 복사하세요.</p>
 </header>
 
 <section class="card" id="dictCard" hidden>
@@ -83,6 +101,11 @@ a{color:var(--accent)}
 <section id="work" hidden>
   <div class="card" style="display:grid;gap:8px">
     <div class="bar"><button id="allOn">초록 모두 켜기</button><button id="allOff">초록 모두 끄기</button><span class="stat" id="stat"></span></div>
+    <form class="cmd" id="cmdForm" autocomplete="off"><label for="cmd">고칠 내용</label><input id="cmd" placeholder="예: 부인 → 夫人"><button type="submit">미리 보기</button></form>
+    <div class="ex">눌러서 넣기: <code>부인 → 夫人</code> · <code>소져 병기 안 함</code> · <code>3쪽부터 왈 → 曰</code> · <code>5~8쪽 부인 → 婦人</code> · <code>되돌리기</code>. 쉼표로 여러 개를 한 번에 쓸 수 있어요.</div>
+    <div class="prev" id="prev" hidden></div>
+    <div class="hist" id="hist"></div>
+    <details id="termBox"><summary>표기 목록 (많이 나온 순, 여기서 고쳐도 같아요)</summary><div class="terms" id="terms"></div></details>
     <div class="legend"><span><b style="background:var(--autobg)">초록</b> 미리 단 병기(눌러서 끄기·바꾸기)</span><span><b style="border-bottom:2px dotted var(--cand)">파란 점선</b> 후보(눌러서 고르기)</span><span><b style="background:var(--candbg)">파란 바탕</b> 고른 병기</span></div>
   </div>
   <div id="docs" style="display:grid;gap:12px;margin-top:12px"></div>
@@ -144,14 +167,14 @@ function annotWord(w){
   while(out.length){ const last=out[out.length-1], rest=g.slice(last.i+last.L).join('').replace(PUN,''); if(rest===''||T.has(rest)) break; out.pop(); }
   return {g,out};
 }
-function annotate(text){
+function annotate(text, pi){
   const frag=document.createDocumentFragment();
   for(const tok of text.normalize('NFC').split(/(\s+)/)){
     if(!tok) continue; if(/^\s+$/.test(tok)){frag.append(tok);continue;}
     const lead=tok.match(/^[“”"‘’'(（《「『〔\[]*/)[0], core=tok.slice(lead.length);
     const {g,out}=annotWord(core); frag.append(lead); let p=0;
     for(const h of out){ frag.append(g.slice(p,h.i).join(''));
-      const k=S.length; S.push({form:h.f,kind:h.kind,opts:h.opts,val:h.kind==='auto'?h.opts[0]:null,on:h.kind==='auto'});
+      const k=S.length; S.push({form:h.f,kind:h.kind,opts:h.opts,val:h.kind==='auto'?h.opts[0]:null,on:h.kind==='auto',pg:pi,b:{on:h.kind==='auto',val:h.kind==='auto'?h.opts[0]:null}});
       const sp=document.createElement('span'); sp.className='s'; sp.dataset.k=k; sp.textContent=h.f; sp.append(document.createElement('sup')); frag.append(sp); p=h.i+h.L; }
     frag.append(g.slice(p).join(''));
   }
@@ -159,15 +182,17 @@ function annotate(text){
 }
 let IN=null;
 function render(){
-  S=[]; const docs=$('docs'); docs.innerHTML='';
-  for (const pg of IN.pages){
+  S=[]; CMDS=[]; MAN=new Map(); const docs=$('docs'); docs.innerHTML='';
+  IN.pages.forEach((pg,pi)=>{ pg.no = pg.no || +((pg.label||'').match(/(\d+)\s*쪽/)||[])[1] || pi+1; });
+  for (const [pi,pg] of IN.pages.entries()){
     const box=document.createElement('section'); box.className='page';
     if (pg.label){ const h=document.createElement('h3'); h.textContent=pg.label; box.append(h); }
-    const d=document.createElement('div'); d.className='doc'; d.append(annotate(pg.text)); box.append(d); docs.append(box);
+    const d=document.createElement('div'); d.className='doc'; d.dataset.pi=pi; d.append(annotate(pg.text, pi)); box.append(d); docs.append(box);
   }
-  S.forEach((_,k)=>paint(k)); refresh(); $('work').hidden=false;
+  S.forEach((_,k)=>paint(k)); refresh(); renderHist(); $('work').hidden=false;
 }
 function paint(k){ const s=S[k], el=document.querySelector(`.s[data-k="${k}"]`), sup=el.querySelector('sup');
+  if (!s.on && s.kind==='user'){ el.className='s'; sup.textContent=''; return; }   // 지시로 새로 만든 자리인데 지금은 병기 안 함
   el.className='s '+(s.on ? (s.kind==='auto'&&s.val===s.opts[0]?'auto':'pick') : (s.kind==='auto'?'auto off':'cand'));
   sup.textContent = s.on ? `(${s.val})` : s.kind==='auto' ? `(${s.opts[0]})` : s.opts.join('·'); }
 function outText(){
@@ -179,20 +204,127 @@ function outText(){
   return (IN.name?`# ${IN.name} 한자 병기 (자동 제안, 사람이 확인할 것)\n\n`:'')+parts.join('\n\n')+'\n';
 }
 function refresh(){
-  $('out').value=outText();
-  const a=S.filter(s=>s.kind==='auto').length, c=S.length-a, on=S.filter(s=>s.on).length;
+  $('out').value=outText(); renderTerms();
+  const a=S.filter(s=>s.kind==='auto').length, c=S.filter(s=>s.kind==='cand').length, on=S.filter(s=>s.on).length;
   $('stat').textContent=`미리 단 병기 ${a}곳 · 후보 ${c}곳 · 지금 켜진 병기 ${on}곳`;
 }
 const pop=$('pop');
 $('docs').addEventListener('click',e=>{ const el=e.target.closest('.s'); if(!el) return; const k=+el.dataset.k, s=S[k];
   pop.innerHTML=''; const t=document.createElement('div'); t.className='t'; t.textContent=`${s.form} · ${s.kind==='auto'?'미리 단 병기':'후보'}`; pop.append(t);
-  s.opts.forEach(o=>{ const b=document.createElement('button'); b.type='button'; b.textContent=(s.on&&s.val===o?'✓ ':'')+o; b.onclick=()=>{s.on=true;s.val=o;paint(k);refresh();pop.hidden=true;}; pop.append(b); });
-  const off=document.createElement('button'); off.type='button'; off.textContent=(s.on?'':'✓ ')+'병기 안 함'; off.onclick=()=>{s.on=false;paint(k);refresh();pop.hidden=true;}; pop.append(off);
-  const inp=document.createElement('input'); inp.placeholder='직접 입력 후 Enter'; inp.onkeydown=ev=>{ if(ev.key==='Enter'&&inp.value.trim()){ s.on=true; s.val=inp.value.trim(); if(!s.opts.includes(s.val)) s.opts=[...s.opts,s.val]; paint(k);refresh();pop.hidden=true; } }; pop.append(inp);
+  const same=S.reduce((n,x)=>n+(x.form===s.form),0);
+  const setOne=(on,val)=>{ MAN.set(k,{on,val,t:++TICK}); recompute(); pop.hidden=true; };
+  const setAll=(on,val)=>{ pop.hidden=true; addCmd({type:on?'set':'off', form:s.form, val, a:0, b:0, text: on?`${s.form} → ${val}`:`${s.form} 병기 안 함`, force:false}); };
+  s.opts.forEach(o=>{ const b=document.createElement('button'); b.type='button'; b.textContent=(s.on&&s.val===o?'✓ ':'')+o; b.onclick=()=>setOne(true,o); pop.append(b); });
+  const off=document.createElement('button'); off.type='button'; off.textContent=(s.on?'':'✓ ')+'병기 안 함'; off.onclick=()=>setOne(false,null); pop.append(off);
+  const inp=document.createElement('input'); inp.placeholder='직접 입력 후 Enter'; inp.onkeydown=ev=>{ if(ev.key==='Enter'&&inp.value.trim()){ const v=inp.value.trim(); if(!s.opts.includes(v)) s.opts=[...s.opts,v]; setOne(true,v); } }; pop.append(inp);
+  if (same>1){ const t2=document.createElement('div'); t2.className='t'; t2.style.marginTop='8px'; t2.textContent=`같은 표기 ${same}곳 모두`; pop.append(t2);
+    const cur=s.on?s.val:null;
+    if (cur){ const b=document.createElement('button'); b.type='button'; b.textContent=`모두 ${cur}로`; b.onclick=()=>setAll(true,cur); pop.append(b); }
+    const b2=document.createElement('button'); b2.type='button'; b2.textContent='모두 병기 안 함'; b2.onclick=()=>setAll(false,null); pop.append(b2); }
   const r=el.getBoundingClientRect(); pop.hidden=false; pop.style.left=Math.max(8,Math.min(window.scrollX+r.left, window.scrollX+document.documentElement.clientWidth-200))+'px'; pop.style.top=(window.scrollY+r.bottom+4)+'px'; e.stopPropagation(); });
 document.addEventListener('click',e=>{ if(!pop.contains(e.target)) pop.hidden=true; });
-$('allOn').onclick=()=>{ S.forEach((s,k)=>{ if(s.kind==='auto'){s.on=true;s.val=s.opts[0];paint(k);} }); refresh(); };
-$('allOff').onclick=()=>{ S.forEach((s,k)=>{ if(s.kind==='auto'){s.on=false;paint(k);} }); refresh(); };
+$('allOn').onclick=()=>addCmd({type:'allon', text:'초록 모두 켜기', a:0, b:0});
+$('allOff').onclick=()=>addCmd({type:'alloff', text:'초록 모두 끄기', a:0, b:0});
+// ---- 일괄 고치기: 지시(CMDS)를 차례로 적용하고, 본문에서 한 곳만 고친 것(MAN)은 예외로 남긴다 ----
+let CMDS=[], MAN=new Map(), TICK=0, PEND=null;
+const HJ=/^[㐀-鿿豈-﫿\u{20000}-\u{2ffff}]+$/u;
+const inRange=(c,k)=>{ const no=IN.pages[S[k].pg].no; return (!c.a || no>=c.a) && (!c.b || no<=c.b); };
+function hits(c,k){ const s=S[k]; if (!inRange(c,k)) return false;
+  if (c.type==='allon' || c.type==='alloff') return s.kind==='auto';
+  return s.form===c.form; }
+function recompute(){
+  S.forEach((s,k)=>{
+    let on=s.b.on, val=s.b.val, t=0; const m=MAN.get(k);
+    for (const c of CMDS){ if (!hits(c,k)) continue; if (m && m.t>c.t0 && !c.force) continue; if (m && c.force && c.t0<m.t) continue;
+      if (c.type==='set'){ on=true; val=c.val; } else if (c.type==='off' || c.type==='alloff'){ on=false; } else if (c.type==='allon'){ on=true; val=s.opts[0]; } }
+    if (m){ const forced=CMDS.some(c=>c.force && c.t0>m.t && hits(c,k)); if (!forced){ on=m.on; val=m.val; } }
+    if (val && !s.opts.includes(val)) s.opts=[...s.opts, val];
+    s.on=on; s.val=val; paint(k);
+  });
+  refresh(); renderHist();
+}
+// 사전이 잡지 않은 자리도 지시로 달 수 있게: 어절 첫머리에서 그 표기를 찾아 새 자리로 만든다
+function newSpots(c){
+  const out=[]; if (c.type!=='set') return out;   // 빼기는 이미 잡힌 자리만
+  document.querySelectorAll('#docs .doc').forEach(d=>{ const pi=+d.dataset.pi, no=IN.pages[pi].no; if ((c.a && no<c.a) || (c.b && no>c.b)) return;
+    for (const n of [...d.childNodes]){ if (n.nodeType!==3) continue; const t=n.textContent; const re=new RegExp('(^|[\\s“”"‘’\'(（《「『〔\\[])'+c.form.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g'); let m;
+      while ((m=re.exec(t))){ const at=m.index+m[1].length; const nx=G(t.slice(at+c.form.length, at+c.form.length+4))[0]||''; if (nx && /[가-힣ᄀ-ᇿ]/.test(nx) && G(c.form+nx).length===G(c.form).length) continue; out.push({n, at, pi}); } } });
+  return out;
+}
+function makeSpots(c){
+  const sp=newSpots(c); const byNode=new Map(); sp.forEach(x=>{ if (!byNode.has(x.n)) byNode.set(x.n,[]); byNode.get(x.n).push(x); });
+  for (const [n,list] of byNode){ const t=n.textContent; const frag=document.createDocumentFragment(); let p=0;
+    for (const x of list){ frag.append(t.slice(p,x.at)); const k=S.length; S.push({form:c.form,kind:'user',opts:[],val:null,on:false,pg:x.pi,b:{on:false,val:null}});
+      const el=document.createElement('span'); el.className='s'; el.dataset.k=k; el.textContent=c.form; el.append(document.createElement('sup')); frag.append(el); p=x.at+c.form.length; }
+    frag.append(t.slice(p)); n.replaceWith(frag); }
+  return sp.length;
+}
+function parseCmd(line){
+  let t=line.trim().replace(/\s+/g,' '), a=0, b=0, m;
+  if (!t) return null;
+  if (/^(되돌리기|취소|undo)$/i.test(t)) return {type:'undo'};
+  if ((m=t.match(/^(\d+)\s*(?:~|-|–|부터)\s*(\d+)\s*쪽(?:까지)?\s*(?:에서|는|은)?\s*/))){ a=+m[1]; b=+m[2]; t=t.slice(m[0].length); }
+  else if ((m=t.match(/^(\d+)\s*쪽\s*부터\s*/))){ a=+m[1]; t=t.slice(m[0].length); }
+  else if ((m=t.match(/^(\d+)\s*쪽\s*까지\s*/))){ b=+m[1]; t=t.slice(m[0].length); }
+  else if ((m=t.match(/^(\d+)\s*쪽(?:에서|은|는)?\s+/))){ a=b=+m[1]; t=t.slice(m[0].length); }
+  t=t.replace(/^['"“‘]|['"”’]$/g,'').replace(/(?:은|는)\s+/,' ').trim();
+  if ((m=t.match(/^(\S+?)\s*(?:모두|다|전부)?\s*(?:병기\s*)?(?:안\s*함|안\s*하기|안함|빼기|지우기|없음|끄기)$/))) return {type:'off', form:m[1], a, b};
+  if ((m=t.match(/^(\S+?)\s*(?:→|->|=>|=|:|>)\s*(\S+)$/)) || (m=t.match(/^(\S+?)\s+(?:모두|다|전부)?\s*(\S+?)(?:로|으로)?$/))){ if (HJ.test(m[2])) return {type:'set', form:m[1], val:m[2], a, b}; }
+  return {type:'bad', text:line.trim()};
+}
+const rangeTxt=c=> c.a&&c.b ? (c.a===c.b?`${c.a}쪽 `:`${c.a}~${c.b}쪽 `) : c.a ? `${c.a}쪽부터 ` : c.b ? `${c.b}쪽까지 ` : '';
+function cmdText(c){ return rangeTxt(c)+(c.type==='set'?`${c.form} → ${c.val}`:`${c.form} 병기 안 함`); }
+function preview(text){
+  const parts=text.split(/[,，\n]/).map(parseCmd).filter(Boolean); const pv=$('prev'); pv.innerHTML='';
+  document.querySelectorAll('.s.hl').forEach(e=>e.classList.remove('hl'));
+  if (!parts.length){ pv.hidden=true; return; }
+  if (parts.length===1 && parts[0].type==='undo'){ if (CMDS.length){ CMDS.pop(); recompute(); pv.hidden=true; $('cmd').value=''; } else { pv.hidden=false; pv.innerHTML='<div class="err">되돌릴 지시가 없어요.</div>'; } return; }
+  const bad=parts.filter(c=>c.type==='bad'||c.type==='undo');
+  if (bad.length){ pv.hidden=false; pv.innerHTML=`<div class="err">알아듣지 못했어요: ${bad.map(b=>esc(b.text||'되돌리기')).join(', ')}<br>이렇게 써 주세요: 부인 → 夫人 · 소져 병기 안 함 · 3쪽부터 왈 → 曰 · 5~8쪽 부인 → 婦人</div>`; return; }
+  const rows=[]; let manTot=0, any=0;
+  for (const c of parts){
+    const ks=S.map((_,k)=>k).filter(k=>S[k].form===c.form && inRange(c,k)); ks.forEach(k=>document.querySelector(`.s[data-k="${k}"]`).classList.add('hl'));
+    const now={}; ks.forEach(k=>{ const v=S[k].on?S[k].val:'병기 없음'; now[v]=(now[v]||0)+1; });
+    const man=ks.filter(k=>MAN.has(k)).length; manTot+=man; const nw=newSpots(c).length;
+    any+=ks.length+nw;
+    if (!ks.length && !nw){ rows.push(`<div><b>${esc(cmdText(c))}</b>: ${c.type==='off'?'병기가 제안된 곳이 없어요.':'이 표기를 찾지 못했어요.'}</div>`); continue; }
+    rows.push(`<div><b>${esc(cmdText(c))}</b>: ${ks.length+nw}곳${ks.length?` (지금 ${Object.entries(now).map(([v,n])=>`${esc(v)} ${n}곳`).join(', ')})`:''}${nw?` · 사전이 잡지 않은 자리 ${nw}곳 새로`:''}${man?` · 본문에서 따로 고친 ${man}곳은 그대로 둠`:''}</div>`);
+  }
+  pv.hidden=false;
+  if (!any){ pv.innerHTML=rows.join(''); return; }
+  pv.innerHTML=rows.join('')+`<div class="bar">${manTot?'<label><input type="checkbox" id="pvForce"> 따로 고친 곳도 바꾸기</label>':''}<button type="button" class="pri" id="pvOk">적용</button><button type="button" id="pvNo">취소</button></div>`;
+  PEND=parts;
+  $('pvOk').onclick=()=>{ const f=!!($('pvForce')&&$('pvForce').checked); PEND.forEach(c=>{ c.force=f; c.text=cmdText(c); addCmd(c, true); }); recompute(); pv.hidden=true; PEND=null; $('cmd').value='';
+    document.querySelectorAll('.s.hl').forEach(e=>e.classList.remove('hl')); };
+  $('pvNo').onclick=()=>{ pv.hidden=true; PEND=null; document.querySelectorAll('.s.hl').forEach(e=>e.classList.remove('hl')); };
+  const first=document.querySelector('.s.hl'); if (first) first.scrollIntoView({block:'nearest'});
+}
+function addCmd(c, noRecompute){ c.t0=++TICK; if (c.type==='set') makeSpots(c); CMDS.push(c); if (!noRecompute) recompute(); }
+function renderHist(){
+  const h=$('hist'); h.innerHTML='';
+  CMDS.forEach((c,i)=>{ const n=S.filter((s,k)=>hits(c,k)).length; const sp=document.createElement('span'); sp.textContent=`${i+1}. ${c.text} (${n}곳)${c.force?' · 따로 고친 곳 포함':''}`;
+    const x=document.createElement('button'); x.type='button'; x.textContent='✕'; x.title='이 지시만 취소'; x.setAttribute('aria-label',c.text+' 취소'); x.onclick=()=>{ CMDS.splice(i,1); recompute(); };
+    sp.append(x); h.append(sp); });
+}
+function renderTerms(){
+  const box=$('terms'); if (!$('termBox').open){ box.innerHTML=''; return; }
+  const by=new Map(); S.forEach(s=>{ if (!by.has(s.form)) by.set(s.form,[]); by.get(s.form).push(s); });
+  const rows=[...by].sort((a,b)=>b[1].length-a[1].length);
+  box.innerHTML='<table><thead><tr><th>표기</th><th>곳</th><th>지금</th><th>모두 바꾸기</th></tr></thead><tbody></tbody></table>';
+  const tb=box.querySelector('tbody');
+  for (const [f,list] of rows){ const now={}; list.forEach(s=>{ const v=s.on?s.val:'없음'; now[v]=(now[v]||0)+1; });
+    const tr=document.createElement('tr'); const top=Object.entries(now).sort((a,b)=>b[1]-a[1]);
+    tr.innerHTML=`<td class="f">${esc(f)}</td><td>${list.length}</td><td class="v">${top.map(([v,n])=>`${esc(v)}${top.length>1?' '+n:''}`).join(' · ')}</td><td><input aria-label="${esc(f)} 한자" placeholder="${esc((list.find(s=>s.opts.length)||{opts:['']}).opts[0])}"> <button type="button" class="tSet">적용</button> <button type="button" class="tOff">빼기</button></td>`;
+    const inp=tr.querySelector('input');
+    tr.querySelector('.tSet').onclick=()=>{ const v=(inp.value.trim()||inp.placeholder).trim(); if (!HJ.test(v)) { inp.focus(); return; } addCmd({type:'set', form:f, val:v, a:0, b:0, text:`${f} → ${v}`}); };
+    inp.onkeydown=e=>{ if (e.key==='Enter') tr.querySelector('.tSet').click(); };
+    tr.querySelector('.tOff').onclick=()=>addCmd({type:'off', form:f, a:0, b:0, text:`${f} 병기 안 함`});
+    tb.append(tr); }
+}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+$('termBox').addEventListener('toggle',renderTerms);
+$('cmdForm').onsubmit=e=>{ e.preventDefault(); preview($('cmd').value); };
+document.querySelectorAll('.ex code').forEach(c=>c.onclick=()=>{ $('cmd').value=c.textContent; $('cmd').focus(); });
 $('copy').onclick=async()=>{ try{ await navigator.clipboard.writeText($('out').value); $('copied').textContent='복사했어요.'; }catch(e){ $('out').focus(); $('out').select(); $('copied').textContent='선택해 두었어요. Ctrl+C로 복사하세요.'; } };
 $('save').onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([$('out').value],{type:'text/plain;charset=utf-8'})); a.download=`${IN.name||'판독'}_한자병기.txt`; document.body.appendChild(a); a.click(); a.remove(); $('copied').textContent='저장했어요.'; };
 $('goPaste').onclick=()=>{ const t=$('inp').value.trim(); if (!t) return; IN={name:'', pages:[{label:'', text:t}]}; render(); };

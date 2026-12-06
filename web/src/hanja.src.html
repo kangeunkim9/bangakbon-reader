@@ -75,6 +75,8 @@ details{color:var(--muted);font-size:.86rem} details p{max-width:70ch}
 .terms td.v{font-family:var(--f-old)}
 .terms input{width:7em;padding:3px 6px;font:inherit;font-family:var(--f-old);border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}
 .terms button{min-height:28px;padding:2px 8px;font-size:.82rem}
+.llm{display:grid;gap:8px;margin-top:8px;color:var(--ink)} .llm p{margin:0;font-size:.86rem;color:var(--muted)} .llm p.warn{color:var(--warn)}
+.llm input,.llm select{padding:5px 8px;font:inherit;font-size:.88rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-width:0;max-width:100%}
 a{color:var(--accent)}
 </style></head><body><div class="wrap">
 <header>
@@ -105,6 +107,19 @@ a{color:var(--accent)}
     <div class="ex">눌러서 넣기: <code>부인 → 夫人</code> · <code>소져 병기 안 함</code> · <code>3쪽부터 왈 → 曰</code> · <code>5~8쪽 부인 → 婦人</code> · <code>되돌리기</code>. '부인은 모두 夫人으로 바꿔 줘'처럼 문장으로 써도 되고, 쉼표로 여러 개를 한 번에 쓸 수 있어요.</div>
     <div class="prev" id="prev" hidden></div>
     <div class="hist" id="hist"></div>
+    <details id="llmBox"><summary>LLM으로 고치기 (선택, 내 API 키로)</summary>
+      <div class="llm">
+        <p>규칙으로 못 알아듣는 지시(예: <i>관직명으로 보이는 건 모두 달아 줘</i>)를 LLM에게 물어 지시로 바꿔요. 바꾼 지시도 먼저 미리 보기로 보여 주고, 적용은 직접 눌러야 해요.</p>
+        <p class="warn">켜면 지시와 함께 <b>표기 목록과 그 앞뒤 글 일부</b>가 고른 회사(Anthropic 또는 Google)로 보내져요. 원문 이미지는 보내지 않아요. 요금은 내 API 키 계정에 붙어요. 키는 이 브라우저에만 두고 판독기 쪽으로는 보내지 않아요.</p>
+        <div class="bar"><label><input type="checkbox" id="llmOn"> LLM 쓰기</label>
+          <select id="llmProv" aria-label="LLM 회사"><option value="anthropic">Anthropic (Claude)</option><option value="google">Google (Gemini)</option></select>
+          <input id="llmModel" aria-label="모델 이름" size="18">
+          <input id="llmKey" type="password" placeholder="API 키" aria-label="API 키" autocomplete="off" size="22">
+          <label><input type="checkbox" id="llmKeep"> 이 브라우저에 키 기억</label>
+          <button type="button" id="llmForget">키 지우기</button></div>
+        <small class="stat" id="llmMsg"></small>
+      </div>
+    </details>
     <details id="termBox"><summary>표기 목록 (많이 나온 순, 여기서 고쳐도 같아요)</summary><div class="terms" id="terms"></div></details>
     <div class="legend"><span><b style="background:var(--autobg)">초록</b> 미리 단 병기(눌러서 끄기·바꾸기)</span><span><b style="border-bottom:2px dotted var(--cand)">파란 점선</b> 후보(눌러서 고르기)</span><span><b style="background:var(--candbg)">파란 바탕</b> 고른 병기</span></div>
   </div>
@@ -118,6 +133,7 @@ a{color:var(--accent)}
 <details><summary>이 기능에 대해</summary>
 <p>사전은 한국학중앙연구원 장서각 원문 텍스트와 국립국어원 21세기 세종계획 역사 말뭉치에서 '표기(漢字)' 꼴 병기 약 16만 곳을 모아 만들었어요(판독기 성능을 재는 검증용 작품은 빼고, 국문소설 쪽 빈도에 가중치). 3회 이상 나오고 한 한자로 90% 넘게 쏠린 표기는 미리 달고, 그 밖은 후보를 3개까지 보여 줘요. 어절 앞에서부터 가장 긴 표기를 찾고, 뒤에 남는 꼬리가 조사·어미가 아니면 달지 않아요. 한 글자 말은 어절 전체가 그 글자일 때만 달아요.</p>
 <p>유이양문록 권11(사전에 넣지 않은 검증 작품)의 정답 본문으로 재 보니 미리 단 병기의 약 92%가 원문 병기와 같았어요. 판독 오류와 자동 띄어쓰기 오류가 섞인 글에서는 이보다 낮을 수 있어요. 한 글자 한자어와 작품마다 다른 인명은 아직 잘 못 잡아요.</p>
+<p>'LLM으로 고치기'는 고르는 사람만 쓰는 선택 기능이에요. 켜고 내 API 키를 넣은 때에만, 규칙으로 못 알아들은 지시와 표기 목록·앞뒤 글 일부를 고른 회사로 보내요. 끄면 아무것도 보내지 않아요.</p>
 <p>사전은 비영리 연구·교육용이에요. 자세한 출처와 이용 조건은 <a href="https://github.com/kangeunkim9/bangakbon-reader/blob/main/NOTICE.md" target="_blank" rel="noopener">NOTICE.md</a>에 있어요.</p>
 <p><a href="./">판독기로 돌아가기</a></p>
 </details>
@@ -294,12 +310,17 @@ function parseCmd(line){
 }
 const rangeTxt=c=> c.a&&c.b ? (c.a===c.b?`${c.a}쪽 `:`${c.a}~${c.b}쪽 `) : c.a ? `${c.a}쪽부터 ` : c.b ? `${c.b}쪽까지 ` : '';
 function cmdText(c){ return rangeTxt(c)+(c.type==='set'?`${c.form} → ${c.val}`:`${c.form} 병기 안 함`); }
-function preview(text){
-  const parts=text.split(/[,，\n]/).map(parseCmd).filter(Boolean); const pv=$('prev'); pv.innerHTML='';
+async function preview(text){
+  let parts=text.split(/[,，\n]/).map(parseCmd).filter(Boolean); const pv=$('prev'); pv.innerHTML=''; let note='';
   document.querySelectorAll('.s.hl').forEach(e=>e.classList.remove('hl'));
   if (!parts.length){ pv.hidden=true; return; }
   if (parts.length===1 && parts[0].type==='undo'){ if (CMDS.length){ CMDS.pop(); recompute(); pv.hidden=true; $('cmd').value=''; } else { pv.hidden=false; pv.innerHTML='<div class="err">되돌릴 지시가 없어요.</div>'; } return; }
-  const bad=parts.filter(c=>c.type==='bad'||c.type==='undo');
+  let bad=parts.filter(c=>c.type==='bad'||c.type==='undo');
+  if (bad.length && llmReady()){
+    pv.hidden=false; pv.innerHTML='<div>규칙으로 못 알아들어서 LLM에게 묻는 중이에요…</div>';
+    try { const r=await askLLM(text); parts=r.parts; note=r.note; bad=[]; if (!parts.length){ pv.innerHTML=`<div class="err">LLM도 바꿀 지시를 찾지 못했어요.${note?' ('+esc(note)+')':''}</div>`; return; } }
+    catch(e){ pv.innerHTML=`<div class="err">LLM에 묻지 못했어요: ${esc(e.message||e)}</div>`; return; }
+  }
   if (bad.length){ pv.hidden=false; pv.innerHTML=`<div class="err">알아듣지 못했어요: ${bad.map(b=>esc(b.text||'되돌리기')).join(', ')}<br>이렇게 써 주세요: 부인 → 夫人 · 소져 병기 안 함 · 3쪽부터 왈 → 曰 · 5~8쪽 부인 → 婦人</div>`; return; }
   const rows=[]; let manTot=0, any=0;
   for (const c of parts){
@@ -311,6 +332,7 @@ function preview(text){
     rows.push(`<div><b>${esc(cmdText(c))}</b>: ${ks.length+nw}곳${ks.length?` (지금 ${Object.entries(now).map(([v,n])=>`${esc(v)} ${n}곳`).join(', ')})`:''}${nw?` · 사전이 잡지 않은 자리 ${nw}곳 새로`:''}${man?` · 본문에서 따로 고친 ${man}곳은 그대로 둠`:''}</div>`);
   }
   pv.hidden=false;
+  if (note || parts.some(c=>c.llm)) rows.unshift(`<div class="stat">LLM이 이렇게 알아들었어요${note?': '+esc(note):''}. 맞는지 보고 적용하세요.</div>`);
   if (!any){ pv.innerHTML=rows.join(''); return; }
   pv.innerHTML=rows.join('')+`<div class="bar">${manTot?'<label><input type="checkbox" id="pvForce"> 따로 고친 곳도 바꾸기</label>':''}<button type="button" class="pri" id="pvOk">적용</button><button type="button" id="pvNo">취소</button></div>`;
   PEND=parts;
@@ -343,6 +365,52 @@ function renderTerms(){
 }
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 $('termBox').addEventListener('toggle',renderTerms);
+// ---- LLM(선택): 이용자가 자기 키를 넣고 켠 때만. 지시를 우리 지시 꼴(JSON)로 바꿔 달라고만 한다 ----
+const LLM_DEF={anthropic:'claude-haiku-5-5', google:'gemini-3.6-flash'};
+const store=()=>$('llmKeep').checked ? localStorage : sessionStorage;
+function llmLoad(){ try { const c=JSON.parse(localStorage.getItem('hj-llm')||'{}'); $('llmOn').checked=!!c.on; $('llmProv').value=c.prov||'anthropic'; $('llmModel').value=c.model||LLM_DEF[$('llmProv').value];
+    $('llmKeep').checked=!!c.keep; $('llmKey').value=(c.keep?localStorage:sessionStorage).getItem('hj-llm-key')||''; } catch(e){} llmMsg(); }
+function llmSave(){ try { localStorage.setItem('hj-llm',JSON.stringify({on:$('llmOn').checked,prov:$('llmProv').value,model:$('llmModel').value.trim(),keep:$('llmKeep').checked}));
+    localStorage.removeItem('hj-llm-key'); sessionStorage.removeItem('hj-llm-key'); if ($('llmKey').value.trim()) store().setItem('hj-llm-key',$('llmKey').value.trim()); } catch(e){} llmMsg(); }
+const llmReady=()=>$('llmOn').checked && $('llmKey').value.trim() && $('llmModel').value.trim();
+function llmMsg(){ $('llmMsg').textContent = !$('llmOn').checked ? '꺼져 있어요. 규칙으로만 알아들어요.' : !$('llmKey').value.trim() ? 'API 키를 넣어야 써요.' : `켜져 있어요. 규칙으로 못 알아들은 지시만 ${$('llmProv').value==='anthropic'?'Claude':'Gemini'}에게 물어요.`; }
+['llmOn','llmKeep','llmKey','llmModel'].forEach(id=>$(id).addEventListener('change',llmSave));
+$('llmProv').addEventListener('change',()=>{ $('llmModel').value=LLM_DEF[$('llmProv').value]; llmSave(); });
+$('llmForget').onclick=()=>{ $('llmKey').value=''; llmSave(); };
+llmLoad();
+function ctxOf(form){ for (const pg of IN.pages){ const i=pg.text.indexOf(form); if (i>=0) return pg.text.slice(Math.max(0,i-12), i+form.length+12).replace(/\s+/g,' '); } return ''; }
+async function askLLM(instr){
+  const by=new Map(); S.forEach(s=>{ if (!by.has(s.form)) by.set(s.form,[]); by.get(s.form).push(s); });
+  const rows=[...by].sort((a,b)=>b[1].length-a[1].length).slice(0,400).map(([f,l])=>{ const now={}; l.forEach(s=>{ const v=s.on?s.val:'-'; now[v]=(now[v]||0)+1; });
+    const opts=[...new Set(l.flatMap(s=>s.opts))].slice(0,4).join('/'); return `${f}\t${l.length}\t${Object.entries(now).map(([v,n])=>v+':'+n).join(',')}\t${opts}\t${ctxOf(f)}`; });
+  const pages=IN.pages.map(p=>p.no).filter(Boolean);
+  const prompt=`너는 한국 고전소설(옛한글) 판독문에 한자를 병기하는 검수 도구의 보조야. 이용자의 지시를 아래 JSON 꼴의 명령으로만 바꿔.
+명령 종류: {"type":"set","form":"표기","val":"漢字","from":쪽번호|0,"to":쪽번호|0} = 그 표기를 모두 그 한자로 병기, {"type":"off","form":"표기","from":0,"to":0} = 그 표기는 병기하지 않음.
+form은 반드시 아래 표기 목록에 있는 표기를 그대로 써. 지시가 범주(예: 관직명, 인명)를 말하면 목록에서 그 범주에 드는 표기를 골라 각각 명령을 만들어. 확실하지 않은 표기는 넣지 마. 쪽 범위가 없으면 from, to는 0.
+출력은 {"commands":[...],"note":"한 줄 설명(한국어)"} JSON 하나만.
+있는 쪽: ${pages.length?Math.min(...pages)+'~'+Math.max(...pages):'?'}
+표기 목록(표기, 나온 수, 지금 상태(한자:수, -는 병기 없음), 사전 후보, 앞뒤 글):
+${rows.join('\n')}
+
+지시: ${instr}`;
+  const prov=$('llmProv').value, model=$('llmModel').value.trim(), key=$('llmKey').value.trim(); let txt='';
+  if (prov==='anthropic'){
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model,max_tokens:4000,messages:[{role:'user',content:prompt}]})});
+    const j=await r.json(); if (!r.ok) throw new Error((j.error&&j.error.message)||('HTTP '+r.status)); txt=(j.content||[]).map(c=>c.text||'').join('');
+  } else {
+    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json'}})});
+    const j=await r.json(); if (!r.ok) throw new Error((j.error&&j.error.message)||('HTTP '+r.status)); txt=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+  }
+  const m=txt.match(/\{[\s\S]*\}/); if (!m) throw new Error('알아볼 수 없는 답이 왔어요');
+  const d=JSON.parse(m[0]); const parts=[];
+  for (const c of (d.commands||[])){ const form=String(c.form||'').trim(); if (!form || !knownForm(form)) continue;
+    const a=+c.from||0, b=+c.to||0;
+    if (c.type==='off') parts.push({type:'off',form,a,b,llm:true});
+    else if (c.type==='set' && HJ.test(String(c.val||''))) parts.push({type:'set',form,val:String(c.val),a,b,llm:true}); }
+  return {parts, note:String(d.note||'').slice(0,200)};
+}
 $('cmdForm').onsubmit=e=>{ e.preventDefault(); preview($('cmd').value); };
 document.querySelectorAll('.ex code').forEach(c=>c.onclick=()=>{ $('cmd').value=c.textContent; $('cmd').focus(); });
 $('copy').onclick=async()=>{ try{ await navigator.clipboard.writeText($('out').value); $('copied').textContent='복사했어요.'; }catch(e){ $('out').focus(); $('out').select(); $('copied').textContent='선택해 두었어요. Ctrl+C로 복사하세요.'; } };

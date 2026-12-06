@@ -471,9 +471,26 @@ KP.inkRatio = function(g){
   let dk=0; for (let v=0; v<med-60; v++) dk+=hist[v];
   return n ? dk/n : 0;
 };
+// 두 쪽 사이 그림자: 위아래 여백(글이 없는 띠)에 가늘게 이어진 어두운 세로선을 near 근처(±span)에서 찾는다. 없으면 -1.
+// 책이 사진 가운데에서 벗어나 찍히면 위아래 검은 받침(gutterClamp)이나 먹이 옅은 곳이 실제 쪽 경계와 어긋나서 이것을 먼저 본다(training/bulk_ocr.py margin_line과 같다)
+KP.marginLine = function(g, near, span){
+  const W=g.w, H=g.h, lo=Math.max(Math.floor(W*0.25), near-span), hi=Math.min(Math.floor(W*0.75), near+span);
+  const k=Math.max(3, Math.floor(W/400))|1, win=Math.floor(W/50), ok=new Uint8Array(W).fill(1);
+  for (const [r0,r1] of [[Math.floor(H*0.06),Math.floor(H*0.15)],[Math.floor(H*0.87),Math.floor(H*0.94)]]){
+    const med=new Float64Array(W), col=new Uint8Array(r1-r0);
+    for (let x=0;x<W;x++){ for (let y=r0;y<r1;y++) col[y-r0]=g.d[y*W+x]; const c=Array.from(col).sort((u,v)=>u-v); med[x]=c[c.length>>1]; }
+    const p=convSame(Array.from(med), k);
+    for (let x=lo;x<hi;x++){ const w=p.slice(Math.max(0,x-win), x+win).sort((u,v)=>u-v), base=w[w.length>>1]; if (!(p[x]<base-15 && base>140)) ok[x]=0; }
+  }
+  let best=-1, s=-1;
+  for (let x=lo;x<=hi;x++){ const on=x<hi && ok[x];
+    if (on && s<0) s=x;
+    if (!on && s>=0){ if (x-s<=Math.max(3, W*0.006)){ const c=(s+x-1)>>1; if (best<0 || Math.abs(c-near)<Math.abs(best-near)) best=c; } s=-1; } }
+  return best;
+};
 KP.splitSpreadPaper = function(g){
   if (g.w < g.h*1.15) return [g];
-  const cx=KP.gutterClamp(g);
+  const cx0=KP.gutterClamp(g), ml=KP.marginLine(g, cx0>0?cx0:Math.round(g.w/2), Math.floor(g.w*0.1)), cx=ml>0?ml:cx0;
   if (cx>0){ const W=g.w, H=g.h, crop=(x0,x1)=>{ const w=x1-x0, o=new Uint8Array(w*H); for (let y=0;y<H;y++) o.set(g.d.subarray(y*W+x0, y*W+x1), y*w); return {w, h:H, d:o}; }; return [crop(cx, W), crop(0, cx)]; }
   const W=g.w, H=g.h, y0=Math.floor(H*0.1), y1=Math.floor(H*0.9), paper=new Uint8Array(W);
   const hist=new Int32Array(256);

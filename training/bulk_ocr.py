@@ -61,12 +61,35 @@ def gutter_clamp(im):
                 if best < 0 or abs(c - W / 2) < abs(best - W / 2): best = c
     return best
 
+def margin_line(im, near, span):
+    """위아래 여백(글이 없는 띠)에 세로로 이어진 어두운 선(두 쪽 사이 그림자)을 near 근처(±span)에서 찾는다. 없으면 -1"""
+    W, Hh = im.size; g = np.asarray(im.convert('L'), dtype=np.float32)
+    bands = [g[int(Hh * 0.06):int(Hh * 0.15)], g[int(Hh * 0.87):int(Hh * 0.94)]]
+    lo, hi = max(int(W * 0.25), near - span), min(int(W * 0.75), near + span)
+    ok = None
+    for b in bands:
+        p = np.median(b, axis=0); k = max(3, W // 400) | 1; p = np.convolve(p, np.ones(k) / k, 'same')
+        base = np.array([np.median(p[max(0, x - W // 50):x + W // 50]) for x in range(W)])
+        dark = (p < base - 15) & (base > 140)
+        ok = dark if ok is None else (ok & dark)
+    xs = [x for x in range(lo, hi) if ok[x]]
+    if not xs: return -1
+    # 붙어 있는 덩어리마다 가운데, near에 가장 가까운 것
+    runs = []; s = xs[0]; prev = xs[0]
+    for x in xs[1:] + [None]:
+        if x is None or x != prev + 1:
+            if prev - s + 1 <= max(3, W * 0.006): runs.append((s + prev) // 2)   # 가는 선만(글자 줄은 굵다)
+            s = x
+        prev = x if x is not None else prev
+    if not runs: return -1
+    return min(runs, key=lambda c: abs(c - near))
+
 def split_spread_paper(im):
     """필사본 펼친 면: 위아래 검은 받침이 보이면 그 자리에서, 아니면 종이가 찍힌 폭의 한가운데 근처(±2%)에서
     먹이 가장 옅은 곳으로 나눈다. (KP.splitSpreadPaper와 같은 규칙)"""
     W, Hh = im.size
     if W < Hh * 1.15: return [(im, '', None)]
-    x = gutter_clamp(im)
+    x0 = gutter_clamp(im); m = margin_line(im, x0 if x0 > 0 else W // 2, int(W * 0.1)); x = m if m > 0 else x0
     if x > 0: return [(im.crop((x, 0, W, Hh)), '오른쪽', [x, W]), (im.crop((0, 0, x, Hh)), '왼쪽', [0, x])]
     g = np.asarray(im.convert('L'), dtype=np.float32)[int(Hh * 0.1):int(Hh * 0.9)]
     paper = np.percentile(g, 80, axis=0) > 140

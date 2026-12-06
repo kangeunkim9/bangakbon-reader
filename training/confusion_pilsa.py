@@ -13,6 +13,7 @@ EV_A = globals().get('CF_A', 'p7'); EV_B = EV_A; EV_LM = True; EV_AB = []; EV_GR
 _es = requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/eval_set.py', timeout=60).text
 exec(_es[:_es.index('if True:   # 셀에서 exec로 바로 돈다')])
 CF_PAGES = globals().get('CF_PAGES', 12); CF_TOP = globals().get('CF_TOP', 40)
+CF_GREEDY = globals().get('CF_GREEDY', False)   # True면 보정 없이 판독 모델만으로 읽은 것을 센다(보정 탓인지 가르려고)
 GE = EA['G']; AB = SITE_AB['필사본']
 
 def parts(s):
@@ -39,7 +40,7 @@ def read_face(crops):
     keep = [out[k] for k in range(nn_) if k not in rm]
     lens = [len(B['G'](x[0])) for x in keep]
     if not keep or all(x < 3 for x in lens[:6]) or float(np.median(lens)) < 8 or np.mean(conf) < 0.55: return None
-    return [GE['beam'](x[2], *AB) for x in keep]
+    return [x[0] for x in keep] if CF_GREEDY else [GE['beam'](x[2], *AB) for x in keep]
 
 for n in WORKS['필사본']:
     work = find_work(n)
@@ -96,7 +97,7 @@ for n in WORKS['필사본']:
     print(W[-1] if W else name, flush=True)
 
 tot = sum(KIND.values()); ng = sum(w['정답 글자'] for w in W)
-print(f'\n필사본 {len(W)}종, 정답 {ng}자, 오류 {tot}개 (오류율 {100 * tot / max(1, ng):.2f}%, 보정 {AB})')
+print(f'\n필사본 {len(W)}종, 정답 {ng}자, 오류 {tot}개 (오류율 {100 * tot / max(1, ng):.2f}%, ' + ('보정 없음' if CF_GREEDY else f'보정 {AB}') + ')')
 print('1) 오류 종류:', ', '.join(f'{k} {v}({100 * v / tot:.0f}%)' for k, v in KIND.most_common()))
 print(f'3) 한 행이 통째로 무너진 곳(행 오류율 50% 넘음)의 오류: {LINE_ERR[0]}개({100 * LINE_ERR[0] / max(1, tot):.0f}%) → 아래 세기에서는 뺌')
 sub = sum(C.values())
@@ -106,7 +107,7 @@ for (a, b), v in PAIR.most_common(CF_TOP): print(f'   {a} → {b}  {v}')
 print('   자모 짝 상위 25:')
 for (lab, a, b), v in JAMO.most_common(25): print(f'   [{lab}] {a} → {b}  {v}')
 os.makedirs(ROOT + '/기록', exist_ok=True)
-fn = ROOT + f"/기록/필사본_오류분석_{datetime.datetime.now().strftime('%Y-%m-%d_%H%M')}.json"
+fn = ROOT + f"/기록/필사본_오류분석{"_보정없음" if CF_GREEDY else ""}_{datetime.datetime.now().strftime('%Y-%m-%d_%H%M')}.json"
 json.dump({'모델': EV_A, '보정': AB, '작품': W, '오류 종류': dict(KIND), '무너진 행 오류': LINE_ERR, '다른 곳': dict(C),
            '짝': [[a, b, v] for (a, b), v in PAIR.most_common(300)], '자모 짝': [[l, a, b, v] for (l, a, b), v in JAMO.most_common(200)]},
           open(fn, 'w'), ensure_ascii=False, indent=1)

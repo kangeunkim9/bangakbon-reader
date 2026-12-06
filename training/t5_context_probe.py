@@ -10,6 +10,9 @@
 #   PR_N(기본 3000): 가릴 자리 수, PR_T5: ByT5 모델 폴더
 import os, re, glob, json, gzip, math, random, collections, unicodedata, time
 import numpy as np, torch
+try:
+    from google.colab import drive; drive.mount('/content/drive')
+except Exception: pass
 ROOT = '/content/drive/MyDrive/방각본_판독기'
 PR_N = globals().get('PR_N', 3000)
 PR_T5 = globals().get('PR_T5', ROOT + '/1_모델/byt5_oldkor/model')
@@ -125,7 +128,8 @@ for n, (gi, li, i, true, cs) in enumerate(items):
     for k, v in sc.items():
         best = int(np.argmax(v)); R[k][grp + '_맞힘'] += best == 0; R[k]['전체_맞힘'] += best == 0
     for k in ('전체', grp): R['_수'][k] += 1
-    if (n + 1) % 500 == 0: print(n + 1, int(time.time() - t0), '초', flush=True)
+    if (n + 1) % 250 == 0:   # 런타임이 끊겨도 남도록 중간 결과도 찍는다
+        print(n + 1, int(time.time() - t0), '초  ' + '  '.join(f"{k} {100 * R[k]['전체_맞힘'] / R['_수']['전체']:.1f}%" for k in sc), flush=True)
 
 print(f'\n가린 음절 하나를, 자모 하나만 다른 헷갈리는 음절들(평균 {np.mean([len(x[4]) for x in items]):.1f}개)과 진짜 가운데서 고른 정확도')
 cols = ['전체'] + list(WORKS)

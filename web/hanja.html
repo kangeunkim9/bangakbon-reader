@@ -116,7 +116,7 @@ a{color:var(--accent)}
   <div class="card side" style="display:grid;gap:8px">
     <div class="bar"><button id="allOn">초록 모두 켜기</button><button id="allOff">초록 모두 끄기</button><span class="stat" id="stat"></span></div>
     <form class="cmd" id="cmdForm" autocomplete="off"><label for="cmd">고칠 내용</label><input id="cmd" placeholder="예: 부인 → 夫人"><button type="submit">미리 보기</button></form>
-    <div class="ex">옛한글 표기는 본문에서 글자를 끌어 고르거나, 본문의 병기 자리·표기 목록의 표기를 눌러 칸에 넣을 수 있어요. 예시: <code>부인 → 夫人</code> · <code>소져 병기 안 함</code> · <code>3쪽부터 왈 → 曰</code> · <code>5~8쪽 부인 → 婦人</code> · <code>되돌리기</code>. '부인은 모두 夫人으로 바꿔 줘'처럼 문장으로 써도 되고, 쉼표로 여러 개를 한 번에 쓸 수 있어요.</div>
+    <div class="ex">옛한글 표기는 본문에서 글자를 끌어 고르거나, 본문의 병기 자리·표기 목록의 표기를 눌러 칸에 넣을 수 있어요. 예시: <code>부인 → 夫人</code> · <code>소져 병기 안 함</code> · <code>3쪽부터 왈 → 曰</code> · <code>5~8쪽 부인 → 婦人</code> · <code>처음 한 번만 병기</code> · <code>되돌리기</code>. '부인은 모두 夫人으로 바꿔 줘'처럼 문장으로 써도 되고, 쉼표로 여러 개를 한 번에 쓸 수 있어요.</div>
     <div class="prev" id="prev" hidden></div>
     <div class="hist" id="hist"></div>
     <details id="llmBox"><summary>LLM으로 고치기 (선택, 내 API 키로)</summary>
@@ -280,16 +280,25 @@ const HJ=/^[㐀-鿿豈-﫿\u{20000}-\u{2ffff}]+$/u;
 const inRange=(c,k)=>{ const no=IN.pages[S[k].pg].no; return (!c.a || no>=c.a) && (!c.b || no<=c.b); };
 function hits(c,k){ const s=S[k]; if (!inRange(c,k)) return false;
   if (c.type==='allon' || c.type==='alloff') return s.kind==='auto';
+  if (c.type==='first' && !c.form) return true;
   return s.form===c.form; }
+// 본문에 나온 차례(사전이 잡은 자리와 지시로 새로 만든 자리가 섞여 있어 S 차례와 다를 수 있다)
+function docOrder(){ return [...document.querySelectorAll('#docs .s[data-k]')].map(e=>+e.dataset.k); }
+// 'first'(처음 한 번만 병기): 그 지시 때까지 켜진 병기 가운데 표기마다 본문에서 처음 나온 곳만 남기고 뒤는 끈다
 function recompute(){
-  S.forEach((s,k)=>{
-    let on=s.b.on, val=s.b.val, t=0; const m=MAN.get(k);
-    for (const c of CMDS){ if (!hits(c,k)) continue; if (m && m.t>c.t0 && !c.force) continue; if (m && c.force && c.t0<m.t) continue;
-      if (c.type==='set'){ on=true; val=c.val; } else if (c.type==='off' || c.type==='alloff'){ on=false; } else if (c.type==='allon'){ on=true; val=s.opts[0]; } }
+  const ON=S.map(s=>s.b.on), VAL=S.map(s=>s.b.val), ord=docOrder();
+  const ok=(c,k)=>{ const m=MAN.get(k); if (m && m.t>c.t0 && !c.force) return false; if (m && c.force && c.t0<m.t) return false; return true; };
+  for (const c of CMDS){
+    if (c.type==='first'){ const seen=new Set(); c.n=0;
+      for (const k of ord){ if (!hits(c,k) || !ON[k]) continue; const f=S[k].form; if (!seen.has(f)){ seen.add(f); continue; } if (ok(c,k)){ ON[k]=false; c.n++; } }
+      continue; }
+    S.forEach((s,k)=>{ if (!hits(c,k) || !ok(c,k)) return;
+      if (c.type==='set'){ ON[k]=true; VAL[k]=c.val; } else if (c.type==='off' || c.type==='alloff'){ ON[k]=false; } else if (c.type==='allon'){ ON[k]=true; VAL[k]=s.opts[0]; } });
+  }
+  S.forEach((s,k)=>{ let on=ON[k], val=VAL[k]; const m=MAN.get(k);
     if (m){ const forced=CMDS.some(c=>c.force && c.t0>m.t && hits(c,k)); if (!forced){ on=m.on; val=m.val; } }
     if (val && !s.opts.includes(val)) s.opts=[...s.opts, val];
-    s.on=on; s.val=val; paint(k);
-  });
+    s.on=on; s.val=val; paint(k); });
   refresh(); renderHist();
 }
 // 사전이 잡지 않은 자리도 지시로 달 수 있게: 어절 첫머리에서 그 표기를 찾아 새 자리로 만든다
@@ -323,6 +332,11 @@ function parseCmd(line){
            [/(\d+)\s*쪽(?:에서|에서는|은|는|의|에)?/, m=>[+m[1],+m[1]]]];
   for (const [re,fn] of R){ if ((m=t.match(re))){ [a,b]=fn(m); t=(t.slice(0,m.index)+' '+t.slice(m.index+m[0].length)).trim(); break; } }
   t=t.replace(/[‘’“”'"「」『』]/g,'').replace(/\s+/g,' ').trim();
+  // 처음 한 번만 병기: '한 번 병기한 낱말은 뒤에서는 병기하지 마', '처음 나올 때만 병기', '부인은 첫 번째만'
+  if (/(처음|첫\s*(?:번\s*)?(?:째|번)?|한\s*번)/.test(t) && /(만|뒤|다음|이후|나중|반복|두\s*번째)/.test(t) && !/[→=>]/.test(t)){
+    let form=''; if ((m=t.match(/^(\S+?)(?:은|는|도)\s/)) && knownForm(m[1])) form=m[1];
+    return {type:'first', form, a, b};
+  }
   // 끄기
   const OFF=/\s*(?:한자\s*)?(?:병기(?:를|는)?\s*)?(?:하지\s*마(?:세요|라|십시오)?|달지\s*마(?:세요|라)?|안\s*(?:함|하기|해(?:\s*(?:줘|주세요|요))?|달아(?:\s*(?:줘|주세요))?)|빼(?:기|\s*(?:줘|주세요|라))?|지우기|지워(?:\s*(?:줘|주세요))?|없애(?:\s*(?:줘|주세요))?|없음|끄기|꺼(?:\s*(?:줘|주세요))?|떼(?:\s*(?:줘|주세요))?)$/;
   let off=false; if ((m=t.match(OFF)) && m.index>0){ off=true; t=t.slice(0,m.index).trim(); }
@@ -342,7 +356,9 @@ function parseCmd(line){
   return {type:'bad', text:line.trim()};
 }
 const rangeTxt=c=> c.a&&c.b ? (c.a===c.b?`${c.a}쪽 `:`${c.a}~${c.b}쪽 `) : c.a ? `${c.a}쪽부터 ` : c.b ? `${c.b}쪽까지 ` : '';
-function cmdText(c){ return rangeTxt(c)+(c.type==='set'?`${c.form} → ${c.val}`:`${c.form} 병기 안 함`); }
+function cmdText(c){ return rangeTxt(c)+(c.type==='set'?`${c.form} → ${c.val}` : c.type==='first' ? `${c.form||'모든 표기'} 처음 한 번만 병기` : `${c.form} 병기 안 함`); }
+// 'first' 지시를 적용하면 꺼질 곳(지금 상태 기준)
+function firstOff(c){ const seen=new Set(), out=[]; for (const k of docOrder()){ if (!hits(c,k) || !S[k].on) continue; const f=S[k].form; if (seen.has(f)) out.push(k); else seen.add(f); } return out; }
 async function preview(text){
   let parts=text.split(/[,，\n]/).map(parseCmd).filter(Boolean); const pv=$('prev'); pv.innerHTML=''; let note='';
   document.querySelectorAll('.s.hl').forEach(e=>e.classList.remove('hl'));
@@ -359,6 +375,9 @@ async function preview(text){
   if (bad.length){ pv.hidden=false; pv.innerHTML=`<div class="err">알아듣지 못했어요: ${bad.map(b=>esc(b.text||'되돌리기')).join(', ')}<br>이렇게 써 주세요: 부인 → 夫人 · 소져 병기 안 함 · 3쪽부터 왈 → 曰 · 5~8쪽 부인 → 婦人</div>`; return; }
   const rows=[]; let manTot=0, any=0;
   for (const c of parts){
+    if (c.type==='first'){ const ks=firstOff(c); ks.forEach(k=>document.querySelector(`.s[data-k="${k}"]`).classList.add('hl')); any+=ks.length;
+      const fs=new Set(ks.map(k=>S[k].form)); const man=ks.filter(k=>MAN.has(k)).length; manTot+=man;
+      rows.push(`<div><b>${esc(cmdText(c))}</b>: ${ks.length ? `처음 나온 곳은 두고, 뒤에 다시 나온 ${ks.length}곳(${fs.size}개 표기)의 병기를 꺼요${man?` · 본문에서 따로 고친 ${man}곳은 그대로 둠`:''}` : '두 번 넘게 병기된 표기가 없어요.'}</div>`); continue; }
     const ks=S.map((_,k)=>k).filter(k=>S[k].form===c.form && inRange(c,k)); ks.forEach(k=>document.querySelector(`.s[data-k="${k}"]`).classList.add('hl'));
     const now={}; ks.forEach(k=>{ const v=S[k].on?S[k].val:'병기 없음'; now[v]=(now[v]||0)+1; });
     const man=ks.filter(k=>MAN.has(k)).length; manTot+=man; const nw=newSpots(c).length;
@@ -379,7 +398,7 @@ async function preview(text){
 function addCmd(c, noRecompute){ c.t0=++TICK; if (c.type==='set') makeSpots(c); CMDS.push(c); if (!noRecompute) recompute(); }
 function renderHist(){
   const h=$('hist'); h.innerHTML='';
-  CMDS.forEach((c,i)=>{ const n=S.filter((s,k)=>hits(c,k)).length; const sp=document.createElement('span'); sp.textContent=`${i+1}. ${c.text} (${n}곳)${c.force?' · 따로 고친 곳 포함':''}`;
+  CMDS.forEach((c,i)=>{ const n=c.type==='first' ? (c.n||0) : S.filter((s,k)=>hits(c,k)).length; const sp=document.createElement('span'); sp.textContent=`${i+1}. ${c.text} (${n}곳)${c.force?' · 따로 고친 곳 포함':''}`;
     const x=document.createElement('button'); x.type='button'; x.textContent='✕'; x.title='이 지시만 취소'; x.setAttribute('aria-label',c.text+' 취소'); x.onclick=()=>{ CMDS.splice(i,1); recompute(); };
     sp.append(x); h.append(sp); });
 }
@@ -439,7 +458,7 @@ async function askLLM(instr){
     const opts=[...new Set(l.flatMap(s=>s.opts))].slice(0,4).join('/'); return `${f}\t${l.length}\t${Object.entries(now).map(([v,n])=>v+':'+n).join(',')}\t${opts}\t${ctxOf(f)}`; });
   const pages=IN.pages.map(p=>p.no).filter(Boolean);
   const prompt=`너는 한국 고전소설(옛한글) 판독문에 한자를 병기하는 검수 도구의 보조야. 이용자의 지시를 아래 JSON 꼴의 명령으로만 바꿔.
-명령 종류: {"type":"set","form":"표기","val":"漢字","from":쪽번호|0,"to":쪽번호|0} = 그 표기를 모두 그 한자로 병기, {"type":"off","form":"표기","from":0,"to":0} = 그 표기는 병기하지 않음.
+명령 종류: {"type":"set","form":"표기","val":"漢字","from":쪽번호|0,"to":쪽번호|0} = 그 표기를 모두 그 한자로 병기, {"type":"off","form":"표기","from":0,"to":0} = 그 표기는 병기하지 않음(그 표기의 모든 자리), {"type":"first","form":"표기 또는 빈 문자열","from":0,"to":0} = 처음 나온 곳 하나만 병기하고 뒤에 다시 나온 곳은 병기하지 않음(form이 빈 문자열이면 모든 표기에). '한 번 단 낱말은 뒤에서 달지 마'처럼 뒤쪽만 빼라는 지시에는 off가 아니라 first를 써.
 form은 반드시 아래 표기 목록에 있는 표기를 그대로 써. 지시가 범주(예: 관직명, 인명)를 말하면 목록에서 그 범주에 드는 표기를 골라 각각 명령을 만들어. 확실하지 않은 표기는 넣지 마. 쪽 범위가 없으면 from, to는 0.
 출력은 {"commands":[...],"note":"한 줄 설명(한국어)"} JSON 하나만.
 있는 쪽: ${pages.length?Math.min(...pages)+'~'+Math.max(...pages):'?'}
@@ -465,7 +484,9 @@ ${rows.join('\n')}
   }
   const m=txt.match(/\{[\s\S]*\}/); if (!m) throw new Error('알아볼 수 없는 답이 왔어요'+(txt.trim()?': '+txt.trim().slice(0,80):'(빈 답)'));
   let d; try { d=JSON.parse(m[0]); } catch(e){ throw new Error('답이 JSON 꼴이 아니에요: '+m[0].slice(0,80)); } const parts=[];
-  for (const c of (d.commands||[])){ const form=String(c.form||'').trim(); if (!form || !knownForm(form)) continue;
+  for (const c of (d.commands||[])){ const form=String(c.form||'').trim();
+    if (c.type==='first'){ if (!form || knownForm(form)) parts.push({type:'first',form:form||'',a:+c.from||0,b:+c.to||0,llm:true}); continue; }
+    if (!form || !knownForm(form)) continue;
     const a=+c.from||0, b=+c.to||0;
     if (c.type==='off') parts.push({type:'off',form,a,b,llm:true});
     else if (c.type==='set' && HJ.test(String(c.val||''))) parts.push({type:'set',form,val:String(c.val),a,b,llm:true}); }

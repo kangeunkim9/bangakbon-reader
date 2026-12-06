@@ -11,6 +11,10 @@
 #      구간은 첫 모델로 정하고, 두 모델 모두 같은 구간과 비교한다. 첫 모델 오류율이 40%를 넘는 면은 정답에 없는 면으로 보고 뺀다.
 #   4) 작품별, 묶음별(경판·완판·필사본) 오류율을 찍고 '기록/검증세트_<A>_<B>.json'과 .tsv로 남긴다.
 # 채점은 eval_book.py와 같이 한글 글자(옛한글 포함)만 센다. 정답 문장은 저장소에 올리지 않는다.
+# ByT5로 후보 고르기(12월 6일): EV_T5='/content/drive/MyDrive/방각본_판독기/1_모델/byt5_oldkor/model'이면
+#   언어 모델 빔 탐색의 후보 10개를 옛한글을 익힌 ByT5에 보여 주고, 후보끼리 다른 부분을 가린 채 그 자리에 무엇이 오기 쉬운지
+#   (ByT5가 배운 '가린 곳 맞히기' 그대로)를 점수로 받아 빔 점수에 더한다(세기 EV_T5G). 앞 행 판독을 앞 문맥으로 함께 준다.
+#   이때 보정 세기는 사이트와 같이 묶음마다 다르게(경판 0.3·1.0, 완판 0.1·0.3, 필사본 0.2·0.6) 쓴다.
 import os, re, json, time, glob, collections, unicodedata, requests
 import numpy as np
 RAWG = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
@@ -21,7 +25,12 @@ EV_A = globals().get('EV_A', 'p4'); EV_B = globals().get('EV_B', 'p5'); EV_PAGES
 EV_AB = globals().get('EV_AB', [])
 # EV_SEG: 필사본 행 나누기. 'site'(기본)는 판독기와 같은 행 찾기 모델(NDLOCR-Lite), 'rule'은 예전처럼 규칙(먹 분포)으로 나눈다
 EV_SEG = globals().get('EV_SEG', 'site')
+EV_T5 = globals().get('EV_T5', ''); EV_T5G = globals().get('EV_T5G', [0.3, 0.6, 1.0])
+SITE_AB = {'경판': (0.3, 1.0), '완판': (0.1, 0.3), '필사본': (0.2, 0.6)}; CUR_AB = [(0.3, 1.0)]
 KEYS = [EV_A, EV_B] + ([EV_A + '+LM', EV_B + '+LM'] if EV_LM else []) + [f'{EV_B}+a{a}b{b}' for a, b in EV_AB]
+if EV_T5:
+    EV_B = EV_A; EV_LM = True
+    KEYS = [EV_A, EV_A + '+LM'] + [f'{EV_A}+LM+T5_{g}' for g in EV_T5G]
 
 # 묶음별 작품 번호(검증용_작품_목록 시트의 폴더 번호). 학습에 쓴 판본은 넣지 않는다.
 WORKS = {
@@ -50,6 +59,58 @@ if EV_LMFILE and os.path.exists(EV_LMFILE):
 else:
     print('채점용 언어 모델: 사이트 것(lm7.gz.wasm)', flush=True)
 B, torch, DEV, Lv, toks = EA['B'], EA['torch'], EA['DEV'], EA['Lv'], EA['toks']
+if EV_T5:
+    # 빔 탐색 후보 여러 개(사이트 빔과 같은 계산, 마지막에 하나가 아니라 위에서부터 Bw개)
+    exec('''
+def nbest(lp, alpha=0.3, beta=1.0, Bw=10):
+    beams = {'': [0.0, NEG]}
+    for t in range(lp.shape[0]):
+        row = lp[t]; cand = np.nonzero(row[1:] > THR)[0] + 1; nb = {}
+        def get(k):
+            e = nb.get(k)
+            if e is None: e = nb[k] = [NEG, NEG]
+            return e
+        for pre, (pb, pn) in beams.items():
+            tot = lse(pb, pn); e = get(pre); e[0] = lse(e[0], tot + float(row[0])); last = pre[-1] if pre else None
+            ctx = (PAD + pre)[-(N - 1):]
+            for i in cand:
+                ch = CH[i - 1]; lc = float(row[i])
+                if ch == last:
+                    e = get(pre); e[1] = lse(e[1], pn + lc)
+                    if pb > NEG:
+                        f = get(pre + ch); f[1] = lse(f[1], pb + lc + alpha * math.log(lmp(ctx, ch)) + beta)
+                else:
+                    f = get(pre + ch); f[1] = lse(f[1], tot + lc + alpha * math.log(lmp(ctx, ch)) + beta)
+        beams = dict(sorted(nb.items(), key=lambda kv: -lse(*kv[1]))[:Bw])
+    out = {}
+    for pre, sc in sorted(beams.items(), key=lambda kv: -lse(*kv[1])):
+        t = unicodedata.normalize('NFC', pre)
+        if t not in out: out[t] = lse(*sc)
+    return list(out.items())
+''', EA['G'])
+    from transformers import T5ForConditionalGeneration
+    T5 = T5ForConditionalGeneration.from_pretrained(EV_T5).to(DEV).eval()
+    if DEV == 'cuda': T5 = T5.half()
+    GC = re.compile('[\u1100-\u115f\ua960-\ua97c]+[\u1160-\u11a7\ud7b0-\ud7c6]+[\u11a8-\u11ff\ud7cb-\ud7fb]*|[\uac00-\ud7a3][\u11a8-\u11ff\ud7cb-\ud7fb]*|.', re.S)
+    enc = lambda t: [b + 3 for b in t.encode('utf-8')]
+    print('ByT5 후보 고르기:', EV_T5, '세기', EV_T5G, flush=True)
+    @torch.no_grad()
+    def t5_scores(texts, left):
+        """후보들이 서로 다른 부분(공통 앞·뒤를 뺀 가운데)을 가리고, 그 자리에 각 후보의 글이 올 로그 확률"""
+        g = [GC.findall(t) for t in texts]; p = 0
+        while all(len(x) > p for x in g) and all(x[p] == g[0][p] for x in g): p += 1
+        q = 0
+        while all(len(x) - q > p for x in g) and all(x[len(x) - 1 - q] == g[0][len(g[0]) - 1 - q] for x in g): q += 1
+        pre = ''.join(g[0][:p]); suf = ''.join(g[0][len(g[0]) - q:]) if q else ''
+        mids = [''.join(x[p:len(x) - q]) for x in g]
+        lb = enc(left[-150:] + '\n') if left else []
+        x = torch.tensor([lb + enc(pre) + [259] + enc(suf) + [1]] * len(texts), device=DEV)
+        ys = [[259] + enc(m) + [1] for m in mids]; T = max(map(len, ys))
+        y = torch.full((len(ys), T), -100, dtype=torch.long, device=DEV)
+        for i, t in enumerate(ys): y[i, :len(t)] = torch.tensor(t)
+        lo = T5(input_ids=x, labels=y).logits.float().log_softmax(-1)
+        yy = y.clamp_min(0); lp = lo.gather(-1, yy[..., None])[..., 0] * (y != -100)
+        return lp.sum(-1).tolist()
 junk = EA['junk']
 
 def run_model(E, crops):
@@ -83,6 +144,20 @@ def face_texts(im, crops=None):
     if not keep or all(x < 3 for x in lens[:6]) or float(np.median(lens)) < 8 or np.mean(conf) < 0.55: return None
     rb = run_model(EB, [crops[k] for k in keep])
     out = {EV_A: [txt[k] for k in keep], EV_B: [x[0] for x in rb]}
+    if EV_T5:   # 사이트 보정(묶음별 세기) 후보 10개 → ByT5 점수를 더해 고르기
+        al, be = CUR_AB[0]; base = []; picks = {g: [] for g in EV_T5G}; left = ''
+        for x in rb:
+            cs = EA['G']['nbest'](x[2], al, be)
+            base.append(cs[0][0])
+            if len(cs) > 1:
+                ts = t5_scores([c for c, _ in cs], left)
+                for g in EV_T5G: picks[g].append(max(zip(cs, ts), key=lambda z: z[0][1] + g * z[1])[0][0])
+            else:
+                for g in EV_T5G: picks[g].append(cs[0][0] if cs else '')
+            left = cs[0][0] if cs else ''
+        out[EV_A + '+LM'] = base
+        for g in EV_T5G: out[f'{EV_A}+LM+T5_{g}'] = picks[g]
+        return out
     if EV_LM:   # 사이트 기본 보정(0.3, 1.0)과 같은 빔 탐색
         out[EV_A + '+LM'] = [EA['beam'](ra[k][2]) for k in keep]; out[EV_B + '+LM'] = [EB['beam'](x[2]) for x in rb]
     for al, be in EV_AB: out[f'{EV_B}+a{al}b{be}'] = [EB['beam'](x[2], al, be) for x in rb]
@@ -113,7 +188,7 @@ def gt_files(work):
     return sorted(fs, key=EA['natkey'])
 
 def eval_work(n, group):
-    work = find_work(n)
+    work = find_work(n); CUR_AB[0] = SITE_AB.get(group, (0.3, 1.0))
     if not work: print(f'[{n}] 폴더를 못 찾음', flush=True); return None
     name = nfc(os.path.basename(work)); pilsa = group == '필사본'
     GT = toks(EA['read_gt'](gt_files(work)))
@@ -166,11 +241,11 @@ if True:   # 셀에서 exec로 바로 돈다
             SUM[grp][k] = {'글자 가중': round(sum(r[k] * r['정답 글자'] for r in rs) / tot, 2), '작품 평균': round(sum(r[k] for r in rs) / len(rs), 2)}
         print(f'  {grp} ({len(rs)}작품, {tot}자)', flush=True)
         for k in KEYS:
-            ref = EV_A + '+LM' if k.endswith('+LM') else (EV_B if '+a' in k else EV_A)
+            ref = EV_A + '+LM' if (k.endswith('+LM') or '+T5_' in k) else (EV_B if '+a' in k else EV_A)
             win = sum(r[k] < r[ref] for r in rs); lose = sum(r[k] > r[ref] for r in rs)
             print(f'    {k:8s} {SUM[grp][k]["글자 가중"]:6.2f}%  {SUM[grp][k]["작품 평균"]:6.2f}%' + (f'   {ref}보다 나음 {win} / 못함 {lose}' if k != ref else ''), flush=True)
     os.makedirs(ROOT + '/기록', exist_ok=True)
-    out = ROOT + f'/기록/검증세트_{EV_A}_{EV_B}' + ('_LM' if EV_LM else '') + ('시험용' if EV_LM and EV_LMFILE and os.path.exists(EV_LMFILE) else '') + ('_세기' if EV_AB else '')
+    out = ROOT + f'/기록/검증세트_{EV_A}_{EV_B}' + ('_LM' if EV_LM else '') + ('시험용' if EV_LM and EV_LMFILE and os.path.exists(EV_LMFILE) else '') + ('_세기' if EV_AB else '') + ('_ByT5' if EV_T5 else '')
     json.dump({'모델': KEYS, '작품마다 뽑은 면': EV_PAGES, '묶음': SUM, '작품': R}, open(out + '.json', 'w'), ensure_ascii=False, indent=1)
     with open(out + '.tsv', 'w', encoding='utf-8') as f:
         f.write('묶음\t번호\t작품\t채점 면\t뺀 면\t정답 글자\t' + '\t'.join(KEYS) + '\n')

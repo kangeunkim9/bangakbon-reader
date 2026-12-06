@@ -342,7 +342,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
   <section class="stepbar" id="stepbar" hidden aria-label="한 면씩 읽기">
     <p id="stepTxt"></p>
     <div class="stepopts">
-      <label title="이 책에서 고친 면의 글을 판독기가 기억해, 다음 면을 읽을 때 같은 낱말을 더 잘 고르고 앞 면에서 고친 글자는 미리 바꿔 둬요. 판독기가 같게 읽은 곳을 대부분 고쳤을 때만 바꿔요"><input type="checkbox" id="adaptOn" checked> 앞 면에서 고친 것 반영</label>
+      <label title="이 책에서 고친 면의 글을 판독기가 기억해, 다음 면을 읽을 때 앞 면에서 고친 글자는 미리 바꿔 둬요(필사본은 고친 글에 맞춰 낱말도 더 잘 골라요). 판독기가 같게 읽은 곳을 대부분 고쳤을 때만 바꿔요"><input type="checkbox" id="adaptOn" checked> 앞 면에서 고친 것 반영</label>
       <label id="stepSendL" title="고친 면 사진과 판독문을 판독기 학습 자료로 보내요. 보낸 면은 다음 학습 때 판독 모델을 좋게 하는 데 쓰여요"><input type="checkbox" id="stepSend" checked> 넘어갈 때 이 면을 학습용으로 보내기</label>
     </div>
     <div class="stepbtns">
@@ -2183,8 +2183,9 @@ const readMode=()=>{ const r=document.querySelector('input[name=mode]:checked');
 const adaptOn=()=>$('adaptOn').checked;
 // 반영에 쓰는 면: 다음 면으로 넘기며 확인했거나 학습용으로 보낸 면
 function adaptSrc(excl){ return state.pages.filter(P=>!P.sample && P.status==='ok' && (P.checked || sentDoc(P)) && !(excl||[]).includes(P)); }
+// 고친 글을 보정에 섞는 것은 필사본에서만 한다. 경판본·완판본은 섞으면 오히려 조금 나빠졌다(12월 6일 검증 26종: 경판본 3.05→3.13%, 완판본 2.93→3.03%, 필사본 4.31→4.13%)
 function bookLM(eng, excl){
-  if (!eng || !eng.LM || !adaptOn()) return null;
+  if (!eng || !eng.LM || !adaptOn() || state.runKind!=='pilsa') return null;
   const lines=adaptSrc(excl).flatMap(P=>live(P).map(l=>l.text));
   if (!lines.length) return null;
   const L=KP.cacheLM(eng.LM, lines, eng.cs); return L===eng.LM ? null : L;

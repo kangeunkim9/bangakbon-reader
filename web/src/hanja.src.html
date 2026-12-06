@@ -102,7 +102,7 @@ a{color:var(--accent)}
   <div class="card" style="display:grid;gap:8px">
     <div class="bar"><button id="allOn">초록 모두 켜기</button><button id="allOff">초록 모두 끄기</button><span class="stat" id="stat"></span></div>
     <form class="cmd" id="cmdForm" autocomplete="off"><label for="cmd">고칠 내용</label><input id="cmd" placeholder="예: 부인 → 夫人"><button type="submit">미리 보기</button></form>
-    <div class="ex">눌러서 넣기: <code>부인 → 夫人</code> · <code>소져 병기 안 함</code> · <code>3쪽부터 왈 → 曰</code> · <code>5~8쪽 부인 → 婦人</code> · <code>되돌리기</code>. 쉼표로 여러 개를 한 번에 쓸 수 있어요.</div>
+    <div class="ex">눌러서 넣기: <code>부인 → 夫人</code> · <code>소져 병기 안 함</code> · <code>3쪽부터 왈 → 曰</code> · <code>5~8쪽 부인 → 婦人</code> · <code>되돌리기</code>. '부인은 모두 夫人으로 바꿔 줘'처럼 문장으로 써도 되고, 쉼표로 여러 개를 한 번에 쓸 수 있어요.</div>
     <div class="prev" id="prev" hidden></div>
     <div class="hist" id="hist"></div>
     <details id="termBox"><summary>표기 목록 (많이 나온 순, 여기서 고쳐도 같아요)</summary><div class="terms" id="terms"></div></details>
@@ -259,17 +259,37 @@ function makeSpots(c){
     frag.append(t.slice(p)); n.replaceWith(frag); }
   return sp.length;
 }
+// 지시 읽기: 규칙으로 알아듣는다(LLM 없음). '부인 → 夫人' 같은 짧은 꼴과
+// '부인은 모두 夫人으로 바꿔 줘', '3쪽부터 소져는 병기하지 마' 같은 문장 꼴을 함께 받는다
+function knownForm(f){ return S.some(s=>s.form===f) || [...document.querySelectorAll('#docs .doc')].some(d=>d.textContent.includes(f)); }
 function parseCmd(line){
-  let t=line.trim().replace(/\s+/g,' '), a=0, b=0, m;
+  let t=line.trim().replace(/\s+/g,' ').replace(/[.!?。]+$/,''), a=0, b=0, m;
   if (!t) return null;
-  if (/^(되돌리기|취소|undo)$/i.test(t)) return {type:'undo'};
-  if ((m=t.match(/^(\d+)\s*(?:~|-|–|부터)\s*(\d+)\s*쪽(?:까지)?\s*(?:에서|는|은)?\s*/))){ a=+m[1]; b=+m[2]; t=t.slice(m[0].length); }
-  else if ((m=t.match(/^(\d+)\s*쪽\s*부터\s*/))){ a=+m[1]; t=t.slice(m[0].length); }
-  else if ((m=t.match(/^(\d+)\s*쪽\s*까지\s*/))){ b=+m[1]; t=t.slice(m[0].length); }
-  else if ((m=t.match(/^(\d+)\s*쪽(?:에서|은|는)?\s+/))){ a=b=+m[1]; t=t.slice(m[0].length); }
-  t=t.replace(/^['"“‘]|['"”’]$/g,'').replace(/(?:은|는)\s+/,' ').trim();
-  if ((m=t.match(/^(\S+?)\s*(?:모두|다|전부)?\s*(?:병기\s*)?(?:안\s*함|안\s*하기|안함|빼기|지우기|없음|끄기)$/))) return {type:'off', form:m[1], a, b};
-  if ((m=t.match(/^(\S+?)\s*(?:→|->|=>|=|:|>)\s*(\S+)$/)) || (m=t.match(/^(\S+?)\s+(?:모두|다|전부)?\s*(\S+?)(?:로|으로)?$/))){ if (HJ.test(m[2])) return {type:'set', form:m[1], val:m[2], a, b}; }
+  if (/^(되돌리기|되돌려\s*(줘|주세요)?|취소(해\s*(줘|주세요)?)?|undo)$/i.test(t)) return {type:'undo'};
+  // 쪽 범위(어디에 있어도)
+  const R=[[/(\d+)\s*쪽?\s*(?:~|-|–)\s*(\d+)\s*쪽(?:까지)?(?:에서|은|는|의)?/, m=>[+m[1],+m[2]]],
+           [/(\d+)\s*쪽\s*(?:에서|부터)\s*(\d+)\s*쪽\s*까지(?:는|은|의)?/, m=>[+m[1],+m[2]]],
+           [/(\d+)\s*쪽\s*(?:부터|이후|다음부터)(?:는|은)?/, m=>[+m[1],0]],
+           [/(\d+)\s*쪽\s*까지(?:는|은)?/, m=>[0,+m[1]]],
+           [/(\d+)\s*쪽(?:에서|에서는|은|는|의|에)?/, m=>[+m[1],+m[1]]]];
+  for (const [re,fn] of R){ if ((m=t.match(re))){ [a,b]=fn(m); t=(t.slice(0,m.index)+' '+t.slice(m.index+m[0].length)).trim(); break; } }
+  t=t.replace(/[‘’“”'"「」『』]/g,'').replace(/\s+/g,' ').trim();
+  // 끄기
+  const OFF=/\s*(?:한자\s*)?(?:병기(?:를|는)?\s*)?(?:하지\s*마(?:세요|라|십시오)?|달지\s*마(?:세요|라)?|안\s*(?:함|하기|해(?:\s*(?:줘|주세요|요))?|달아(?:\s*(?:줘|주세요))?)|빼(?:기|\s*(?:줘|주세요|라))?|지우기|지워(?:\s*(?:줘|주세요))?|없애(?:\s*(?:줘|주세요))?|없음|끄기|꺼(?:\s*(?:줘|주세요))?|떼(?:\s*(?:줘|주세요))?)$/;
+  let off=false; if ((m=t.match(OFF)) && m.index>0){ off=true; t=t.slice(0,m.index).trim(); }
+  if (!off) t=t.replace(/\s*(?:로|으로)?\s*(?:바꿔|바꾸어|고쳐|해|달아|붙여|적어|넣어|병기해|표기해|통일해)\s*(?:줘|주세요|줄래|주십시오|라|요)?$/,'').trim();
+  t=t.replace(/(?:^|\s)(?:모두|다|전부|전체|모든|항상|늘)(?=\s|$)/g,' ').replace(/\s+/g,' ').trim();
+  let val=null;
+  if (!off){
+    if ((m=t.match(/^(.+?)\s*(?:→|->|=>|=|:|>)\s*(\S+?)(?:으로|로)?$/))) { val=m[2]; t=m[1].trim(); }
+    else if ((m=t.match(/^(.+?)\s+(\S+?)(?:으로|로)?$/)) && HJ.test(m[2].replace(/(?:으로|로)$/,''))) { val=m[2]; t=m[1].trim(); }
+    if (val){ val=val.replace(/(?:으로|로)$/,''); if (!HJ.test(val)) return {type:'bad', text:line.trim()}; }
+  }
+  if (/\s/.test(t) || !t) return {type:'bad', text:line.trim()};
+  // 표기 뒤 조사(은·는·을·를·에는 등)는 그 조사를 뗀 꼴이 글에 있으면 뗀다
+  let form=t; if ((m=form.match(/^(.+?)(?:에서는|에게는|에는|에서|에게|은|는|을|를|이|가|의|에|와|과|도)$/)) && !knownForm(form) && knownForm(m[1])) form=m[1];
+  if (off) return {type:'off', form, a, b};
+  if (val) return {type:'set', form, val, a, b};
   return {type:'bad', text:line.trim()};
 }
 const rangeTxt=c=> c.a&&c.b ? (c.a===c.b?`${c.a}쪽 `:`${c.a}~${c.b}쪽 `) : c.a ? `${c.a}쪽부터 ` : c.b ? `${c.b}쪽까지 ` : '';

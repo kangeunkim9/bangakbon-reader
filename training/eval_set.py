@@ -26,11 +26,14 @@ EV_AB = globals().get('EV_AB', [])
 # EV_SEG: 필사본 행 나누기. 'site'(기본)는 판독기와 같은 행 찾기 모델(NDLOCR-Lite), 'rule'은 예전처럼 규칙(먹 분포)으로 나눈다
 EV_SEG = globals().get('EV_SEG', 'site')
 EV_T5 = globals().get('EV_T5', ''); EV_T5G = globals().get('EV_T5G', [0.3, 0.6, 1.0])
+# EV_T5D: 가린 자리에 들어갈 글의 바이트마다 더하는 덤(짧은 후보만 고르는 치우침을 막으려고). [0]이면 덤 없음
+EV_T5D = globals().get('EV_T5D', [0]); T5K = [(g, d) for g in EV_T5G for d in EV_T5D]
+t5key = lambda g, d: f'{EV_A}+LM+T5_{g}' + (f'_d{d}' if d else '')
 SITE_AB = {'경판': (0.3, 1.0), '완판': (0.1, 0.3), '필사본': (0.2, 0.6)}; CUR_AB = [(0.3, 1.0)]
 KEYS = [EV_A, EV_B] + ([EV_A + '+LM', EV_B + '+LM'] if EV_LM else []) + [f'{EV_B}+a{a}b{b}' for a, b in EV_AB]
 if EV_T5:
     EV_B = EV_A; EV_LM = True
-    KEYS = [EV_A, EV_A + '+LM'] + [f'{EV_A}+LM+T5_{g}' for g in EV_T5G]
+    KEYS = [EV_A, EV_A + '+LM'] + [t5key(g, d) for g, d in T5K]
 
 # 묶음별 작품 번호(검증용_작품_목록 시트의 폴더 번호). 학습에 쓴 판본은 넣지 않는다.
 WORKS = {
@@ -110,7 +113,7 @@ def nbest(lp, alpha=0.3, beta=1.0, Bw=10):
         for i, t in enumerate(ys): y[i, :len(t)] = torch.tensor(t)
         lo = T5(input_ids=x, labels=y).logits.float().log_softmax(-1)
         yy = y.clamp_min(0); lp = lo.gather(-1, yy[..., None])[..., 0] * (y != -100)
-        return lp.sum(-1).tolist()
+        return lp.sum(-1).tolist(), [len(m.encode('utf-8')) for m in mids]
 junk = EA['junk']
 
 def run_model(E, crops):
@@ -145,18 +148,18 @@ def face_texts(im, crops=None):
     rb = run_model(EB, [crops[k] for k in keep])
     out = {EV_A: [txt[k] for k in keep], EV_B: [x[0] for x in rb]}
     if EV_T5:   # 사이트 보정(묶음별 세기) 후보 10개 → ByT5 점수를 더해 고르기
-        al, be = CUR_AB[0]; base = []; picks = {g: [] for g in EV_T5G}; left = ''
+        al, be = CUR_AB[0]; base = []; picks = {k: [] for k in T5K}; left = ''
         for x in rb:
             cs = EA['G']['nbest'](x[2], al, be)
             base.append(cs[0][0])
             if len(cs) > 1:
-                ts = t5_scores([c for c, _ in cs], left)
-                for g in EV_T5G: picks[g].append(max(zip(cs, ts), key=lambda z: z[0][1] + g * z[1])[0][0])
+                ts, nb = t5_scores([c for c, _ in cs], left)
+                for g, d in T5K: picks[(g, d)].append(max(zip(cs, ts, nb), key=lambda z: z[0][1] + g * (z[1] + d * z[2]))[0][0])
             else:
-                for g in EV_T5G: picks[g].append(cs[0][0] if cs else '')
+                for k in T5K: picks[k].append(cs[0][0] if cs else '')
             left = cs[0][0] if cs else ''
         out[EV_A + '+LM'] = base
-        for g in EV_T5G: out[f'{EV_A}+LM+T5_{g}'] = picks[g]
+        for g, d in T5K: out[t5key(g, d)] = picks[(g, d)]
         return out
     if EV_LM:   # 사이트 기본 보정(0.3, 1.0)과 같은 빔 탐색
         out[EV_A + '+LM'] = [EA['beam'](ra[k][2]) for k in keep]; out[EV_B + '+LM'] = [EB['beam'](x[2]) for x in rb]

@@ -245,9 +245,10 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 .splines li .tx[role=textbox]{cursor:text;user-select:none;-webkit-user-select:none;white-space:pre-wrap}
 .spaced .spChk{display:block;margin-top:10px;font-size:.85rem}
 .spaced .spChk small{color:var(--muted)}
-.spaced .hjrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:10px}
-.spaced .hjrow small{color:var(--muted);font-size:.8rem;flex-basis:100%}
-.spaced .hjrow .hjlab{font-size:.85rem;color:var(--muted)}
+.foot .hjrow{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
+.foot .hjrow[hidden]{display:none}
+.foot .hjrow small{color:var(--muted);font-size:.8rem;flex-basis:100%}
+.foot .hjrow .hjlab{font-size:.88rem;font-weight:600}
 .splines li .tx:focus,.splines li .tx[contenteditable=true]:focus{border-color:var(--accent)}
 </style>
 
@@ -352,6 +353,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     <button id="saveJson" hidden title="다른 컴퓨터에서 이어서 하거나 보관할 때. PDF와 함께 다시 넣으면 그대로 불러옵니다">결과 파일(.json) 저장</button>
     <button id="copyAll">전체 복사</button>
     <button id="spaceBtn" title="면마다 띄어쓴 글을 모아 한 파일로 만듭니다">띄어쓴 전사문 모으기</button>
+    <div class="hjrow" id="hjFoot" hidden><span class="hjlab">마지막으로, 한자 병기</span><span class="seg hjScope" role="radiogroup" aria-label="한자 병기에 넘길 면"></span><button type="button" class="hjGo" title="고른 면의 띄어쓴 글을 새 창으로 넘겨 한자 병기를 제안받습니다">한자 자동 병기</button><small class="hjNote"></small></div>
     <small id="editInfo"></small>
     <small id="trainCount"></small>
     <span class="sp"></span>
@@ -2047,13 +2049,10 @@ function spacedSection(P){
   box.innerHTML=`<div class="sph"><h3>띄어쓴 글</h3><small class="spst"></small><span class="sp"></span><button type="button" class="spRe" title="이 면을 처음부터 다시 자동으로 띄어 씁니다. 손으로 고친 띄어쓰기는 없어져요">자동 띄어쓰기</button><button type="button" class="spCopy">복사</button></div>`+
     `<p class="sphelp">판독문과 이어져 있어요. 판독문을 고치면 여기도, 여기를 고치면 판독문도 같이 바뀌어요. 띄어쓰기는 여기서 띄우거나 붙여서 고치세요. 자동 띄어쓰기라 틀린 곳이 있을 수 있어요.</p>`+
     `<ol class="splines"><li data-k="sp"><span class="tx" spellcheck="false" aria-label="띄어쓴 글"></span></li></ol>`+
-    `<label class="spChk"><input type="checkbox" checked> 이 면 띄어쓰기를 다 확인했어요 <small>(학습용으로 보낼 때 띄어쓰기 학습 자료로 함께 갑니다. 띄어쓰기를 안 봤으면 꺼 주세요)</small></label>`+
-    `<div class="hjrow"><span class="hjlab">넘길 면</span><span class="seg hjScope" role="radiogroup" aria-label="한자 병기에 넘길 면"></span><button type="button" class="primary hjGo" title="고른 면의 띄어쓴 글을 새 창으로 넘겨 한자 병기를 제안받습니다">한자 자동 병기</button><small class="hjNote"></small></div>`;
+    `<label class="spChk"><input type="checkbox" checked> 이 면 띄어쓰기를 다 확인했어요 <small>(학습용으로 보낼 때 띄어쓰기 학습 자료로 함께 갑니다. 띄어쓰기를 안 봤으면 꺼 주세요)</small></label>`;
   const tx=box.querySelector('.tx'); bindLine(tx);
   box.querySelector('.spRe').onclick=()=>{ P.spErr=null; spAuto(P, true); };
   box.querySelector('.spCopy').onclick=()=>copyText(spacedOf(P), `${plab(P)} 띄어쓴 글을 복사했어요.`);
-  hjScopeUI(box, P);
-  box.querySelector('.hjGo').onclick=()=>toHanja(hjPages(P, box.querySelector('.hjScope input:checked').value));
   box.querySelector('.spChk input').onchange=e=>{ P.spChecked=e.target.checked; state.dirty=true; };
   setTimeout(()=>spStatus(P),0);
   return box;
@@ -2273,14 +2272,21 @@ async function stepNext(){
     S.want=true; renderPages(); renderStep();
     if (state.running) setMsg('다음 면을 아직 읽고 있어요. 다 읽으면 바로 넘어갈게요.'); else stepPrefetch();
   } else if (S.bulk && state.running){ renderPages(); renderStep(); setMsg('다음 면을 아직 읽고 있어요. 다 읽히면 쪽 단추에서 넘어가 주세요.');
-  } else { renderPages(); renderStep(); setMsg('마지막 면까지 확인했어요. 아래에서 전체 판독문이나 결과 파일(.json)을 저장하세요.'); }
+  } else { renderPages(); renderStep(); setMsg('마지막 면까지 확인했어요. 아래에서 전체 판독문이나 결과 파일(.json)을 저장하고, 맨 아래 한자 자동 병기로 마무리하세요.'); }
 }
 function stepAll(){
   const S=state.step; if (!S || state.running || S.next>S.last) return;
   const from=S.next; S.want=false;
   run(0,{append:true, a:from, b:S.last, noLP:true}).then(ok=>{ if (state.step!==S) return; if (ok) S.next=S.last+1; renderStep(); });
 }
+function renderHjFoot(){
+  const box=$('hjFoot'), P=state.pages[state.cur];
+  if (!P || P.sample || !state.pages.some(hjOK)){ box.hidden=true; return; }
+  box.hidden=false; hjScopeUI(box, P);
+}
+$('hjFoot').querySelector('.hjGo').onclick=()=>{ const P=state.pages[state.cur]; if (P) toHanja(hjPages(P, $('hjFoot').querySelector('.hjScope input:checked').value)); };
 function renderStep(){
+  renderHjFoot();
   const S=state.step, bar=$('stepbar'), P=state.pages[state.cur];
   if (!S || !P || P.sample){ bar.hidden=true; return; }
   if (S.bulk){

@@ -320,7 +320,9 @@ async function preview(text){
   if (parts.length===1 && parts[0].type==='undo'){ if (CMDS.length){ CMDS.pop(); recompute(); pv.hidden=true; $('cmd').value=''; } else { pv.hidden=false; pv.innerHTML='<div class="err">되돌릴 지시가 없어요.</div>'; } return; }
   let bad=parts.filter(c=>c.type==='bad'||c.type==='undo');
   if (bad.length && llmReady()){
-    pv.hidden=false; pv.innerHTML='<div>규칙으로 못 알아들어서 LLM에게 묻는 중이에요…</div>';
+    pv.hidden=false; pv.innerHTML='<div>규칙으로 못 알아들어서 LLM에게 묻는 중이에요… <span class="llmT">0</span>초</div>';
+    const t0=Date.now(), tick=setInterval(()=>{ const e=pv.querySelector('.llmT'); if (e) e.textContent=Math.round((Date.now()-t0)/1000); else clearInterval(tick); },1000);
+    setTimeout(()=>clearInterval(tick),180000);
     try { const r=await askLLM(text); parts=r.parts; note=r.note; bad=[]; if (!parts.length){ pv.innerHTML=`<div class="err">LLM도 바꿀 지시를 찾지 못했어요.${note?' ('+esc(note)+')':''}</div>`; return; } }
     catch(e){ pv.innerHTML=`<div class="err">LLM에 묻지 못했어요: ${esc(e.message||e)}</div>`; return; }
   }
@@ -418,8 +420,10 @@ ${rows.join('\n')}
   const prov=$('llmProv').value, model=$('llmModel').value.trim(), key=$('llmKey').value.trim(); let txt='';
   if (prov==='deepseek'){   // OpenAI 꼴 API
     const r=await fetch('https://api.deepseek.com/chat/completions',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+key},
-      body:JSON.stringify({model,messages:[{role:'user',content:prompt}],max_tokens:4000,stream:false})});
-    const j=await r.json(); if (!r.ok) throw new Error((j.error&&j.error.message)||('HTTP '+r.status)); txt=((j.choices||[])[0]?.message?.content)||'';
+      // 생각 모드는 끈다: 켜 두면 느리고, 생각에 글자 수를 다 써서 답이 비어 오는 일이 있었다(12월 7일). JSON만 받게 한다
+      body:JSON.stringify({model,messages:[{role:'user',content:prompt}],thinking:{type:'disabled'},response_format:{type:'json_object'},max_tokens:8000,stream:false})});
+    const j=await r.json(); if (!r.ok) throw new Error((j.error&&j.error.message)||('HTTP '+r.status)); const ch=(j.choices||[])[0]||{}; txt=ch.message?.content||'';
+    if (ch.finish_reason==='length') throw new Error('답이 너무 길어 중간에 끊겼어요. 지시를 좁혀 주세요(예: 쪽 범위를 정하거나 범주를 하나만)');
   } else if (prov==='anthropic'){
     const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
       body:JSON.stringify({model,max_tokens:4000,messages:[{role:'user',content:prompt}]})});
@@ -429,8 +433,8 @@ ${rows.join('\n')}
       body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json'}})});
     const j=await r.json(); if (!r.ok) throw new Error((j.error&&j.error.message)||('HTTP '+r.status)); txt=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('');
   }
-  const m=txt.match(/\{[\s\S]*\}/); if (!m) throw new Error('알아볼 수 없는 답이 왔어요');
-  const d=JSON.parse(m[0]); const parts=[];
+  const m=txt.match(/\{[\s\S]*\}/); if (!m) throw new Error('알아볼 수 없는 답이 왔어요'+(txt.trim()?': '+txt.trim().slice(0,80):'(빈 답)'));
+  let d; try { d=JSON.parse(m[0]); } catch(e){ throw new Error('답이 JSON 꼴이 아니에요: '+m[0].slice(0,80)); } const parts=[];
   for (const c of (d.commands||[])){ const form=String(c.form||'').trim(); if (!form || !knownForm(form)) continue;
     const a=+c.from||0, b=+c.to||0;
     if (c.type==='off') parts.push({type:'off',form,a,b,llm:true});

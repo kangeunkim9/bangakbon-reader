@@ -130,9 +130,9 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
   .facs img{width:auto;max-width:100%;max-height:calc(100vh - 90px)}
 }
 .lines{list-style:none;margin:0;padding:6px 0;counter-reset:ln}
-.lines li{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;gap:6px;padding:5px 14px;border-left:3px solid transparent;align-items:baseline}
+.lines li{display:grid;grid-template-columns:3.4em minmax(0,1fr) auto;gap:6px;padding:5px 14px;border-left:3px solid transparent;align-items:baseline}
 .lines li.on{background:var(--accent-soft);border-left-color:var(--accent)}
-.lines li .no{font:500 .78rem var(--f-mono);color:var(--muted);text-align:right;cursor:pointer;user-select:none}
+.lines li .no{font:500 .78rem var(--f-mono);color:var(--muted);text-align:right;cursor:pointer;user-select:none;white-space:nowrap}
 .lines li .tx{font-family:var(--f-old);font-size:1.18rem;line-height:1.6;word-break:break-all;outline:none;border-radius:3px;padding:0 3px}
 .lines li.edited .no{color:var(--ok)}
 .lines li.edited .no::after{content:"·고침";font-size:.68rem;margin-left:1px}
@@ -1842,7 +1842,7 @@ $('copyAll').onclick=()=>copyText(allText(), '전체 판독문을 복사했습�
 function snapshot(){
   // 아직 읽는 중인 면(행 일부만 읽음)은 저장하지 않는다. 이어서 할 때 그 면부터 다시 읽음
   const pages=state.pages.filter(P=>!P.sample && !P._bg && !(state.running && P.status==='ok' && P.lines.length<(P.cols||[]).length)).map(P=>({no:P.no, side:P.side||'', split:P.split||null, srcW:P.srcW||P.W, W:P.W, H:P.H, t:P.t, bt:P.bt, cols:P.cols,
-    lines:P.lines.map(l=>{ const o={text:l.text, orig:l.orig}; if (l.removed) o.removed=true; if (l.added) o.added=true; tyPrune(l); if (l.ty) o.ty=l.ty; if (P.spDone){ spEnsure(l); o.sp=l.sp; if (l.brk) o.brk=true; } return o; }), conf:P.conf||[], status:P.status, note:P.note||'', reveal:!!P.reveal, flipped:!!P.flipped, spDone:!!P.spDone, ...(P.spAuto?{spAuto:P.spAuto}:{}), ...(P.spChecked===false?{spChecked:false}:{}), ...(P.lost&&P.lost.length?{lost:P.lost}:{}), ...(P.checked?{checked:true}:{})}));
+    lines:P.lines.map(l=>{ const o={text:l.text, orig:l.orig}; if (l.removed) o.removed=true; if (l.added) o.added=true; if (memoRanges(l).length){ o.memoTo=l.memoTo; o.memoAt=l.memoAt; } tyPrune(l); if (l.ty) o.ty=l.ty; if (P.spDone){ spEnsure(l); o.sp=l.sp; if (l.brk) o.brk=true; } return o; }), conf:P.conf||[], status:P.status, note:P.note||'', reveal:!!P.reveal, flipped:!!P.flipped, spDone:!!P.spDone, ...(P.spAuto?{spAuto:P.spAuto}:{}), ...(P.spChecked===false?{spChecked:false}:{}), ...(P.lost&&P.lost.length?{lost:P.lost}:{}), ...(P.checked?{checked:true}:{})}));
   return {format:'bangakbon-ocr', version:1, src:state.name, model:runLabel(), made:new Date().toISOString(), fileKey:state.fileKey, pages};
 }
 const IDB={ db:null,

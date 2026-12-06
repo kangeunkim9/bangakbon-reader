@@ -23,6 +23,7 @@ MIT 라이선스입니다(`LICENSE`). 저작권 표시를 남기면 누구나 �
 ## 4. 함께 쓰는 프로그램
 - ONNX Runtime Web (Microsoft, MIT 라이선스): 브라우저에서 모델을 실행합니다. jsDelivr에서 불러옵니다.
 - NDLOCR-Lite (일본 국립국회도서관, CC BY 4.0): 필사본 행 찾기에 레이아웃 모델(DEIMv2)을 그대로 씁니다(`web/ndl_layout_*.wasm`). 이 모델에는 Meta의 DINOv3 라이선스도 함께 적용됩니다. 원문 라이선스는 `web/licenses/`에 있습니다.
+- 국립국어원 우리말샘 (CC BY-SA 2.0 KR): 한자 병기 쪽에서 후보 한자어의 낱말 뜻풀이를 보여 주려고, 한자 병기 사전의 한자어를 우리말샘 오픈 API의 원어 찾기로 조회해 뜻풀이를 3개까지 모았습니다(`web/hj_gloss.json`, 160자 넘는 풀이는 줄임). 이 파일은 우리말샘과 같은 CC BY-SA 2.0 KR 조건을 따릅니다. 출처: 국립국어원 우리말샘 https://opendict.korean.go.kr
 - libhangul 한자 사전 `hanja.txt` (최환진, BSD-3): 한자 병기 쪽에서 후보 한자의 글자 뜻과 음(훈음)을 보여 주려고 한 글자 항목만 뽑았습니다(`web/hj_hun.json`). 원문 라이선스는 `web/licenses/libhangul_hanja_BSD-3.txt`에 있습니다.
 - Noto Serif CJK KR (Adobe·Google, SIL OFL 1.1): 옛한글이 깨져 보이는 환경(맥 사파리 등)을 위해 한글·옛한글 자모만 뽑은 글꼴(`web/oldhangul.woff2`)을 둡니다. 원문 라이선스는 `web/licenses/NotoSerifCJK_OFL.txt`에 있습니다.
 - OpenOCR SVTRv2 (Topdu/OpenOCR, Apache-2.0): 지금 판독 모델(`web/model_vsvtrp7_*.wasm`)의 구조와 처음 가중치입니다. 위 자료로 다시 학습했습니다. 원문 라이선스는 `web/licenses/OpenOCR_LICENSE.txt`에 있습니다. 앞 판독 모델(10차, `web/model_v10_*.wasm`)은 되돌리기용으로 남겨 둡니다.

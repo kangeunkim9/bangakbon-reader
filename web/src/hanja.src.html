@@ -246,7 +246,7 @@ fetch('hj_hun.json').then(r=>r.ok?r.json():null).then(d=>{ HUN=d; }).catch(()=>{
 // 낱말 뜻풀이: 국립국어원 우리말샘(CC BY-SA 2.0 KR)에서 원어(한자)가 같은 항목의 뜻풀이. {한자어: [[표제어, 뜻풀이], ...]}
 fetch('hj_gloss.json').then(r=>r.ok?r.json():null).then(d=>{ GLOSS=d; if (d) $('glossNote').hidden=false; }).catch(()=>{});
 function glossOf(w){ const g=GLOSS && GLOSS[w]; if (!g || !g.length) return null;
-  return {short: g[0][1].length>60 ? g[0][1].slice(0,58)+'…' : g[0][1], full: g.map((x,i)=>`${g.length>1?(i+1)+'. ':''}${x[0]}: ${x[1]}`).join('\n')+'\n(우리말샘)'}; }
+  return {short: (g[0][1].length>70 ? g[0][1].slice(0,68)+'…' : g[0][1]) + (g.length>1 ? ` (뜻 ${g.length}개, 올려 보면 다 보여요)` : ''), full: g.map((x,i)=>`${g.length>1?(i+1)+'. ':''}${x[0]}: ${x[1]}`).join('\n')+'\n(우리말샘)'}; }
 function hunOf(w){ if (!HUN) return null; const cs=[...w].filter(c=>/[\u3400-\u9fff\uf900-\ufaff]/.test(c)); if (!cs.length) return null;
   const xs=cs.map(c=>HUN[c]); if (xs.every(x=>!x)) return null;
   // 글자마다 뜻 둘까지(같은 음이면 '주장할·장수 수'처럼 묶음). 'X와 同字' 같은 풀이는 다른 뜻이 있으면 뺀다

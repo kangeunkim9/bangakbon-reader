@@ -210,12 +210,13 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .oldk .imesw{display:flex;align-items:center;gap:6px;font-size:.84rem;font-weight:600;margin-right:6px}
 .oldk .imesw input{width:18px;height:18px;accent-color:var(--accent)}
 .oldk .help kbd{font-family:var(--f-mono);border:1px solid var(--line);border-radius:4px;padding:0 4px;background:var(--bg)}
-.trainbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--accent-soft)}
+.trainbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px;margin-top:12px;border:1px solid var(--line);border-radius:var(--r);background:var(--accent-soft)}
 .trainbar p{margin:0;flex:1;min-width:14em;font-size:.84rem;color:var(--muted)}
 .trainbar b{color:var(--ink);font-weight:600}
 .trainbar .done{color:var(--ok);font-weight:600}
 .trainbar input{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:11em;max-width:100%}
 .trainbar .trainnote{flex-basis:100%;font-size:.78rem}
+.go .trainbar{flex-basis:100%}
 .pages button .s{color:var(--ok)}
 .pages button[aria-current="true"] .s{color:inherit}
 textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink);padding:8px}
@@ -258,6 +259,13 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
   #spPanel{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
 }
 @media (min-width:821px) and (max-width:1199px){ #spPanel{grid-column:1/-1} }
+/* 판독문 접기: 띄어쓴 글이 있을 때만. 사진 | 띄어쓴 글 두 칸으로 두고, 판독문 칸은 위로 올려 머리·도구만 남긴다(아래에 두면 붙어 있는 두 칸에 가려진다) */
+#foldBtn,.foldNote{display:none}
+#bench:has(#spPanel:not([hidden])) #foldBtn{display:inline-flex}
+#bench.fold:has(#spPanel:not([hidden])) .foldNote{display:inline;color:var(--muted);font-size:.8rem}
+#bench.fold:has(#spPanel:not([hidden])) #textBody ol.lines,#bench.fold:has(#spPanel:not([hidden])) #textBody .legend{display:none}
+#bench.fold:has(#spPanel:not([hidden])) #textPanel{order:-1}
+@media (min-width:821px){ #bench.fold:has(#spPanel:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)} #bench.fold:has(#spPanel:not([hidden])) #textPanel{grid-column:1/-1} #bench.fold:has(#spPanel:not([hidden])) #spPanel{grid-column:auto;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto} }
 .spaced{border-top:1px solid var(--line);padding:10px 14px 14px}
 .spaced .sph{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .spaced h3{font:600 .9rem var(--f-ui);margin:0;color:var(--ink)}
@@ -308,6 +316,12 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
       <a class="btn" id="contribLink" href="contributors.html" target="_blank" rel="noopener">함께 고친 사람들</a>
       <span class="count" id="teachCount"></span>
       <div class="mine" id="myPages" hidden></div>
+      <div class="trainbar" id="trainbar" hidden>
+        <p id="trainHint">모든 행을 확인한 뒤 보내 주세요. <b>고치지 않은 행도 맞는 것으로 학습</b>합니다. 읽을 수 없는 글자는 □, 반복 부호는 〃로 적어 주세요.</p>
+        <input id="trainBy" class="ghonly-in" hidden placeholder="이름 (선택)" aria-label="보내는 사람 이름, 선택" maxlength="40">
+        <button class="primary" id="sendTrain">검수 끝, 학습용으로 보내기</button>
+        <p class="trainnote" id="trainNote" hidden>보낸 면 사진과 판독문은 판독기 학습과 연구에 쓰입니다. 이름을 적으면 <a href="contributors.html" target="_blank" rel="noopener">함께 고친 사람들</a>에 보낸 면 수와 함께 올라갑니다.</p>
+      </div>
     </div>
   </section>
 
@@ -348,15 +362,10 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     </div>
     <div class="panel" id="textPanel">
       <div class="ph">
-        <h2 id="textTitle">판독문</h2><span class="sp"></span>
+        <h2 id="textTitle">판독문</h2><small class="foldNote">접어 두었어요. 띄어쓴 글을 고치면 판독문도 같이 바뀌어요</small><span class="sp"></span>
+        <button id="foldBtn" type="button" aria-pressed="false" title="판독문 행 목록을 접고 원문 사진과 띄어쓴 글만 나란히 봅니다">판독문 접기</button>
         <button id="cmpBtn" type="button" aria-pressed="false" title="판독기가 읽은 글과 고친 글을 글자 단위로 견주고, 고친 곳마다 유형을 붙입니다">고친 곳 대조</button>
         <button id="copyPage">이 면 복사</button>
-      </div>
-      <div class="trainbar" id="trainbar" hidden>
-        <p id="trainHint">모든 행을 확인한 뒤 보내 주세요. <b>고치지 않은 행도 맞는 것으로 학습</b>합니다. 읽을 수 없는 글자는 □, 반복 부호는 〃로 적어 주세요.</p>
-        <input id="trainBy" class="ghonly-in" hidden placeholder="이름 (선택)" aria-label="보내는 사람 이름, 선택" maxlength="40">
-        <button class="primary" id="sendTrain">검수 끝, 학습용으로 보내기</button>
-        <p class="trainnote" id="trainNote" hidden>보낸 면 사진과 판독문은 판독기 학습과 연구에 쓰입니다. 이름을 적으면 <a href="contributors.html" target="_blank" rel="noopener">함께 고친 사람들</a>에 보낸 면 수와 함께 올라갑니다.</p>
       </div>
       <div class="oldk" id="oldk" hidden aria-label="옛한글 입력">
         <label class="imesw"><input type="checkbox" id="imeOn" checked> 옛한글 자판</label>
@@ -2251,6 +2260,11 @@ function spacedSection(P){
   setTimeout(()=>spStatus(P),0);
   return box;
 }
+
+// 판독문 접기(이 브라우저에 기억, 처음에는 접어 둠)
+(()=>{ let f=true; try { const v=localStorage.getItem('lineFold'); if (v!=null) f=v==='1'; } catch(e){}
+  const set=on=>{ $('bench').classList.toggle('fold',on); const b=$('foldBtn'); b.textContent=on?'판독문 펴기':'판독문 접기'; b.setAttribute('aria-pressed',String(on)); try { localStorage.setItem('lineFold',on?'1':'0'); } catch(e){} };
+  set(f); $('foldBtn').onclick=()=>set(!$('bench').classList.contains('fold')); })();
 let SPACER=null;
 async function loadSpacer(){
   if (SPACER) return SPACER;

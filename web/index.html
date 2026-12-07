@@ -432,7 +432,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     </div>
     <div>
       <h3>정확도</h3>
-      <p>학습에 쓰지 않은 작품에서 잰 글자 오류율은 <b>경판본 약 3.2%</b>(16종), <b>완판본 약 3.5%</b>(4종), <b>필사본 약 4.6%</b>(6종)입니다(판독 모델 p7, 2026년 12월). 작품과 원문 상태에 따라 1~8%로 차이가 나고, 판면이 흐리거나 상한 작품은 더 높습니다. 판독문은 검토용 초벌로 쓰세요.</p>
+      <p>학습에 쓰지 않은 작품에서 잰 글자 오류율은 <b>경판본 약 3.2%</b>(16종), <b>완판본 약 3.6%</b>(4종), <b>필사본 약 4.1%</b>(6종)입니다(판독 모델 p7, 언어 모델 보정 켬, 2026년 12월 8일). 작품과 원문 상태에 따라 1~8%로 차이가 나고, 판면이 흐리거나 상한 작품은 더 높습니다. 판독문은 검토용 초벌로 쓰세요.</p>
       <p>지금 판독 모델은 공개 글자 인식 모델 SVTRv2(OpenOCR)를 바탕으로 경판 17종, AI허브 옛한글 목판본 약 14만 행, 장서각 국문장편소설 필사본 약 2만 9천 행을 다시 학습시키고, 원문과 정답이 함께 있는 작품 29종을 더 학습시킨 것입니다.</p>
     </div>
     <div>
@@ -1076,6 +1076,7 @@ const CFG = {
     layout: ['ndl_layout_0.wasm','ndl_layout_1.wasm','ndl_layout_2.wasm','ndl_layout_3.wasm','ndl_layout_4.wasm'], layoutMB: 40},   // 행 찾기: NDLOCR-Lite(일본 국립국회도서관, CC BY 4.0)의 DEIMv2 모델
   // 언어 모델 보정 세기(alpha, beta)를 판본마다 다르게 건다. 학습에 안 쓴 검증 작품으로 고른 값(검증 작품을 뺀 채점용 언어 모델로 잼)
   // 경판 16종 4.77→3.85%, 완판 3종 3.72→3.63%(경판 빈도표), 필사본 6종 6.55→5.76%(필사본 빈도표 lm7p, 0.2·0.6) (보정 없음→이 값)
+  // 12월 8일 p7 다시 잼: 필사본 6종 4.53→4.05%(격자 뺀 lm7p, 6종 모두 옛 lm7p 4.14%보다 나음), 경판 16종 3.73→3.20%, 완판 4종 3.62→3.59%(채점용 lm7_eval)
   lmAB: {bang: [0.3, 1.0], wan: [0.1, 0.3], pilsa: [0.2, 0.6]},
   lm: 'lm7.gz.wasm', lmPilsa: 'lm7p.gz.wasm', spacer: 'spacer.wasm', spacerVocab: 'spacer_vocab.json', pdfjs: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/',
   github: true, minConf: 0.85, lineConf: 0.97, inbox: "https://script.google.com/macros/s/AKfycbzZE-lBRWIB27h4Qr_-i5XwCC4wFpTZ9Qu2iARWsxz-7qWgHlxXVwgyy_4oPbtgXdTOwg/exec", issues: 'https://github.com/kangeunkim9/bangakbon-reader/issues/new'

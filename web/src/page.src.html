@@ -74,6 +74,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .resume[hidden]{display:none}
 .recent{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:.88rem}
 .recent[hidden]{display:none}
+#saveInfo{color:var(--muted)}
+#saveInfo.bad{color:var(--warn);font-weight:600}
 .recent .rlab{color:var(--muted)}
 .recent .ritem{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:100%}
 .recent .ritem button{border:0;border-radius:0;background:transparent;padding:5px 10px;min-width:0;text-align:left}
@@ -362,6 +364,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     <button id="spaceBtn" title="면마다 띄어쓴 글을 모아 한 파일로 만듭니다">띄어쓴 전사문 모으기</button>
     <div class="hjrow" id="hjFoot" hidden><span class="hjlab">한자 병기</span><span class="seg hjScope" role="radiogroup" aria-label="한자 병기에 넘길 면"></span><button type="button" class="hjGo" title="고른 면의 띄어쓴 글을 새 창으로 넘겨 한자 병기를 제안받습니다">한자 자동 병기</button><small class="hjNote"></small></div>
     <small id="editInfo"></small>
+    <small id="saveInfo" title="고친 내용은 몇 초마다 이 브라우저에 저장돼요. 컴퓨터가 꺼져도 같은 브라우저로 다시 열면 위의 '최근 작업'에서 이어서 할 수 있어요. 브라우저 기록을 지우면 함께 지워지니, 오래 걸리는 작업은 결과 파일(.json)도 저장해 두세요."></small>
     <small id="trainCount"></small>
     <span class="sp"></span>
   </section>
@@ -1701,6 +1704,8 @@ function adaptPage(P){
 function trainable(P){ return P && !P.sample && P.status!=='empty' && !(P.status==='nomatch' && !P.reveal) && P.lines.length && ((DB && ASSETS) || CFG.inbox); }
 async function startRun(){
   if (!state.file || state.running) return;
+  // 전에 저장한 작업이 있는데 '이어서 하기'나 '처음부터 다시'를 고르지 않고 판독 시작을 누르면, 저장한 것을 덮어쓰지 않도록 이어서 한다
+  if (state.resume && !state.imp && !$('resume').hidden){ state.imp={...state.resume, resumed:true}; state.resume=null; $('resume').hidden=true; $('p0').value=1; $('p1').value=0; }
   if (!isPDF(state.file) || state.file.srcPage){ state.step=null; return run(); }
   if (readMode()!=='step'){   // 한꺼번에 읽어도 '다음 면으로'로 확인한 면을 표시할 수 있게 막대는 둔다(미리 읽기는 없음)
     state.step={bulk:true, next:Infinity, last:0, want:false};
@@ -1901,10 +1906,23 @@ const IDB={ db:null,
   async all(){ try { const db=await this.open(); return await new Promise((res,rej)=>{ const out=[]; const q=db.transaction('books').objectStore('books').openCursor(); q.onsuccess=()=>{ const c=q.result; if (!c) return res(out); out.push([c.key,c.value]); c.continue(); }; q.onerror=()=>rej(q.error); }); } catch(e){ return []; } },
   async del(k){ try { const db=await this.open(); await new Promise((res,rej)=>{ const t=db.transaction('books','readwrite'); t.objectStore('books').delete(k); t.oncomplete=res; t.onerror=()=>rej(t.error); }); return true; } catch(e){ return false; } },
   async set(k,v){ try { const db=await this.open(); await new Promise((res,rej)=>{ const t=db.transaction('books','readwrite'); t.objectStore('books').put(v,k); t.oncomplete=res; t.onerror=()=>rej(t.error); }); return true; } catch(e){ return false; } } };
-setInterval(async()=>{
-  if (!state.dirty || !state.fileKey || !state.pages.some(P=>!P.sample)) return;
-  state.dirty=false; await IDB.set(state.fileKey, snapshot()); remember();
-}, 4000);
+// 고친 내용은 2초마다(바뀐 게 있을 때만), 그리고 창을 가리거나 닫을 때 바로 저장한다. 저장한 시각을 아래 막대에 보여 준다
+async function saveNow(){
+  if (saveNow.busy || !state.dirty || !state.fileKey || !state.pages.some(P=>!P.sample)) return;
+  saveNow.busy=true; state.dirty=false;
+  let ok=false; try { ok=await IDB.set(state.fileKey, snapshot()); } catch(e){ ok=false; }
+  saveNow.busy=false;
+  const si=$('saveInfo');
+  if (ok){
+    si.className=''; si.textContent=`이 브라우저에 자동 저장 ${new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}`;
+    try { await remember(); } catch(e){}
+  } else {
+    state.dirty=true; si.className='bad'; si.textContent='자동 저장을 못 했어요. 결과 파일(.json) 저장을 눌러 따로 보관해 주세요.';
+  }
+}
+setInterval(saveNow, 2000);
+document.addEventListener('visibilitychange',()=>{ if (document.visibilityState==='hidden') saveNow(); });
+window.addEventListener('pagehide', ()=>{ saveNow(); });
 // ---------- 최근 작업: 이 브라우저에서 고치던 파일을 원본째 보관해 두고 바로 다시 열기 ----------
 // 원본 파일과 고친 내용은 이 브라우저(IndexedDB)에만 둔다. 최근 RECENT_N개, 합계 RECENT_MB까지만 두고 오래된 것부터 지운다
 const RECENT_N=5, RECENT_MB=800, FILE_MAX_MB=400;
@@ -1935,7 +1953,7 @@ async function renderRecent(list){
   }
   const box=$('recent'); box.innerHTML='';
   if (!list.length){ box.hidden=true; return; }
-  const lab=document.createElement('span'); lab.className='rlab'; lab.textContent='최근 작업'; box.appendChild(lab);
+  const lab=document.createElement('span'); lab.className='rlab'; lab.textContent='최근 작업(자동 저장됨, 누르면 이어서)'; box.appendChild(lab);
   for (const r of list){
     const it=document.createElement('span'); it.className='ritem';
     const o=document.createElement('button'); o.type='button'; o.className='ropen';

@@ -717,7 +717,7 @@ async function run(only, opt){ if (typeof only!=='number') only=0; opt=opt||{}; 
     let eng = state.imp ? null : await loadEngine(useLM);   // 미리 판독한 결과만 띄울 때는 엔진을 받지 않는다
     if (state.stop){ setMsg('판독을 멈췄습니다. 파일을 다시 고르고 판독 시작을 누르세요.'); return false; }   // 엔진을 받는 동안 멈추기를 눌렀으면 읽지 않고 끝낸다
     if (only){ ins = state.pages.findIndex(p=>p.no===only); if (ins<0) ins=state.pages.length; state.pages = state.pages.filter(p=>p.no!==only); }
-    else if (!app){ state.pages=[]; state.name=state.file.srcName||state.file.name.replace(/\.[^.]+$/,''); state.fileKey=fnv(state.file.name+'|'+state.file.size); state.cur=0; state.useLM=useLM; }
+    else if (!app){ state.pages=[]; state.name=state.file.srcName||state.file.name.replace(/\.[^.]+$/,''); state.fileKey=fnv(state.file.name+'|'+state.file.size); unGone(state.fileKey); state.cur=0; state.useLM=useLM; }
     renderPages();
     nBefore = state.pages.length;
     // 이 책에서 확인한(다음 면으로 넘긴) 면의 고친 글로 언어 모델을 이 책에 맞춘다
@@ -849,7 +849,7 @@ async function rereadPage(P){
   try { await run(P.no); } finally { if (imp) state.imp=imp; }
 }
 // 받은 책의 원본 PDF 내려받기 링크(위키미디어 공용 원본 파일)
-function pdfLink(url){ if (!url) return; const a=document.createElement('a'); a.href=url; a.target='_blank'; a.rel='noopener'; a.download=''; a.className='pdfdl'; a.textContent='원본 PDF 내려받기'; a.title='위키미디어 공용에 있는 이 책의 PDF 원본을 엽니다. 열린 창에서 저장하세요'; $('fname').append(' · ', a); }
+function pdfLink(url, local){ if (!url) return; const a=document.createElement('a'); a.href=url; a.target='_blank'; a.rel='noopener'; a.download=local||''; a.className='pdfdl'; a.textContent='원본 PDF 내려받기'; a.title=local ? '판독기에 올려 둔 이 책의 PDF 원본을 내려받아요' : '위키미디어 공용에 있는 이 책의 PDF 원본을 엽니다. 열린 창에서 저장하세요'; $('fname').append(' · ', a); }
 // 고칠 면 하나 받기로 받은 면이면 그 앞뒤 면을 작게 보여 준다(문맥 확인용, 누르면 크게)
 function renderCtx(P){
   const box=$('ctxPages'), c=state.commonsCtx;
@@ -2007,7 +2007,7 @@ const IDB={ db:null,
   async set(k,v){ try { const db=await this.open(); await new Promise((res,rej)=>{ const t=db.transaction('books','readwrite'); t.objectStore('books').put(v,k); t.oncomplete=res; t.onerror=()=>rej(t.error); }); return true; } catch(e){ return false; } } };
 // 고친 내용은 2초마다(바뀐 게 있을 때만), 그리고 창을 가리거나 닫을 때 바로 저장한다. 저장한 시각을 아래 막대에 보여 준다
 async function saveNow(){
-  if (saveNow.busy || !state.dirty || !state.fileKey || !state.pages.some(P=>!P.sample)) return;
+  if (saveNow.busy || !state.dirty || !state.fileKey || GONE.has(state.fileKey) || !state.pages.some(P=>!P.sample)) return;
   saveNow.busy=true; state.dirty=false;
   let ok=false; try { ok=await IDB.set(state.fileKey, snapshot()); } catch(e){ ok=false; }
   saveNow.busy=false;
@@ -2026,9 +2026,12 @@ window.addEventListener('pagehide', ()=>{ saveNow(); });
 // ---------- 최근 작업: 이 브라우저에서 고치던 파일을 원본째 보관해 두고 바로 다시 열기 ----------
 // 원본 파일과 고친 내용은 이 브라우저(IndexedDB)에만 둔다. 최근 RECENT_N개, 합계 RECENT_MB까지만 두고 오래된 것부터 지운다
 const RECENT_N=5, RECENT_MB=800, FILE_MAX_MB=400;
+// 이용자가 최근 작업에서 지운 작업: 다시 저장하거나 목록에 되살리지 않는다. 같은 파일로 판독을 새로 시작하면 풀린다
+const GONE=new Set(); const goneReady=IDB.get('gone').then(l=>{ (l||[]).forEach(k=>GONE.add(k)); }).catch(()=>{});
+function unGone(k){ if (GONE.delete(k)) IDB.set('gone', [...GONE]); }
 async function remember(){
   const f=state.file; if (!f || f.srcPage || f.isSample || fnv(f.name+'|'+f.size)!==state.fileKey) return;
-  const key=state.fileKey, list=(await IDB.get('recent'))||[];
+  const key=state.fileKey; await goneReady; if (GONE.has(key)) return; const list=(await IDB.get('recent'))||[];
   const pages=state.pages.filter(P=>!P.sample), old=list.find(r=>r.key===key);
   let hasFile = old ? old.hasFile : false;
   if (!hasFile && f.size<=FILE_MAX_MB*1e6){ hasFile = await IDB.set('file:'+key, {blob:f, name:f.name, type:f.type}); }
@@ -2040,12 +2043,12 @@ async function remember(){
   if (!old || old.n!==e.n || old.checked!==e.checked) renderRecent(keep);
 }
 async function renderRecent(list){
-  list = list || (await IDB.get('recent')) || [];
+  await goneReady; list = (list || (await IDB.get('recent')) || []).filter(r=>!GONE.has(r.key));
   if (!renderRecent.scanned){   // 최근 작업 목록을 만들기 전에 저장된 작업(고친 내용만 있고 원본은 없음)도 찾아 보여 준다
     renderRecent.scanned=true;
     const have=new Set(list.map(r=>r.key)), old=[];
     for (const [k,v] of await IDB.all()){
-      if (typeof k!=='string' || k==='recent' || k.startsWith('file:') || have.has(k) || !v || v.format!=='bangakbon-ocr' || !Array.isArray(v.pages) || !v.pages.length) continue;
+      if (typeof k!=='string' || k==='recent' || k==='gone' || k==='mine' || k.startsWith('file:') || have.has(k) || GONE.has(k) || !v || v.format!=='bangakbon-ocr' || !Array.isArray(v.pages) || !v.pages.length) continue;
       old.push({key:k, name:(v.src||'이름 없는 작업')+'.pdf', size:0, kind:'', time:Date.parse(v.made)||0, n:v.pages.length, checked:v.pages.filter(q=>q.checked).length, hasFile:false, old:true});
     }
     old.sort((a,b)=>b.time-a.time);
@@ -2065,8 +2068,10 @@ async function renderRecent(list){
     const d=document.createElement('button'); d.type='button'; d.className='rdel'; d.textContent='×'; d.title='이 브라우저에 보관한 이 파일과 고친 내용을 지워요'; d.setAttribute('aria-label', r.name+' 지우기');
     d.onclick=async()=>{
       if (d.dataset.sure!=='1'){ d.dataset.sure='1'; d.textContent='정말 지우기'; setTimeout(()=>{ if (d.isConnected){ d.dataset.sure=''; d.textContent='×'; } },4000); return; }
+      GONE.add(r.key); await IDB.set('gone', [...GONE].slice(-200));
       const l=((await IDB.get('recent'))||[]).filter(x=>x.key!==r.key); await IDB.set('recent', l); await IDB.del('file:'+r.key); await IDB.del(r.key);
-      renderRecent(l); setMsg(`${r.name}을(를) 이 브라우저에서 지웠어요.`);
+      if (state.fileKey===r.key) state.dirty=false;
+      renderRecent(l); setMsg(`${r.name}을(를) 이 브라우저에서 지웠어요.`+(state.fileKey===r.key?' 지금 화면에 열린 것도 더는 자동 저장하지 않아요. 계속 고치려면 판독을 새로 시작하세요.':''));
     };
     it.append(o,d); box.appendChild(it);
   }
@@ -2254,6 +2259,10 @@ const PILSA=[
   ['File:CNTS-00089712169 주쥬봉젼.pdf', '주주봉전'],
   ['File:CNTS-00089712170 장백젼.pdf', '장백전'],
   ['File:CNTS-00089712181 뎡비젼.pdf', '정비전']].map(e=>[e[0],e[1],'pilsa']);
+// 위키미디어 공용에 없어 판독기 사이트에 직접 올린 책(국립중앙도서관 원문, 저작권 보호 기간 만료). '고칠 작품 하나 받기'에서만 쓴다
+// [사이트 안 경로, 이름, 판본, 쪽 수, 내려받을 때 파일 이름]
+const LOCAL_BOOKS=[
+  ['books/hong_gyewol_103.pdf', '홍계월전(103장본)', 'pilsa', 106, '홍계월전_103장본.pdf']];
 // 받은 면의 판본에 맞춰 판본 선택을 바꾼다(필사본이면 필사본 행 찾기·언어 모델을 쓰도록)
 function setKind(k){ state.kind=k; const r=document.querySelector(`input[name=kind][value="${k}"]`); if (r) r.checked=true; }
 // 학습에 쓴 책(KOHICO 경판 17책·홍길동전·심청전(1920), AI허브 춘향전과 같은 판본으로 보이는 열녀춘향수절가)은 뺐다. 검증 작품은 넣어 둔다.
@@ -2338,18 +2347,24 @@ $('randomPage').onclick=async()=>{
 async function openCommonsBook(title,name){
   if (state.running) return; const btn=$('randomBook'); btn.disabled=true; $('randomPage').disabled=true;
   try {
-    setMsg(`위키미디어 공용에서 ${name} PDF 정보를 가져오는 중…`);
-    const j=await fetch('https://commons.wikimedia.org/w/api.php?'+new URLSearchParams({action:'query',titles:title,prop:'imageinfo',iiprop:'url|size',format:'json',origin:'*'})).then(r=>r.json());
-    const ii=Object.values(j.query.pages)[0].imageinfo[0];
+    const loc=LOCAL_BOOKS.find(e=>e[0]===title); let ii;
+    if (loc) ii={url:loc[0], size:0, pagecount:loc[3], descriptionurl:''};
+    else {
+      setMsg(`위키미디어 공용에서 ${name} PDF 정보를 가져오는 중…`);
+      const j=await fetch('https://commons.wikimedia.org/w/api.php?'+new URLSearchParams({action:'query',titles:title,prop:'imageinfo',iiprop:'url|size',format:'json',origin:'*'})).then(r=>r.json());
+      ii=Object.values(j.query.pages)[0].imageinfo[0]; }
     const r=await fetch(ii.url); if (!r.ok) throw new Error('http '+r.status);
     const tot=+r.headers.get('content-length')||ii.size||0, parts=[]; let got=0; const rd=r.body.getReader();
     for (;;){ const {done,value}=await rd.read(); if (done) break; parts.push(value); got+=value.length; setMsg(`${name} PDF 받는 중 ${(got/1e6).toFixed(0)}${tot?` / ${(tot/1e6).toFixed(0)}`:''}MB`); setBar(tot?got/tot:0); }
-    const fname=title.replace(/^File:/,''), f=new File(parts, fname, {type:'application/pdf'}); f.noOffer=true;
-    const isP=PILSA.some(e=>e[0]===title), ex=EXAMPLES.find(e=>e[0]===title), pb=ex ? ex[2] : '';
+    const fname=loc ? loc[4] : title.replace(/^File:/,''), f=new File(parts, fname, {type:'application/pdf'}); f.noOffer=true;
+    const isP=PILSA.some(e=>e[0]===title) || (loc && loc[2]==='pilsa'), ex=EXAMPLES.find(e=>e[0]===title), pb=ex ? ex[2] : '';
     setKind(isP ? 'pilsa' : pb==='w' ? 'wan' : 'bang');
     const step=document.querySelector('input[name=mode][value=step]'); if (step) step.checked=true;
     pick(f); state.commons=title;
-    $('fname').innerHTML=''; const a=document.createElement('a'); a.href=ii.descriptionurl; a.target='_blank'; a.rel='noopener'; a.textContent=`위키미디어 공용 · ${name} 전체 ${ii.pagecount||''}쪽 (국립중앙도서관 소장 ${isP?'필사본':PANBON[pb]})`; $('fname').appendChild(a); pdfLink(ii.url);
+    $('fname').innerHTML='';
+    if (loc) $('fname').append(`${name} 전체 ${ii.pagecount}쪽 (국립중앙도서관 소장 ${isP?'필사본':PANBON[pb]})`);
+    else { const a=document.createElement('a'); a.href=ii.descriptionurl; a.target='_blank'; a.rel='noopener'; a.textContent=`위키미디어 공용 · ${name} 전체 ${ii.pagecount||''}쪽 (국립중앙도서관 소장 ${isP?'필사본':PANBON[pb]})`; $('fname').appendChild(a); }
+    pdfLink(ii.url, loc && loc[4]);
     const saved=await IDB.get(fnv(f.name+'|'+f.size)), pre=saved&&saved.pages&&saved.pages.length ? null : await preBook(title);
     if (saved && saved.pages && saved.pages.length) state.imp={...saved, resumed:true};
     else if (pre) state.imp={format:'bangakbon-ocr', version:1, src:title, model:pre.model, pages:pre.pages};
@@ -2361,7 +2376,7 @@ async function openCommonsBook(title,name){
   finally { btn.disabled=false; $('randomPage').disabled=false; }
 }
 // 작품 고르기 목록: 판본별로 묶고 가나다순. 고르지 않으면 위의 판본 선택에 맞춰 아무 작품이나
-(()=>{ const sel=$('bookPick'), all=[...EXAMPLES, ...PILSA], grp={k:'경판본', an:'안성판', w:'완판본', '':'방각본(판본 미상)', pilsa:'필사본'};
+(()=>{ const sel=$('bookPick'), all=[...EXAMPLES, ...PILSA, ...LOCAL_BOOKS], grp={k:'경판본', an:'안성판', w:'완판본', '':'방각본(판본 미상)', pilsa:'필사본'};
   for (const g of ['k','an','w','','pilsa']){
     const xs=all.filter(e=>e[2]===g).sort((a,b)=>a[1].localeCompare(b[1],'ko',{numeric:true})); if (!xs.length) continue;
     const og=document.createElement('optgroup'); og.label=grp[g];
@@ -2372,7 +2387,7 @@ async function openCommonsBook(title,name){
   sel.onchange=()=>{ try { localStorage.setItem('bookPick', sel.value); } catch(e){} };
 })();
 $('randomBook').onclick=async()=>{ if (state.running) return; if (!COUNTS) await loadCounts();
-  const v=$('bookPick').value, e=v && [...EXAMPLES, ...PILSA].find(x=>x[0]===v);
+  const v=$('bookPick').value, e=v && [...EXAMPLES, ...PILSA, ...LOCAL_BOOKS].find(x=>x[0]===v);
   const [t,n]= e ? [e[0],e[1]] : pickTarget($('randomKind').value); await openCommonsBook(t,n); };
 if (CFG.github && CFG.inbox) loadCounts();
 if (CFG.github && CFG.inbox) $('teach').hidden=false;

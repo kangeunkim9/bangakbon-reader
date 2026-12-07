@@ -160,8 +160,7 @@ a{color:var(--accent)}
     <details id="llmBox"><summary>LLM으로 고치기 (선택, 내 API 키로)</summary>
       <div class="llm">
         <p>규칙으로 못 알아듣는 지시(예: <i>관직명으로 보이는 건 모두 달아 줘</i>)를 LLM에게 물어 지시로 바꿔요. 바꾼 지시도 먼저 미리 보기로 보여 주고, 적용은 직접 눌러야 해요.</p>
-        <p>켜면 위에 <b>LLM으로 처음부터 달기</b> 단추가 생겨요. LLM이 본문 전체를 읽고 한자를 달면, 그 가운데 사전에 있는 표기·한자 짝만 초록으로 미리 달고 나머지는 후보(파란 점선)로 둬요. 유이양문록 권11로 재 보니 사전만 쓸 때보다 미리 맞게 단 곳이 늘고(47%에서 52%) 엉뚱하게 단 곳은 절반쯤으로 줄었어요(DeepSeek). 다른 작품에서는 미리 맞게 단 곳이 훨씬 늘었지만, 정답 전사가 달지 않은 낱말에도 다는 일이 많았어요.</p>
-        <p class="warn">켜면 지시와 함께 <b>표기 목록과 그 앞뒤 글 일부</b>가 고른 회사(DeepSeek, Anthropic, Google 가운데)로 보내져요. <b>LLM으로 처음부터 달기</b>를 누르면 <b>띄어 쓴 본문 전체</b>가 보내져요. 원문 이미지는 보내지 않아요. 요금은 내 API 키 계정에 붙어요. 키는 이 브라우저에만 두고 판독기 쪽으로는 보내지 않아요.</p>
+        <p class="warn">요금은 내 API 키 계정에 붙어요. 키는 이 브라우저에만 두고 판독기 쪽으로는 보내지 않아요.</p>
         <div class="bar"><label><input type="checkbox" id="llmOn"> LLM 쓰기</label>
           <select id="llmProv" aria-label="LLM 회사"><option value="deepseek">DeepSeek</option><option value="anthropic">Anthropic (Claude)</option><option value="google">Google (Gemini)</option></select>
           <input id="llmModel" aria-label="모델 이름" size="18">

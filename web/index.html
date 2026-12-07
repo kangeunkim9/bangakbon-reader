@@ -156,6 +156,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .lines li.edited .no::after{content:"·고침";font-size:.68rem;margin-left:1px}
 .lines li.memo .no{color:var(--warn)}
 .lines li.memo .no::after{content:"·미리";font-size:.68rem;margin-left:1px}
+.linetools .addhint{font-size:.82rem;color:var(--muted);align-self:center}
 .legend{margin:8px 14px;font-size:.85rem;color:var(--muted)} .legend .memo{background:var(--warn-soft);color:var(--ink);border-bottom:2px solid var(--warn);border-radius:2px} .legend .low{text-decoration:underline dotted var(--muted);text-decoration-thickness:2px;text-underline-offset:3px;color:var(--ink)}
 .lines .tx .low{background:none;color:inherit;text-decoration:underline dotted var(--muted);text-decoration-thickness:2px;text-underline-offset:3px}
 .lines .tx .memo{background:var(--warn-soft);color:inherit;border-bottom:2px solid var(--warn);border-radius:2px}
@@ -1661,27 +1662,30 @@ function renderCurrent(partial){
     return;
   }
   // 밑줄 뜻 알림: 이 면에 표시가 있을 때만
-  const hasLow=P.lines.some(l=>lowRanges(l).length), hasMemo=P.lines.some(l=>memoRanges(l).length);
-  if (hasLow || hasMemo){ const lg=document.createElement('p'); lg.className='legend';
-    lg.innerHTML=(hasLow?'<span class="low">점선 밑줄</span>은 판독기가 자신 없는 글자예요. 원문과 맞춰 보고 틀리면 고치세요(고치면 밑줄이 없어져요).':'')+(hasMemo?' <mark class="memo">노란 바탕</mark>은 앞 면에서 고친 대로 미리 바꾼 글자예요.':'');
-    body.appendChild(lg); }
+  if (P.lines.some(l=>memoRanges(l).length)){ const lg=document.createElement('p'); lg.className='legend';
+    lg.innerHTML='<mark class="memo">노란 바탕</mark>은 앞 면에서 고친 대로 미리 바꾼 글자예요.'; body.appendChild(lg); }
   const wrap=document.createElement('div'); if (state.vert) wrap.className='vert';
   const ol=document.createElement('ol'); ol.className='lines'; ol.setAttribute('aria-label','판독문, 오른쪽 행부터');
   P.lines.forEach((_,k)=>ol.appendChild(lineItem(P,k)));
   wrap.appendChild(ol); body.appendChild(wrap);
   const tools=document.createElement('div'); tools.className='linetools';
-  const add=document.createElement('button'); add.type='button'; add.textContent='+ 빠진 행 넣기'; add.title='판독기가 놓친 행을 넣습니다. 행을 하나 고른(누른) 뒤 누르면 그 행 바로 다음(왼쪽)에, 고른 행이 없으면 맨 끝에 들어가요';
-  add.addEventListener('mousedown', e=>e.preventDefault());   // 누르는 순간 고른 행의 커서가 빠지지 않게
-  add.onclick=()=>{
+  // 빠진 행 넣기: 고른 행 다음(왼쪽) 또는 앞(오른쪽)에. 고른 행이 없으면 다음은 맨 끝, 앞은 맨 앞(첫 행이 빠졌을 때)
+  const insLine=(before)=>{
     const reading = P.lines.length < (P.cols||[]).length && state.running;   // 아직 읽는 중인 면은 뒤에 행이 더 붙으므로 끝에만
-    const at = !reading && active>=0 && active<P.lines.length ? active+1 : P.lines.length;
+    const sel = active>=0 && active<P.lines.length;
+    const at = reading ? P.lines.length : before ? (sel ? active : 0) : (sel ? active+1 : P.lines.length);
     P.lines.splice(at, 0, {text:'',orig:'',added:true}); if (P.conf && at<=P.conf.length) P.conf.splice(at, 0, 1);
     state.dirty=true; renderCurrent(); select(at,false);
     const li=body.querySelector(`.lines li[data-k="${at}"] .tx`); if (li){ li.scrollIntoView({block:'nearest',inline:'nearest'}); if (IME.on) focusLine(li,0); else li.focus(); } renderEditInfo(); };
+  const add=document.createElement('button'); add.type='button'; add.textContent='+ 빠진 행 넣기'; add.title='고른(누른) 행 바로 다음(왼쪽)에 빈 행을 넣어요. 고른 행이 없으면 맨 끝에 들어가요';
+  const addB=document.createElement('button'); addB.type='button'; addB.textContent='+ 앞에 넣기'; addB.title='고른 행 바로 앞(오른쪽)에 빈 행을 넣어요. 첫 행이 빠졌으면 1행을 고르고 누르세요. 고른 행이 없으면 맨 앞에 들어가요';
+  for (const b of [add, addB]) b.addEventListener('mousedown', e=>e.preventDefault());   // 누르는 순간 고른 행이 풀리지 않게
+  add.onclick=()=>insLine(false); addB.onclick=()=>insLine(true);
   const lab=document.createElement('label'); lab.className='note'; lab.innerHTML='<span>비고</span>';
   const ta=document.createElement('textarea'); ta.rows=2; ta.placeholder='행 나누기가 틀린 곳, 빠진 행의 위치, 훼손·판독 불가 등 남길 말'; ta.value=P.note||'';
   ta.addEventListener('input',()=>{ P.note=ta.value; state.dirty=true; }); lab.appendChild(ta);
-  tools.append(add,lab); body.appendChild(tools);
+  const hint=document.createElement('span'); hint.className='addhint'; hint.textContent='행을 먼저 누르면 그 행 다음(또는 앞)에 들어가요. 첫 행이 빠졌으면 1행을 누르고 \'앞에 넣기\'.';
+  tools.append(add,addB,hint,lab); body.appendChild(tools);
   if ((P.split || P.W>P.H*1.15) && !state.imp && state.file){
     const sb=document.createElement('button'); sb.type='button'; sb.textContent='두 면 나눈 곳 고치기'; sb.title='펼친 면을 두 쪽으로 가른 자리가 틀렸으면 가운데 선을 옮겨 이 쪽을 다시 읽습니다';
     sb.onclick=()=>openSplit(P); add.after(sb);
@@ -1768,7 +1772,9 @@ function setCaretCE(tx,pos){
 // 앞 면에서 고친 대로 미리 바꾼 글자 자리(이용자가 그 행을 다시 고치면 표시하지 않음)
 function memoRanges(L){ return (L && L.memoAt && L.memoTo!=null && L.text===L.memoTo) ? L.memoAt : []; }
 // 판독기가 확신하지 못한 글자 자리(판독기가 읽은 그대로일 때만. 고치면 표시하지 않음)
-function lowRanges(L){ return (L && L.lowAt && L.lowOf!=null && L.text===L.lowOf && !(memoRanges(L).length)) ? L.lowAt : []; }
+// 확신 낮은 글자 점선 밑줄은 쓸모가 적다는 의견으로 화면에서 뺐다(12월 7일). 다시 켜려면 아래 주석 줄로 바꾼다
+// function lowRanges(L){ return (L && L.lowAt && L.lowOf!=null && L.text===L.lowOf && !(memoRanges(L).length)) ? L.lowAt : []; }
+function lowRanges(L){ return []; }
 // 확신 낮은 글자 찾기: 보정 없이 읽은 길(greedy)에서 자모마다 확률을 보고, 음절은 자모 가운데 가장 낮은 값을 쓴다.
 // 그 값이 LOW_THR 아래거나 보정이 greedy와 다르게 고른 음절을 표시한다. [시작, 끝] 글자 위치 목록
 const LOW_THR=0.6;

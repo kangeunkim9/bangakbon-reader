@@ -588,10 +588,16 @@ async function* pagesOf(file, a, b){
     const last = b<=0 ? doc.numPages : Math.min(b, doc.numPages);
     state.total = last-Math.max(1,a)+1;
     for (let i=Math.max(1,a); i<=last; i++){
-      const pg = await doc.getPage(i); let g=null;
+      const pg = await doc.getPage(i); let g=null, imgX=[];
       try {
         const ops = await pg.getOperatorList(); const names=[];
-        ops.fnArray.forEach((f,k)=>{ if (f===lib.OPS.paintImageXObject) names.push(ops.argsArray[k][0]); });
+        // 그림마다 놓인 자리(가로 범위, PDF 좌표)도 적어 둔다: 두 쪽을 따로 찍은 그림 둘을 한 면에 나란히 놓은 PDF는 그 경계에서 나눈다
+        const O=lib.OPS, mul=(m,n)=>[m[0]*n[0]+m[2]*n[1], m[1]*n[0]+m[3]*n[1], m[0]*n[2]+m[2]*n[3], m[1]*n[2]+m[3]*n[3], m[0]*n[4]+m[2]*n[5]+m[4], m[1]*n[4]+m[3]*n[5]+m[5]];
+        let ctm=[1,0,0,1,0,0]; const stack=[];
+        ops.fnArray.forEach((f,k)=>{
+          if (f===O.save) stack.push(ctm); else if (f===O.restore) ctm=stack.pop()||[1,0,0,1,0,0];
+          else if (f===O.transform) ctm=mul(ctm, ops.argsArray[k]);
+          else if (f===O.paintImageXObject){ names.push(ops.argsArray[k][0]); const xs=[ctm[4], ctm[4]+ctm[0], ctm[4]+ctm[2], ctm[4]+ctm[0]+ctm[2]]; imgX.push([Math.min(...xs), Math.max(...xs)]); } });
         if (names.length===1){
           const nm=names[0]; const store = nm.startsWith('g_') ? pg.commonObjs : pg.objs;
           const obj = await new Promise(res=>store.get(nm,res));
@@ -602,6 +608,10 @@ async function* pagesOf(file, a, b){
         const vp = pg.getViewport({scale:200/72}); const c=document.createElement('canvas'); c.width=Math.round(vp.width); c.height=Math.round(vp.height);
         await pg.render({canvasContext:c.getContext('2d'), viewport:vp}).promise;
         g = KP.grayFromImageData(c.getContext('2d').getImageData(0,0,c.width,c.height));
+        if (imgX.length===2){   // 그림 둘이 겹치지 않고 좌우로 놓였으면 그 사이가 두 쪽 경계
+          const [A,B]=imgX.sort((u,v)=>u[0]-v[0]), W0=pg.view[2]-pg.view[0], ok=B[0]>=A[1]-0.02*W0 && A[1]-A[0]>0.3*W0 && B[1]-B[0]>0.3*W0;
+          if (ok) g.splitAt=Math.round(((A[1]+B[0])/2-pg.view[0])/W0*g.w);
+        }
       }
       pg.cleanup(); yield [i, g];
     }
@@ -955,7 +965,8 @@ async function* halves(gen){ for await (const [no,g] of gen){
     for (const q of ip){ yield [no, q.split ? cropX(g, Math.round(q.split[0]*sc), Math.round(q.split[1]*sc)) : g, q.side||'', q, {split:q.split||null, srcW:q.srcW||g.w}]; }
     continue; }
   const fx = state.splitAt && state.splitAt[no];
-  const parts = fx===undefined ? (state.runKind==='pilsa' ? KP.splitSpreadPaper(g) : KP.splitSpread(g)) : fx<=0 ? [g] : [cropX(g,fx,g.w), cropX(g,0,fx)];
+  const at = fx!==undefined ? fx : g.splitAt;   // 손으로 맞춘 자리, 아니면 PDF에서 두 그림이 만나는 자리
+  const parts = at===undefined ? (state.runKind==='pilsa' ? KP.splitSpreadPaper(g) : KP.splitSpread(g)) : at<=0 ? [g] : [cropX(g,at,g.w), cropX(g,0,at)];
   let lb=null;   // 필사본: 펼친 사진 전체에서 행 상자를 먼저 찾고, 면마다 나눠 준다
   if (state.runKind==='pilsa' && CFG.pilsa.layout && !state.stop){ try { setMsg(`${no}쪽 행 찾는 중…`); await idle(); lb=await layoutBoxes(g); } catch(e){ console.warn('행 찾기 모델을 쓰지 못해 기본 방식으로 나눕니다:', e); lb=null; } }
   if (state.stop) return;

@@ -32,6 +32,9 @@ exec(_seg_src)          # vbounds(), segment()
 
 def split_spread(im):
     """두 면이 나란히 찍힌 사진이면 가운데 골에서 나눠 [(오른쪽), (왼쪽)]. 아니면 [(전체)]. (KP.splitSpread와 같은 규칙)"""
+    sx = im.info.get('split_x')
+    if sx:
+        W, Hh = im.size; return [(im.crop((sx, 0, W, Hh)), '오른쪽', [sx, W]), (im.crop((0, 0, sx, Hh)), '왼쪽', [0, sx])]
     W, Hh = im.size
     if W < Hh * 1.15: return [(im, '', None)]
     b = binar(im); vl = cv2.morphologyEx(b, cv2.MORPH_OPEN, np.ones((Hh // 4, 1), np.uint8))
@@ -87,6 +90,9 @@ def margin_line(im, near, span):
 def split_spread_paper(im):
     """필사본 펼친 면: 위아래 검은 받침이 보이면 그 자리에서, 아니면 종이가 찍힌 폭의 한가운데 근처(±2%)에서
     먹이 가장 옅은 곳으로 나눈다. (KP.splitSpreadPaper와 같은 규칙)"""
+    sx = im.info.get('split_x')
+    if sx:
+        W, Hh = im.size; return [(im.crop((sx, 0, W, Hh)), '오른쪽', [sx, W]), (im.crop((0, 0, sx, Hh)), '왼쪽', [0, sx])]
     W, Hh = im.size
     if W < Hh * 1.15: return [(im, '', None)]
     x0 = gutter_clamp(im); m = margin_line(im, x0 if x0 > 0 else W // 2, int(W * 0.1)); x = m if m > 0 else x0
@@ -161,7 +167,14 @@ def page_gray(doc, i):
         im = Image.open(io.BytesIO(d['image'])).convert('L')
         if im.width > 300: return im
     pix = pg.get_pixmap(dpi=200, colorspace=fitz.csGRAY)
-    return Image.frombytes('L', (pix.width, pix.height), pix.samples)
+    im = Image.frombytes('L', (pix.width, pix.height), pix.samples)
+    # 두 쪽을 따로 찍은 그림 둘을 한 면에 나란히 놓은 PDF는 그 경계에서 나눈다(판독기 pagesOf와 같은 규칙)
+    try:
+        bb = sorted([tuple(x['bbox']) for x in pg.get_image_info()], key=lambda r: r[0]); W0 = pg.rect.width
+        if len(bb) == 2 and bb[1][0] >= bb[0][2] - 0.02 * W0 and bb[0][2] - bb[0][0] > 0.3 * W0 and bb[1][2] - bb[1][0] > 0.3 * W0:
+            im.info['split_x'] = round(((bb[0][2] + bb[1][0]) / 2 - pg.rect.x0) / W0 * im.width)
+    except Exception: pass
+    return im
 
 # ---------- 판독 모델 ----------
 def prep_arr(im):

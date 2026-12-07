@@ -244,7 +244,7 @@ function render(){
   S.forEach((_,k)=>paint(k)); refresh(); renderHist(); $('work').hidden=false;
 }
 function paint(k){ const s=S[k], el=document.querySelector(`.s[data-k="${k}"]`), sup=el.querySelector('sup');
-  if (!s.on && s.kind==='user'){ el.className='s'; sup.textContent=''; return; }   // 지시로 새로 만든 자리인데 지금은 병기 안 함
+  if (!s.on && (s.kind==='user' || (s.no && s.kind!=='auto'))){ el.className='s'; sup.textContent=''; return; }   // 지시로 새로 만든 자리이거나, 후보인데 사람이 '병기 안 함'을 고른 자리: 표시 없이 본문만
   el.className='s '+(s.on ? (s.kind==='auto'&&s.val===s.opts[0]?'auto':'pick') : (s.kind==='auto'?'auto off':'cand'));
   sup.textContent = s.on ? `(${s.val})` : s.kind==='auto' ? `(${s.opts[0]})` : s.opts.join('·'); }
 function outText(){
@@ -306,17 +306,18 @@ function hits(c,k){ const s=S[k]; if (!inRange(c,k)) return false;
 function docOrder(){ return [...document.querySelectorAll('#docs .s[data-k]')].map(e=>+e.dataset.k); }
 // 'first'(처음 한 번만 병기): 그 지시 때까지 켜진 병기 가운데 표기마다 본문에서 처음 나온 곳만 남기고 뒤는 끈다
 function recompute(){
-  const ON=S.map(s=>s.b.on), VAL=S.map(s=>s.b.val), ord=docOrder();
+  const ON=S.map(s=>s.b.on), VAL=S.map(s=>s.b.val), ord=docOrder(), NO=S.map(()=>false);   // NO: 사람이 '병기 안 함'으로 고른 자리(후보 표시도 지운다)
   const ok=(c,k)=>{ const m=MAN.get(k); if (m && m.t>c.t0 && !c.force) return false; if (m && c.force && c.t0<m.t) return false; return true; };
   for (const c of CMDS){
     if (c.type==='first'){ const seen=new Set(); c.n=0;
       for (const k of ord){ if (!hits(c,k) || !ON[k]) continue; const f=S[k].form; if (!seen.has(f)){ seen.add(f); continue; } if (ok(c,k)){ ON[k]=false; c.n++; } }
       continue; }
     S.forEach((s,k)=>{ if (!hits(c,k) || !ok(c,k)) return;
-      if (c.type==='set'){ ON[k]=true; VAL[k]=c.val; } else if (c.type==='off' || c.type==='alloff'){ ON[k]=false; } else if (c.type==='allon'){ ON[k]=true; VAL[k]=s.opts[0]; } });
+      if (c.type==='set'){ ON[k]=true; VAL[k]=c.val; NO[k]=false; } else if (c.type==='off' || c.type==='alloff'){ ON[k]=false; NO[k]=c.type==='off'; } else if (c.type==='allon'){ ON[k]=true; VAL[k]=s.opts[0]; NO[k]=false; } });
   }
-  S.forEach((s,k)=>{ let on=ON[k], val=VAL[k]; const m=MAN.get(k);
-    if (m){ const forced=CMDS.some(c=>c.force && c.t0>m.t && hits(c,k)); if (!forced){ on=m.on; val=m.val; } }
+  S.forEach((s,k)=>{ let on=ON[k], val=VAL[k], no=NO[k]; const m=MAN.get(k);
+    if (m){ const forced=CMDS.some(c=>c.force && c.t0>m.t && hits(c,k)); if (!forced){ on=m.on; val=m.val; no=!m.on; } }
+    s.no=no && !on;
     if (val && !s.opts.includes(val)) s.opts=[...s.opts, val];
     s.on=on; s.val=val; paint(k); });
   refresh(); renderHist();

@@ -271,7 +271,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 .spaced .sph{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .spaced h3{font:600 .9rem var(--f-ui);margin:0;color:var(--ink)}
 .spaced .sph .sp{flex:1}
-.spaced .spst{color:var(--muted)}
+.spaced .spst{color:var(--muted);order:9;flex-basis:100%;min-height:1.6em;line-height:1.6;font-size:.8rem}   /* 상태 글이 생겼다 없어져도 줄 수가 바뀌어 글이 들썩이지 않게 늘 한 줄 */
 .spaced .sphelp{margin:4px 0 8px;font-size:.8rem;color:var(--muted)}
 .splines{list-style:none;margin:0;padding:0}
 .splines li .tx{display:block;font-family:var(--f-old);font-size:1.18rem;line-height:1.9;word-break:keep-all;overflow-wrap:anywhere;outline:none;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);min-height:3em}
@@ -2280,7 +2280,7 @@ function spacedSection(P){
 
 // 옛한글 자판 도움말: 띄어쓴 글이 있으면 그 칸 맨 위에(주로 거기서 고치므로), 없으면 판독문 칸에 둔다
 function placeOldk(){ const k=$('oldk'), sp=$('spPanel');
-  if (!sp.hidden){ if (k.parentNode!==sp) sp.prepend(k); }
+  if (!sp.hidden){ if (k.parentNode!==sp) sp.prepend(k); k.hidden=false; }   // 처음부터 보여 둔다: 글을 누를 때 나타나면 글이 아래로 밀린다
   else if (k.parentNode!==$('textPanel')) $('textPanel').insertBefore(k, $('kbd')); }
 new MutationObserver(placeOldk).observe($('spPanel'), {attributes:true, attributeFilter:['hidden']});
 

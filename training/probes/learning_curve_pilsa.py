@@ -1,5 +1,5 @@
 # 필사본 학습 곡선 시험(Colab, GPU). 필사본 학습 자료를 늘리면 필사본 오류율이 얼마나 더 떨어질지 가늠한다. 사이트 모델은 건드리지 않는다.
-# 쓰는 법(셀): LC_FRACS=[0.25, 0.5, 1.0]; LC_EP=3; exec(requests.get(RAW + 'training/learning_curve_pilsa.py').text)
+# 쓰는 법(셀): LC_FRACS=[0.25, 0.5, 1.0]; LC_EP=3; exec(requests.get(RAW + 'training/probes/learning_curve_pilsa.py').text)
 # 하는 일
 #   1) train_svtrv2_pilsa.py와 똑같이 자료를 부르고 거른다(검증 작품·시험용 책·언간 빼기, 정답 점검 통과 행만).
 #   2) AI허브 필사본 행을 '책' 단위로 섞어(씨앗 고정) 앞에서부터 25%·50%·100%의 책만 쓴다. 작은 묶음은 큰 묶음에 들어 있다.

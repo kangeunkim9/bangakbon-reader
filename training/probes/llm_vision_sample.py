@@ -1,5 +1,5 @@
 # LLM 비전 모델이 우리 판독 모델보다 필사본 행을 잘 읽는지 시험하려고, 검증 필사본에서 행 그림을 뽑는다(Colab).
-# 쓰는 법(셀): LV_N=6; exec(requests.get(RAW + 'training/llm_vision_sample.py').text)   → 행 그림을 화면에 보여 줌(글은 숨김)
+# 쓰는 법(셀): LV_N=6; exec(requests.get(RAW + 'training/probes/llm_vision_sample.py').text)   → 행 그림을 화면에 보여 줌(글은 숨김)
 #              lv_reveal()   → 같은 행의 정답과 우리 판독(보정 없음·사이트 보정)을 찍음(시험하는 쪽이 다 읽은 뒤에)
 # 정답과 원문 그림은 드라이브 '기록/llm_vision/'에만 두고 저장소에는 올리지 않는다.
 import requests, datetime

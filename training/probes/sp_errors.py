@@ -1,7 +1,7 @@
 # 사이트 띄어쓰기 모델(spacer3) 오류를 종류별로 센다
 import gzip, re, json, collections, unicodedata, sys
 import numpy as np, torch, torch.nn as nn
-src = open(__import__('os').path.join(__import__('os').path.dirname(__file__), 'train_spacer.py')).read()
+src = open(__import__('os').path.join(__import__('os').path.dirname(__file__), '..', 'train_spacer.py')).read()
 exec(src[:src.index("tr = [prep(l)")])                      # prep, CL 등
 exec(src[src.index("class Spacer"):src.index("m = Spacer(len(V))")])
 ck = torch.load(globals().get('SP_MODEL', 'spacer3.pt'), weights_only=False); V = ck['vocab']; idx = {g: i for i, g in enumerate(V)}

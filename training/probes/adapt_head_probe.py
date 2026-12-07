@@ -1,5 +1,5 @@
 # 앞 면에서 고친 글로 판독 모델의 마지막 층만 이 책에 맞춰 조정하면 뒤 면이 나아지는지 재기(Colab, 사이트에는 넣지 않음).
-# 쓰는 법(셀): AD_A='p7'; exec(requests.get(RAW + 'training/adapt_head_probe.py').text)
+# 쓰는 법(셀): AD_A='p7'; exec(requests.get(RAW + 'training/probes/adapt_head_probe.py').text)
 # 흉내 내는 상황: 이용자가 한 면씩 읽으며 앞의 1면(또는 3면)을 정답대로 고친 뒤 뒤 면을 읽는다.
 #   1) 검증 작품마다 맨 앞 면들(표지 다음부터)을 '고친 면'으로 쓴다. 정답 텍스트에서 그 면 구간을 찾아 행마다 나눠 준다.
 #   2) 판독 모델에서 자모를 고르는 마지막 층(Linear) 바로 앞의 특징을 뽑아 두고, 고친 면의 행으로 그 층만 CTC로 조금 학습한다.

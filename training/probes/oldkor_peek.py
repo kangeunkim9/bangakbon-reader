@@ -1,5 +1,5 @@
 # 옛한글 사전학습 말뭉치를 만들기 전에 드라이브의 자료 모양을 훑어본다(Colab, 읽기만 함).
-# 쓰는 법: import requests; exec(requests.get(RAW + 'training/oldkor_peek.py').text)
+# 쓰는 법: import requests; exec(requests.get(RAW + 'training/probes/oldkor_peek.py').text)
 import os, re, glob, zipfile, unicodedata, collections
 from google.colab import drive
 drive.mount('/content/drive')

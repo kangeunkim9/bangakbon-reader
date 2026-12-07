@@ -1,5 +1,5 @@
 # 필사본에서 판독기가 어떤 글자를 무엇으로 잘못 읽는지 세기(Colab, 학습 없음).
-# 쓰는 법(셀): CF_A='p7'; exec(requests.get(RAW + 'training/confusion_pilsa.py').text)
+# 쓰는 법(셀): CF_A='p7'; exec(requests.get(RAW + 'training/probes/confusion_pilsa.py').text)
 # 검증 필사본 6종에서 면을 고르게 뽑아(CF_PAGES, 기본 12) 사이트와 같은 행 나누기·보정(0.2, 0.6, 채점용 언어 모델)으로 읽고,
 # 정답과 글자(음절) 단위로 맞춘 뒤 틀린 곳을 나눠 센다.
 #   1) 오류 종류: 바꿔 읽음 / 빠뜨림 / 더 읽음

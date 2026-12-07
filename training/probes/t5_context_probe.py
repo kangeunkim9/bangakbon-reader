@@ -6,7 +6,7 @@
 #   ByT5 행  : 그 행 전체
 #   ByT5 넓게: 앞 3행 + 그 행 + 뒤 3행
 # 넓게 볼수록 더 잘 맞히면 문맥을 쓰는 것이고, 7-gram보다 잘 맞히면 판독 보정에 쓸 여지가 있다.
-# 쓰는 법: !pip -q install transformers==4.46.3 ; exec(requests.get(RAW + 'training/t5_context_probe.py').text)
+# 쓰는 법: !pip -q install transformers==4.46.3 ; exec(requests.get(RAW + 'training/probes/t5_context_probe.py').text)
 #   PR_N(기본 3000): 가릴 자리 수, PR_T5: ByT5 모델 폴더
 import os, re, glob, json, gzip, math, random, collections, unicodedata, time
 import numpy as np, torch

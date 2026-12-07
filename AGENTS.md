@@ -9,23 +9,21 @@
 - 행 나누기·전처리·디코딩: `web/src/engine.js`. 행 나누기나 펼친 면 나누기를 바꾸면 Python 쪽도 똑같이 바꾼다(`web/src/seg.py`, `training/bulk_ocr.py`. 학습·대량 판독이 이쪽을 씀).
 - 옛한글 자판: `web/src/ime.js`
 - 학습 자료 받는 창구(Google Apps Script): `web/src/inbox.gs` (여기 고쳐도 자동 배포되지 않음. 저장소 주인이 Apps Script에 다시 배포해야 함)
-- Colab 코드(`training/`)
-  - 판독 모델 학습: `train_svtrv2_pilsa.py`. 예전 판(`train_v*.py`)은 기록용
-  - 사이트용으로 바꾸기: `export_svtrv2_tag.py`
-  - 대량 판독: `bulk_ocr.py`
-  - 성능 재기: `eval_set.py` (아래 '성능 재기')
-  - 필사본 언어 모델 만들기: `build_lm_pilsa.py`
-  - 옛한글 익히기(ByT5 분야 적응 사전학습): 말뭉치 `build_oldkor_corpus.py`(KOHICO·AI허브·행자료·장서각, 검증 작품·시험용 제외) → 학습 `pretrain_byt5_oldkor.py`
-  - 앞 면에서 고친 글로 판독 모델의 마지막 층만 책에 맞추면 뒤 면이 나아지는지 재기: `adapt_head_probe.py`
-  - 필사본에서 자주 틀리는 글자 짝·오류 종류 세기: `confusion_pilsa.py`
-  - 필사본 자료를 25%·50%·100%로 줄여 배워 보는 학습 곡선 시험: `learning_curve_pilsa.py`
-  - 언어 모델 재료·학습 정답과 검증 필사본의 표기(디/지, 믈/물 등) 비교: `orth_check_pilsa.py`
-  - 판독 모델이 확신하는 자리는 보정이 뒤집지 못하게 하는 시험(문턱·비례): `gate_lm_probe.py`
-  - ByT5가 문맥을 읽는지 재기(검증 작품에서 음절 가리고 헷갈리는 음절 가운데 고르기, 7-gram과 비교): `t5_context_probe.py`
-  - LLM(DeepSeek·Claude)에게 처음부터 한자 병기를 시켜 사전 방식과 같은 면·같은 채점으로 비교: `llm_hanja_probe.py`(키는 Colab 보안 비밀)
-  - 띄어쓰기 모델: 자료를 기준에 맞추기 `sp_norm.py` → 학습 `train_spacer.py` → 오류 종류별로 세기 `sp_errors.py`(자료는 KOHICO·장서각 전사에서 뽑아 저장소에 넣지 않음)
-  - 문맥 보고 한자 병기하기 시험(ByT5-small): `train_byt5_hanja.py`. 자료는 드라이브 `4_말뭉치_비공개/byt5_hanja/`(장서각·세종 전사에서 뽑음, 저장소에 넣지 않음)
-  - 검증 작품의 원문이 정답을 다 덮는지 확인: `cover_check.py`, `cover_pending.py`
+- Colab 코드(`training/`). 폴더 안내는 `training/README.md`
+  - `training/`: 지금 쓰는 코드
+    - 판독 모델 학습: `train_svtrv2_pilsa.py` (기반 `train_svtrv2.py` → `train_v10.py` → `train_v7.py`, `aug_invert.py`를 불러 씀)
+    - 사이트용으로 바꾸기: `export_svtrv2_tag.py`
+    - 대량 판독: `bulk_ocr.py`
+    - 성능 재기: `eval_set.py` (아래 '성능 재기'. `eval_book.py`, `eval_lm_svtrv2.py`를 불러 씀)
+    - 학습 자료 만들기: `prep_book_lines.py`(원문+정답 작품 행), `prep_pilsa_all.py`·`prep_aihub.py`(AI허브), 보내준 면 거르기 `inbox_filter.py`
+    - 필사본 언어 모델 만들기: `build_lm_pilsa.py`
+    - 옛한글 익히기(ByT5 분야 적응 사전학습): 말뭉치 `build_oldkor_corpus.py`(KOHICO·AI허브·행자료·장서각, 검증 작품·시험용 제외) → 학습 `pretrain_byt5_oldkor.py`
+    - 띄어쓰기 모델: 자료를 기준에 맞추기 `sp_norm.py` → 학습 `train_spacer.py`(자료는 KOHICO·장서각 전사에서 뽑아 저장소에 넣지 않음)
+    - 한자 병기: 문맥 보고 병기하기 시험(ByT5-small) `train_byt5_hanja.py`(자료는 드라이브 `4_말뭉치_비공개/byt5_hanja/`, 저장소에 넣지 않음), 뜻풀이 만들기 `build_hj_gloss.py`
+    - 검증 작품의 원문이 정답을 다 덮는지 확인: `cover_check.py`, `cover_pending.py`
+  - `training/probes/`: 한 가지를 재 보는 시험·분석 (결과는 드라이브 `기록/`)
+    - 앞 면에서 고친 글로 판독 모델의 마지막 층만 책에 맞추기 `adapt_head_probe.py`, 필사본 오류 짝·종류 `confusion_pilsa.py`, 학습 곡선 `learning_curve_pilsa.py`, 표기(디/지 등) 비교 `orth_check_pilsa.py`, 보정 문턱 `gate_lm_probe.py`, ByT5 문맥 읽기 `t5_context_probe.py`, LLM 한자 병기 `llm_hanja_probe.py`(키는 Colab 보안 비밀), 띄어쓰기 오류 종류 `sp_errors.py`, 그 밖의 진단·자료 엿보기
+  - `training/old/`: 예전 판 모델 학습(`train_v8`~`v12`, PARSeq, PP-OCRv5)과 한 번 쓰고 끝난 정리 코드. 기록용이라 고치지 않는다
 
 ## 판독기 구성 (바꿀 때 알아 둘 것)
 - 판본은 경판본·완판본·필사본 세 가지. 고른 판본에 따라 행 나누기와 언어 모델 보정이 달라진다.

@@ -1,5 +1,5 @@
 # 판독 모델이 확신하는 자리는 언어 모델 보정이 뒤집지 못하게 하면 나아지는지 재기(Colab, 사이트에는 넣지 않음).
-# 쓰는 법(셀): GL_A='p7'; exec(requests.get(RAW + 'training/gate_lm_probe.py').text)
+# 쓰는 법(셀): GL_A='p7'; exec(requests.get(RAW + 'training/probes/gate_lm_probe.py').text)
 # 생각: 언어 모델은 흔한 표기 쪽으로 끌어당긴다(필사본 분석에서 디→지·듕→즁·내→ᄂᆡ가 보정을 켤 때만 생김).
 #   그래서 빔 탐색에서 시간 칸(프레임)마다 판독 모델의 가장 높은 확률 p를 보고,
 #     문턱 τ   : p ≥ τ인 칸에서는 언어 모델 점수를 빼고(세기 0), 아니면 사이트 세기 그대로

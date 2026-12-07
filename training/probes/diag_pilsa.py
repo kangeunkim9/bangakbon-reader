@@ -1,5 +1,5 @@
 # 필사본 검증 작품에서 어디가 왜 틀리는지 나눠 보는 스크립트(Colab). 학습은 하지 않는다.
-# 쓰는 법(셀): DG_TAG='p6'; exec(requests.get(RAW + 'training/diag_pilsa.py').text)
+# 쓰는 법(셀): DG_TAG='p6'; exec(requests.get(RAW + 'training/probes/diag_pilsa.py').text)
 #   DG_WORKS(기본 필사본 검증 6종), DG_PAGES(기본 12): eval_set.py와 같은 면을 고른다.
 # 하는 일
 #   1) 면마다 행을 두 가지로 나눠 같은 모델로 읽는다.

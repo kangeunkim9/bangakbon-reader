@@ -1,6 +1,6 @@
 # LLM에게 처음부터 한자 병기를 시키면 사전 방식보다 나은지 재기(Colab, GPU 필요 없음)
 # 쓰는 법(셀):
-#   LH_N=0; exec(requests.get(RAW + 'training/llm_hanja_probe.py').text)     # 0이면 시험 면 전부, 숫자면 그만큼 조각만(빨리 보기)
+#   LH_N=0; exec(requests.get(RAW + 'training/probes/llm_hanja_probe.py').text)     # 0이면 시험 면 전부, 숫자면 그만큼 조각만(빨리 보기)
 #   LH_HOLD='auto'(또는 ['작품', ...]): 유이양문록 대신 학습 자료의 다른 작품을 사전·예에서 빼고 그 작품으로 잰다
 # 키: Colab 보안 비밀에 DEEPSEEK_KEY(필수), ANTHROPIC_KEY(있으면 Claude도 함께 잼). 코드·저장소에 키를 넣지 않는다.
 # 시험: 드라이브 4_말뭉치_비공개/byt5_hanja/hanja_test.jsonl.gz(유이양문록 권11, 학습·사전에 안 씀). ByT5·사전 방식과 같은 면, 같은 채점.

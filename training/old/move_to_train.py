@@ -1,5 +1,5 @@
 # 검증 폴더(8_검증용_작품/완성본)의 작품을 학습용 폴더(2_학습용_행자료/작품_원문정답)로 옮긴다(Colab, 드라이브 연결 후).
-# 쓰는 법: MV_NUMS = [10, 17, ...]; exec(requests.get(RAW + 'training/move_to_train.py').text)
+# 쓰는 법: MV_NUMS = [10, 17, ...]; exec(requests.get(RAW + 'training/old/move_to_train.py').text)
 # 옮긴 작품은 학습 코드가 더는 검증 작품으로 보지 않는다(검증 작품 판단은 8_ 폴더 안의 폴더 이름으로 한다).
 import glob, os, re, shutil, unicodedata
 N = lambda s: unicodedata.normalize('NFC', s)

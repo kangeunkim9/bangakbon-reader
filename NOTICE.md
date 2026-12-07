@@ -6,7 +6,7 @@
 ## 2. 학습된 모델 파일 (비영리 연구·교육용)
 아래 파일은 이용 조건이 있는 자료로 학습해 만들었습니다. **비영리 연구·교육 목적으로만** 쓸 수 있고, 쓸 때는 아래 3의 출처를 함께 밝혀 주세요. 상업적으로 쓰려면 각 원자료 제공 기관과 따로 협의해야 합니다.
 
-- 판독 모델 `web/model_v*_*.wasm`, `web/charset_v*.json`, `archive/models/`
+- 판독 모델 `web/model_v*_*.wasm`, `web/charset_v*.json`
 - 언어 모델 `web/lm7.gz.wasm`(경판본·완판본), `web/lm7p.gz.wasm`(필사본)
 - 띄어쓰기 모델 `web/spacer.wasm`, `web/spacer_vocab.json`
 - 한자 병기 사전 `web/hj_dict.json`(표기와 한자의 짝, 빈도로 고른 것. 원문 문장은 들어 있지 않습니다)

@@ -2954,8 +2954,9 @@ async function openCommons(title,name,want,mine){
     const isP=PILSA.some(e=>e[0]===title), ex=EXAMPLES.find(e=>e[0]===title), pb=ex ? ex[2] : (title===GH_TITLE ? 'k' : '');
     setKind(isP ? 'pilsa' : pb==='w' ? 'wan' : 'bang');   // 판본을 모르는 책은 경판본 설정으로 읽는다
     state.commons=title; pick(f); state.commonsCtx={title, name, page, n:npg, thumb};
-    const pq=mine ? [mine] : pre ? pre.pages.filter(q=>q.no===page) : [];
-    if (pq.length) state.imp={format:'bangakbon-ocr', version:1, src:title, model:pre.model, pages:pq.map(q=>({...q, no:1}))};
+    // 미리 읽어 둔 결과(pre/)는 예전 모델(8차)로 읽은 것이라 본문 있는 면을 고르는 데만 쓰고, 판독문은 지금 모델로 새로 읽는다
+    const pq=mine ? [mine] : [];
+    if (pq.length) state.imp={format:'bangakbon-ocr', version:1, src:title, model:(pre&&pre.model)||'', pages:pq.map(q=>({...q, no:1}))};
     $('fname').innerHTML=''; const a=document.createElement('a'); a.href=descr; a.target='_blank'; a.rel='noopener'; a.textContent=`위키미디어 공용 · ${name} ${page}쪽 (국립중앙도서관 소장 ${isP?'필사본':PANBON[pb]})`; $('fname').appendChild(a); pdfLink(pdf);
     await run();
     if (mine && state.pages.length) setMsg(`${name} ${page}쪽을 전에 고친 대로 다시 열었어요. 더 고쳤으면 '고친 내용으로 다시 보내기'를 눌러 주세요.`);
@@ -3014,9 +3015,8 @@ async function openCommonsBook(title,name){
     if (loc) $('fname').append(`${name} 전체 ${ii.pagecount}쪽 (국립중앙도서관 소장 ${isP?'필사본':PANBON[pb]})`);
     else { const a=document.createElement('a'); a.href=ii.descriptionurl; a.target='_blank'; a.rel='noopener'; a.textContent=`위키미디어 공용 · ${name} 전체 ${ii.pagecount||''}쪽 (국립중앙도서관 소장 ${isP?'필사본':PANBON[pb]})`; $('fname').appendChild(a); }
     pdfLink(ii.url, loc && loc[4]);
-    const saved=await IDB.get(fnv(f.name+'|'+f.size)), pre=saved&&saved.pages&&saved.pages.length ? null : await preBook(title);
-    if (saved && saved.pages && saved.pages.length) state.imp={...saved, resumed:true};
-    else if (pre) state.imp={format:'bangakbon-ocr', version:1, src:title, model:pre.model, pages:pre.pages};
+    const saved=await IDB.get(fnv(f.name+'|'+f.size));
+    if (saved && saved.pages && saved.pages.length) state.imp={...saved, resumed:true};   // 미리 읽어 둔 결과(pre/, 8차 모델)는 쓰지 않고 지금 모델로 새로 읽는다
     $('p0').value=1; $('p1').value=0;
     await startRun();
     setMsg(saved && saved.pages && saved.pages.length ? `${name}을(를) 전에 고치던 곳부터 이어서 엽니다. 한 면을 다 고치면 '학습용으로 보내기'를 누르고 '다음 면으로' 넘어가세요.`

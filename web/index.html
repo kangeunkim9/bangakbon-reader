@@ -192,11 +192,13 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .lines li .tx[role=textbox]{cursor:text;user-select:none;-webkit-user-select:none;white-space:pre-wrap}
 .tx .sel{background:var(--accent-soft);outline:1px solid var(--accent-soft)}
 .tx .compseg{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
-.tx .caret{display:inline-block;width:0;height:1.2em;border-left:2px solid var(--accent);margin-right:-2px;vertical-align:-0.2em;animation:blink 1.06s steps(1) infinite}
-.vert .tx .caret{width:1.2em;height:0;border-left:0;border-top:2px solid var(--accent);margin:0 0 -2px 0}
-.tx .caret.comp{animation:none}
+/* 커서는 줄바꿈 자리를 만들지 않는 빈 인라인으로 두고(inline-block이면 낱말 가운데서 줄이 바뀌어 글이 위아래로 옮겨 다님), 막대는 ::after로 그린다 */
+.tx .caret{display:inline;position:relative}
+.tx .caret::after{content:'';position:absolute;left:-1px;top:50%;height:1.2em;transform:translateY(-55%);border-left:2px solid var(--accent);pointer-events:none;animation:blink 1.06s steps(1) infinite}
+.vert .tx .caret::after{left:50%;top:-1px;width:1.2em;height:0;transform:translateX(-50%);border-left:0;border-top:2px solid var(--accent)}
+.tx .caret.comp::after{animation:none}
 @keyframes blink{50%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.tx .caret{animation:none}}
+@media (prefers-reduced-motion:reduce){.tx .caret::after{animation:none}}
 .linetools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;padding:10px 14px 14px;border-top:1px dashed var(--line)}
 .linetools .note{flex:1 1 280px;display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted)}
 .kk{display:inline-flex;align-items:center;gap:3px;margin:2px 12px 2px 0;white-space:nowrap;font-family:var(--f-ui,inherit);color:var(--ink)} .kk b{font-family:var(--f-old);font-size:1.3rem;line-height:1;min-width:1.3em;text-align:center;font-weight:600}.kk kbd{font:inherit;font-size:.8rem;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--bg)}
@@ -1934,8 +1936,8 @@ function kbdKeydown(e){
   const m=KM[e.code];
   if (m && e.key!=='Process'){ e.preventDefault(); if (ED.pos!==ED.anc){ imeCommit(); delSel(); } imeKey(tx, m[e.shiftKey?1:0]); return; }
   switch (e.key){
-    case 'Backspace': e.preventDefault(); if (imeBack()) return; if (delSel()) return; if (ED.pos>0) setT(tx,t.slice(0,ED.pos-1)+t.slice(ED.pos),ED.pos-1); return;
-    case 'Delete': e.preventDefault(); imeCommit(); if (delSel()) return; if (ED.pos<t.length) setT(tx,t.slice(0,ED.pos)+t.slice(ED.pos+1),ED.pos); return;
+    case 'Backspace': e.preventDefault(); if (imeBack()) return; if (delSel()) return; if (ED.pos>0){ const q=stepG(t,ED.pos,-1); setT(tx,t.slice(0,q)+t.slice(ED.pos),q); } return;   // 조합 중이 아니면 옛한글도 한 글자(음절)씩 지운다
+    case 'Delete': e.preventDefault(); imeCommit(); if (delSel()) return; if (ED.pos<t.length) setT(tx,t.slice(0,ED.pos)+t.slice(stepG(t,ED.pos,1)),ED.pos); return;
     case 'ArrowLeft': case 'ArrowRight': {
       e.preventDefault(); const vert=getComputedStyle(tx).writingMode.startsWith('vertical');
       if (vert){ const li=tx.closest('li'), nx=e.key==='ArrowLeft'?li.nextElementSibling:li.previousElementSibling; if (nx) focusLine(nx.querySelector('.tx'),Math.min(ED.pos,lineOf(nx.querySelector('.tx')).text.length)); return; }

@@ -130,8 +130,8 @@ function kbdKeydown(e){
   const m=KM[e.code];
   if (m && e.key!=='Process'){ e.preventDefault(); if (ED.pos!==ED.anc){ imeCommit(); delSel(); } imeKey(tx, m[e.shiftKey?1:0]); return; }
   switch (e.key){
-    case 'Backspace': e.preventDefault(); if (imeBack()) return; if (delSel()) return; if (ED.pos>0) setT(tx,t.slice(0,ED.pos-1)+t.slice(ED.pos),ED.pos-1); return;
-    case 'Delete': e.preventDefault(); imeCommit(); if (delSel()) return; if (ED.pos<t.length) setT(tx,t.slice(0,ED.pos)+t.slice(ED.pos+1),ED.pos); return;
+    case 'Backspace': e.preventDefault(); if (imeBack()) return; if (delSel()) return; if (ED.pos>0){ const q=stepG(t,ED.pos,-1); setT(tx,t.slice(0,q)+t.slice(ED.pos),q); } return;   // 조합 중이 아니면 옛한글도 한 글자(음절)씩 지운다
+    case 'Delete': e.preventDefault(); imeCommit(); if (delSel()) return; if (ED.pos<t.length) setT(tx,t.slice(0,ED.pos)+t.slice(stepG(t,ED.pos,1)),ED.pos); return;
     case 'ArrowLeft': case 'ArrowRight': {
       e.preventDefault(); const vert=getComputedStyle(tx).writingMode.startsWith('vertical');
       if (vert){ const li=tx.closest('li'), nx=e.key==='ArrowLeft'?li.nextElementSibling:li.previousElementSibling; if (nx) focusLine(nx.querySelector('.tx'),Math.min(ED.pos,lineOf(nx.querySelector('.tx')).text.length)); return; }

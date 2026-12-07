@@ -156,6 +156,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .lines li.edited .no::after{content:"·고침";font-size:.68rem;margin-left:1px}
 .lines li.memo .no{color:var(--warn)}
 .lines li.memo .no::after{content:"·미리";font-size:.68rem;margin-left:1px}
+.legend{margin:8px 14px;font-size:.85rem;color:var(--muted)} .legend .memo{background:var(--warn-soft);color:var(--ink);border-bottom:2px solid var(--warn);border-radius:2px} .legend .low{text-decoration:underline dotted var(--muted);text-decoration-thickness:2px;text-underline-offset:3px;color:var(--ink)}
 .lines .tx .low{background:none;color:inherit;text-decoration:underline dotted var(--muted);text-decoration-thickness:2px;text-underline-offset:3px}
 .lines .tx .memo{background:var(--warn-soft);color:inherit;border-bottom:2px solid var(--warn);border-radius:2px}
 .vert{overflow-x:auto;max-width:100%;direction:rtl}
@@ -1596,6 +1597,9 @@ function renderPages(){
   });
 }
 let active=-1;
+// 상자(P.cols)는 판독기가 찾은 행에만 있다. 직접 넣은 행은 건너뛰고 세어 상자 번호와 행 번호를 잇는다
+function colOf(P,k){ if (!P || !P.lines[k] || P.lines[k].added) return -1; let c=0; for (let i=0;i<k;i++) if (!P.lines[i].added) c++; return c; }
+function lineOfCol(P,c){ if (!P) return c; for (let i=0,n=0;i<P.lines.length;i++){ if (P.lines[i].added) continue; if (n===c) return i; n++; } return c; }
 function renderCurrent(partial){
   renderTrain();
   const P=state.pages[state.cur]; const facs=$('facs'), body=$('textBody');
@@ -1610,7 +1614,7 @@ function renderCurrent(partial){
     const rects = (hideBox ? [] : P.cols).map(([a,c],k)=>{ const [y0,y1]=(P.rows&&P.rows[k])||[P.t,P.bt];
       return `<rect class="c${k%2}" data-k="${k}" x="${a}" y="${y0}" width="${c-a}" height="${y1-y0}"/><text x="${(a+c)/2}" y="${Math.max(24,y0-10)}">${k+1}</text>`; }).join('');
     facs.innerHTML=`<div class="stage"><img src="${P.url}" alt="${esc(label)} 사진" width="${P.W}" height="${P.H}"><svg viewBox="0 0 ${P.W} ${P.H}" preserveAspectRatio="none" role="img" aria-label="행 나눈 틀 ${P.cols.length}개">${rects}</svg></div>`;
-    facs.querySelectorAll('rect').forEach(r=>r.addEventListener('click',()=>{ select(+r.dataset.k, true); }));
+    facs.querySelectorAll('rect').forEach(r=>r.addEventListener('click',()=>{ select(lineOfCol(state.pages[state.cur], +r.dataset.k), true); }));
   }
   if (partial && state.cmp && body.dataset.no==plab(P)) return;
   if (partial && body.querySelector('ol') && body.dataset.no==plab(P)){
@@ -1656,13 +1660,24 @@ function renderCurrent(partial){
     if (active>=0) select(active,false);
     return;
   }
+  // 밑줄 뜻 알림: 이 면에 표시가 있을 때만
+  const hasLow=P.lines.some(l=>lowRanges(l).length), hasMemo=P.lines.some(l=>memoRanges(l).length);
+  if (hasLow || hasMemo){ const lg=document.createElement('p'); lg.className='legend';
+    lg.innerHTML=(hasLow?'<span class="low">점선 밑줄</span>은 판독기가 자신 없는 글자예요. 원문과 맞춰 보고 틀리면 고치세요(고치면 밑줄이 없어져요).':'')+(hasMemo?' <mark class="memo">노란 바탕</mark>은 앞 면에서 고친 대로 미리 바꾼 글자예요.':'');
+    body.appendChild(lg); }
   const wrap=document.createElement('div'); if (state.vert) wrap.className='vert';
   const ol=document.createElement('ol'); ol.className='lines'; ol.setAttribute('aria-label','판독문, 오른쪽 행부터');
   P.lines.forEach((_,k)=>ol.appendChild(lineItem(P,k)));
   wrap.appendChild(ol); body.appendChild(wrap);
   const tools=document.createElement('div'); tools.className='linetools';
-  const add=document.createElement('button'); add.type='button'; add.textContent='+ 빠진 행 넣기'; add.title='판독기가 놓친 행을 맨 끝(가장 왼쪽 행)에 넣습니다';
-  add.onclick=()=>{ P.lines.push({text:'',orig:'',added:true}); renderCurrent(); const li=body.querySelector(`.lines li[data-k="${P.lines.length-1}"] .tx`); if (li){ if (IME.on) focusLine(li,0); else li.focus(); } renderEditInfo(); };
+  const add=document.createElement('button'); add.type='button'; add.textContent='+ 빠진 행 넣기'; add.title='판독기가 놓친 행을 넣습니다. 행을 하나 고른(누른) 뒤 누르면 그 행 바로 다음(왼쪽)에, 고른 행이 없으면 맨 끝에 들어가요';
+  add.addEventListener('mousedown', e=>e.preventDefault());   // 누르는 순간 고른 행의 커서가 빠지지 않게
+  add.onclick=()=>{
+    const reading = P.lines.length < (P.cols||[]).length && state.running;   // 아직 읽는 중인 면은 뒤에 행이 더 붙으므로 끝에만
+    const at = !reading && active>=0 && active<P.lines.length ? active+1 : P.lines.length;
+    P.lines.splice(at, 0, {text:'',orig:'',added:true}); if (P.conf && at<=P.conf.length) P.conf.splice(at, 0, 1);
+    state.dirty=true; renderCurrent(); select(at,false);
+    const li=body.querySelector(`.lines li[data-k="${at}"] .tx`); if (li){ li.scrollIntoView({block:'nearest',inline:'nearest'}); if (IME.on) focusLine(li,0); else li.focus(); } renderEditInfo(); };
   const lab=document.createElement('label'); lab.className='note'; lab.innerHTML='<span>비고</span>';
   const ta=document.createElement('textarea'); ta.rows=2; ta.placeholder='행 나누기가 틀린 곳, 빠진 행의 위치, 훼손·판독 불가 등 남길 말'; ta.value=P.note||'';
   ta.addEventListener('input',()=>{ P.note=ta.value; state.dirty=true; }); lab.appendChild(ta);
@@ -1946,7 +1961,7 @@ function bindLine(tx){
 setupKbd(); $('imeOn').addEventListener('change',e=>imeToggle(e.target.checked)); $('imeOn').checked=IME.on; $('imeHelp').hidden=!IME.on;
 function select(k, scroll){
   active=k;
-  document.querySelectorAll('.facs rect').forEach(r=>r.classList.toggle('on', +r.dataset.k===k));
+  const ck=colOf(state.pages[state.cur], k); document.querySelectorAll('.facs rect').forEach(r=>r.classList.toggle('on', +r.dataset.k===ck));
   document.querySelectorAll('.lines li').forEach(li=>li.classList.toggle('on', +li.dataset.k===k));
   if (scroll){ const li=document.querySelector(`.lines li[data-k="${k}"]`); if (li){ li.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'}); const t=li.querySelector('.tx'); if (IME.on) focusLine(t); else t.focus({preventScroll:true}); } }
 }

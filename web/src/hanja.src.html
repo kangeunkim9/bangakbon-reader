@@ -65,6 +65,7 @@ details{color:var(--muted);font-size:.86rem} details p{max-width:70ch}
 /* 넓은 화면: 고칠 내용 칸이 있는 상자를 오른쪽에 두고, 본문을 내려도 따라오게 한다 */
 @media (min-width:1100px){
   .wrap{max-width:1440px}
+  header .sub,details p{max-width:none}
   #work:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(340px,400px);align-items:start}
   #work .side{grid-column:2;grid-row:1;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
   #work .main{grid-column:1;grid-row:1}

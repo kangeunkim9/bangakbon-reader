@@ -198,7 +198,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 @media (prefers-reduced-motion:reduce){.tx .caret{animation:none}}
 .linetools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;padding:10px 14px 14px;border-top:1px dashed var(--line)}
 .linetools .note{flex:1 1 280px;display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted)}
-.kk{display:inline-flex;align-items:center;gap:2px;margin:2px 8px 2px 0;white-space:nowrap}.kk kbd{font:inherit;font-size:.8rem;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--bg)}
+.kk{display:inline-flex;align-items:center;gap:3px;margin:2px 12px 2px 0;white-space:nowrap;font-family:var(--f-ui,inherit);color:var(--ink)} .kk b{font-family:var(--f-old);font-size:1.3rem;line-height:1;min-width:1.3em;text-align:center;font-weight:600}.kk kbd{font:inherit;font-size:.8rem;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--bg)}
 .linetools textarea{font:inherit;font-size:.88rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;resize:vertical;min-height:2.6em}
 .lines li.added .no{color:var(--accent)}
 .lines li .del{border:0;background:none;color:var(--muted);cursor:pointer;font-size:.8rem;padding:0 4px;grid-column:3}
@@ -369,7 +369,15 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
       </div>
       <div class="oldk" id="oldk" hidden aria-label="옛한글 입력">
         <label class="imesw"><input type="checkbox" id="imeOn" checked> 옛한글 자판</label>
-        <p class="help" id="imeHelp"><span class="kk"><kbd>ㅏ</kbd><kbd>ㅏ</kbd> ㆍ</span> <span class="kk"><kbd>⇧ㅁ</kbd> ㅿ</span> <span class="kk"><kbd>⇧ㅇ</kbd> ㆁ</span> <span class="kk"><kbd>⇧ㅎ</kbd> ㆆ</span> <span class="kk"><kbd>ㅅ</kbd><kbd>ㄱ</kbd> ㅺ</span> <span class="kk"><kbd>`</kbd> □ 못 읽는 글자</span> <span class="kk"><kbd>⇧'</kbd> 〃 반복 부호</span> <span class="kk"><kbd>[</kbd><kbd>]</kbd> 〔 〕 협주</span></p>
+        <p class="help" id="imeHelp">
+          <span class="kk"><b>ㆍ</b> 아래아 <kbd>ㅏ</kbd> 두 번</span>
+          <span class="kk"><b>ㅿ</b> 반치음 <kbd>Shift</kbd>+<kbd>ㅁ</kbd></span>
+          <span class="kk"><b>ㆁ</b> 옛이응 <kbd>Shift</kbd>+<kbd>ㅇ</kbd></span>
+          <span class="kk"><b>ㆆ</b> 여린히읗 <kbd>Shift</kbd>+<kbd>ㅎ</kbd></span>
+          <span class="kk"><b>ㅺ</b> 겹자음 <kbd>ㅅ</kbd> 다음 <kbd>ㄱ</kbd></span>
+          <span class="kk"><b>□</b> 못 읽는 글자 <kbd>`</kbd> (숫자 1 왼쪽)</span>
+          <span class="kk"><b>〃</b> 반복 부호 <kbd>Shift</kbd>+<kbd>'</kbd></span>
+          <span class="kk"><b>〔 〕</b> 협주 <kbd>[</kbd> <kbd>]</kbd></span></p>
       </div>
       <input type="password" id="kbd" class="kbd" autocomplete="off" data-lpignore="true" data-1p-ignore aria-label="판독문 입력" tabindex="-1">
       <div id="textBody"></div>
@@ -1650,6 +1658,12 @@ function spacedSection(P){
 (()=>{ let f=true; try { const v=localStorage.getItem('lineFold'); if (v!=null) f=v==='1'; } catch(e){}
   const set=on=>{ $('bench').classList.toggle('fold',on); const b=$('foldBtn'); b.textContent=on?'판독문 펴기':'판독문 접기'; b.setAttribute('aria-pressed',String(on)); try { localStorage.setItem('lineFold',on?'1':'0'); } catch(e){} };
   set(f); $('foldBtn').onclick=()=>set(!$('bench').classList.contains('fold')); })();
+
+// 옛한글 자판 도움말: 띄어쓴 글이 있으면 그 칸 맨 위에(주로 거기서 고치므로), 없으면 판독문 칸에 둔다
+function placeOldk(){ const k=$('oldk'), sp=$('spPanel');
+  if (!sp.hidden){ if (k.parentNode!==sp) sp.prepend(k); }
+  else if (k.parentNode!==$('textPanel')) $('textPanel').insertBefore(k, $('kbd')); }
+new MutationObserver(placeOldk).observe($('spPanel'), {attributes:true, attributeFilter:['hidden']});
 let SPACER=null;
 async function loadSpacer(){
   if (SPACER) return SPACER;

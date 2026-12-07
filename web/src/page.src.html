@@ -1699,11 +1699,29 @@ function spRules(excl){
   for (const [k,c] of chg){ const f=c[1]>=c[0]?1:0, t=tot.get(k); if (c[f]>=2 && t[f]/(t[0]+t[1])>=0.8) R.set(k,f); }
   return R;
 }
+// 이 책의 낱말(인물 이름 등): 확인한 면에서 자동 띄어쓰기가 갈라 놓은 것을 사람이 한 번이라도 붙여 쓴 낱말은
+// 다음 면에서도 갈라 띄우지 않는다(뇌 만츈 → 뇌만츈). 끝의 조사는 떼고 두~다섯 글자만 적는다
+const SP_TAIL=['ᄋᆞ로','으로','의게','ᄃᆞ려','ᄭᅴ','이','의','을','를','ᄋᆞᆯ','ᄅᆞᆯ','은','는','ᄂᆞᆫ','과','와','도','로','에','게','가'].map(x=>x.normalize('NFC'));
+function spWords(excl){
+  const W=new Set();
+  for (const Q of adaptSrc(excl)){
+    if (!Q.spDone || !Q.spAuto || Q.spChecked===false) continue;
+    const A=spSeq(Q.spAuto), H=spSeq(spacedOf(Q)), m=alignG(H.N, A.N); let s0=0;
+    for (let i=0;i<H.N.length;i++){ if (!H.F[i] && i<H.N.length-1) continue;
+      let w=H.N.slice(s0,i+1); const split=w.some((_,j)=>{ if (j===w.length-1) return false; const a=bmapOf(m,s0+j,A.N.length); return a>=0 && A.F[a]; });
+      if (split){ const t=SP_TAIL.find(x=>w.length>2 && w.slice(-[...toksOf(x)].length).join('')===x); if (t) w=w.slice(0, w.length-[...toksOf(t)].length);
+        if (w.length>=2 && w.length<=5 && w.every(g=>!isWS(g))) W.add(w.join('\u0001')); }
+      s0=i+1; }
+  }
+  return [...W].map(x=>x.split('\u0001')).sort((a,b)=>b.length-a.length);
+}
 function spAdapt(P){
   if (!adaptOn() || !state.step || P.sample || P.checked) return 0;
-  const R=spRules([P]); if (!R.size) return 0;
+  const R=spRules([P]), WD=spWords([P]); if (!R.size && !WD.length) return 0;
   const X=spSeq(spacedOf(P)); let n=0;
   for (let i=0;i<X.N.length-1;i++){ const f=R.get(spKey(X.N,i)); if (f!=null && X.F[i]!==f){ X.F[i]=f; n++; } }
+  for (const w of WD) for (let i=0;i+w.length<=X.N.length;i++){ if (!w.every((g,j)=>X.N[i+j]===g)) continue;
+    for (let j=0;j<w.length-1;j++) if (X.F[i+j]){ X.F[i+j]=0; n++; } }
   if (!n) return 0;
   let out=''; X.N.forEach((g,i)=>{ out+=g; if (X.F[i] && i<X.N.length-1) out+=' '; });
   applySpaced(P, out); P.spAdapted=(P.spAdapted||0)+n; state.dirty=true; return n;

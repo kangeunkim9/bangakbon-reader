@@ -88,12 +88,17 @@ details{color:var(--muted);font-size:.86rem} details p{max-width:70ch}
 .terms td.v{font-family:var(--f-old)}
 .terms input{width:7em;padding:3px 6px;font:inherit;font-family:var(--f-old);border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}
 .terms button{min-height:28px;padding:2px 8px;font-size:.82rem}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit}
+#keyHelp{max-width:min(620px,calc(100vw - 32px));border:1px solid var(--line,#ccc);border-radius:12px;padding:16px 18px;background:var(--bg,#fff);color:inherit}
+#keyHelp::backdrop{background:rgba(0,0,0,.35)} .khHead{display:flex;align-items:center;justify-content:space-between} .khHead h3{margin:0}
+.khX{background:none;border:0;font-size:1.1rem;cursor:pointer;color:inherit} .khTabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.khTabs button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)} .khBody ol{margin:0;padding-left:20px;display:grid;gap:6px} .khNote{font-size:.85rem;color:var(--muted);margin:10px 0 0}
 .choose h3{margin:0 0 10px} .choose .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
 .choose .opt{border:1px solid var(--line,#ccc);border-radius:10px;padding:12px 14px;display:grid;gap:8px;align-content:start} .choose .opt.rec{border:2px solid var(--accent)}
 .choose ul{margin:0;padding-left:18px} .choose p{margin:0} .choose .tag{font-size:.75rem;background:var(--accent);color:var(--accent-ink);border-radius:4px;padding:1px 6px;margin-left:4px}
 .choose .err{color:var(--del,#b3261e)}
 .choose .keyrow{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center} .choose .keyrow input[type=password]{flex:1 1 220px}
-#work.choosing>:not(#choose){display:none}
+#work.choosing>:not(#choose){display:none!important}
 .llmTip{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:.9rem;border:2px solid var(--accent);border-radius:8px;padding:10px 12px}
 .llmTip b{font-weight:700}
 .llmStrip{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:.84rem;background:var(--candbg);border-radius:8px;padding:8px 10px}
@@ -126,6 +131,29 @@ a{color:var(--accent)}
   </div>
 </section>
 
+<dialog id="keyHelp" aria-labelledby="khT">
+  <div class="khHead"><h3 id="khT">API 키 받는 방법</h3><button type="button" class="khX" aria-label="닫기">✕</button></div>
+  <div class="khTabs" role="tablist"><button type="button" role="tab" data-p="deepseek">DeepSeek</button><button type="button" role="tab" data-p="anthropic">Claude (Anthropic)</button><button type="button" role="tab" data-p="google">Gemini (Google)</button></div>
+  <div class="khBody" data-p="deepseek"><ol>
+    <li><a href="https://platform.deepseek.com" target="_blank" rel="noopener">platform.deepseek.com</a>에 들어가 가입하고 로그인해요. 채팅 사이트와는 다른 개발자용 사이트예요.</li>
+    <li><b>Top up</b>(충전)에서 돈을 먼저 넣어요. 잔액이 없으면 키가 있어도 쓸 수 없어요(‘잔액 부족’ 오류).</li>
+    <li><a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">API keys</a>에서 <b>Create new API key</b>를 눌러 이름을 붙이고 만들어요.</li>
+    <li>나온 키(<code>sk-</code>로 시작)를 바로 복사해요. 이때 한 번만 보여요. 잃어버리면 새로 만들면 돼요.</li>
+    <li>판독기의 키 칸에 붙여 넣고 <b>시작</b>을 눌러요.</li></ol></div>
+  <div class="khBody" data-p="anthropic" hidden><ol>
+    <li><a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a>에 들어가 가입하고 로그인해요. claude.ai 채팅과는 다른 개발자용 사이트예요.</li>
+    <li><b>Billing</b>(결제)에서 크레딧을 먼저 충전해요. 잔액이 없으면 쓸 수 없어요.</li>
+    <li><a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">API keys</a>에서 <b>Create Key</b>를 눌러 만들어요.</li>
+    <li>나온 키(<code>sk-ant-</code>로 시작)를 바로 복사해요. 이때 한 번만 보여요.</li>
+    <li>판독기에서 회사를 <b>Claude</b>로 고르고 키를 붙여 넣은 뒤 <b>시작</b>을 눌러요.</li></ol></div>
+  <div class="khBody" data-p="google" hidden><ol>
+    <li><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a>에 구글 계정으로 로그인해요.</li>
+    <li><b>Create API key</b>(또는 Get API key)를 눌러 키를 만들어요.</li>
+    <li>나온 키를 복사해요.</li>
+    <li>판독기에서 회사를 <b>Gemini</b>로 고르고 키를 붙여 넣은 뒤 <b>시작</b>을 눌러요.</li></ol>
+    <p class="khNote">결제 없이 무료 사용량으로 시작할 수 있어요. 다만 무료로 쓸 때는 구글 약관상 보낸 글이 구글 서비스 개선에 쓰일 수 있어요.</p></div>
+  <p class="khNote">키는 비밀번호처럼 다뤄 주세요. 판독기는 키를 이 브라우저에만 두고 판독기 쪽으로 보내지 않아요. 요금은 키 계정에 붙어요. 회사 화면의 메뉴 이름은 바뀔 수 있어요.</p>
+</dialog>
 <section id="work" hidden>
   <div class="card choose" id="choose" hidden>
     <h3>한자를 어떻게 달까요?</h3>
@@ -138,7 +166,7 @@ a{color:var(--accent)}
         <div class="keyrow" id="chKeyRow" hidden><select id="chProv" aria-label="LLM 회사"><option value="deepseek">DeepSeek</option><option value="anthropic">Claude (Anthropic)</option><option value="google">Gemini (Google)</option></select><input id="chKey" type="password" placeholder="API 키" autocomplete="off" aria-label="API 키">
           <label><input type="checkbox" id="chKeep" checked> 이 브라우저에 기억</label>
           <button type="button" class="pri" id="chGo">시작</button>
-          <a id="chGet" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">키 받는 곳</a></div>
+          <a id="chGet" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">키 받는 곳</a> <button type="button" class="linkbtn" data-keyhelp>키 받는 방법</button></div>
         <button type="button" class="pri" id="chLLM">LLM으로 달기</button>
         <small class="err" id="chErr" hidden></small>
       </div>
@@ -166,7 +194,7 @@ a{color:var(--accent)}
           <input id="llmModel" aria-label="모델 이름" size="18">
           <input id="llmKey" type="password" placeholder="API 키" aria-label="API 키" autocomplete="off" size="22">
           <label><input type="checkbox" id="llmKeep"> 이 브라우저에 키 기억</label>
-          <button type="button" id="llmForget">키 지우기</button></div>
+          <button type="button" id="llmForget">키 지우기</button> <button type="button" class="linkbtn" data-keyhelp>키 받는 방법</button></div>
         <small class="stat" id="llmMsg"></small>
       </div>
     </details>
@@ -521,6 +549,16 @@ $('chGo').onclick=()=>{ const k=$('chKey').value.trim(); if (!k){ $('chKey').foc
   const pv=$('chProv').value; if ($('llmProv').value!==pv || !$('llmModel').value.trim()) $('llmModel').value=LLM_DEF[pv]; $('llmOn').checked=true; $('llmProv').value=pv; $('llmKey').value=k; $('llmKeep').checked=$('chKeep').checked; llmSave();
   CHOICE='llm'; renderTip(); llmRun(); };
 $('chDict').onclick=()=>{ CHOICE='dict'; renderTip(); };
+// 키 받는 방법 창
+function keyHelp(prov){ const d=$('keyHelp'); const p=prov||($('chKeyRow') && !$('chKeyRow').hidden ? $('chProv').value : $('llmProv').value)||'deepseek';
+  d.querySelectorAll('.khTabs button').forEach(b=>b.setAttribute('aria-selected', String(b.dataset.p===p)));
+  d.querySelectorAll('.khBody').forEach(x=>x.hidden=x.dataset.p!==p);
+  if (d.showModal) d.showModal(); else d.setAttribute('open',''); }
+document.querySelectorAll('[data-keyhelp]').forEach(b=>b.onclick=()=>keyHelp());
+$('keyHelp').querySelectorAll('.khTabs button').forEach(b=>b.onclick=()=>keyHelp(b.dataset.p));
+$('keyHelp').querySelector('.khX').onclick=()=>$('keyHelp').close();
+$('keyHelp').addEventListener('click',e=>{ if (e.target===$('keyHelp')) $('keyHelp').close(); });
+
 function llmMsg(){ renderStrip(); $('llmMsg').textContent = !$('llmOn').checked ? '꺼져 있어요. 규칙으로만 알아들어요.' : !$('llmKey').value.trim() ? 'API 키를 넣어야 써요.' : `켜져 있어요. 규칙으로 못 알아들은 지시만 ${LLM_NAME[$('llmProv').value]}에게 물어요.`; }
 ['llmOn','llmKeep','llmKey','llmModel'].forEach(id=>$(id).addEventListener('change',llmSave));
 $('llmKey').addEventListener('input',renderStrip);

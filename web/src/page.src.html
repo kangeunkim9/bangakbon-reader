@@ -263,7 +263,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 #foldBtn,.foldNote{display:none}
 #bench:has(#spPanel:not([hidden])) #foldBtn{display:inline-flex}
 #bench.fold:has(#spPanel:not([hidden])) .foldNote{display:inline;color:var(--muted);font-size:.8rem}
-#bench.fold:has(#spPanel:not([hidden])) #textBody .addln,#bench.fold:has(#spPanel:not([hidden])) #textBody ol.lines,#bench.fold:has(#spPanel:not([hidden])) #textBody .legend{display:none}
+#bench.fold:has(#spPanel:not([hidden])) #textBody .linetools,#bench.fold:has(#spPanel:not([hidden])) #textBody .addln,#bench.fold:has(#spPanel:not([hidden])) #textBody ol.lines,#bench.fold:has(#spPanel:not([hidden])) #textBody .legend{display:none}
 #bench.fold:has(#spPanel:not([hidden])) #textPanel{order:-1}
 @media (min-width:821px){ #bench.fold:has(#spPanel:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)} #bench.fold:has(#spPanel:not([hidden])) #textPanel{grid-column:1/-1} #bench.fold:has(#spPanel:not([hidden])) #spPanel{grid-column:auto;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto} }
 .spaced{border-top:1px solid var(--line);padding:10px 14px 14px}
@@ -1098,18 +1098,20 @@ function renderCurrent(partial){
   const ta=document.createElement('textarea'); ta.rows=2; ta.placeholder='행 나누기가 틀린 곳, 빠진 행의 위치, 훼손·판독 불가 등 남길 말'; ta.value=P.note||'';
   ta.addEventListener('input',()=>{ P.note=ta.value; state.dirty=true; }); lab.appendChild(ta);
   const hint=document.createElement('span'); hint.className='addhint addln'; hint.textContent='행을 먼저 누르면 그 행 다음(또는 앞)에 들어가요. 첫 행이 빠졌으면 1행을 누르고 \'앞에 넣기\'.';
-  tools.append(add,addB,hint,lab); body.appendChild(tools);
+  tools.append(add,addB,hint); body.appendChild(tools);
+  // 면 전체에 대한 것(두 면 나누기·다시 읽기·비고)은 띄어쓴 글 바로 아래에 둔다
+  const ptools=document.createElement('div'); ptools.className='linetools pagetools'; ptools.append(lab);
   if ((P.split || P.W>P.H*1.15) && !state.imp && state.file){
     const sb=document.createElement('button'); sb.type='button'; sb.textContent='두 면 나눈 곳 고치기'; sb.title='펼친 면을 두 쪽으로 가른 자리가 틀렸으면 가운데 선을 옮겨 이 쪽을 다시 읽습니다';
-    sb.onclick=()=>openSplit(P); add.after(sb);
+    sb.onclick=()=>openSplit(P); ptools.prepend(sb);
   }
   if (state.file && !P.sample){
     const rb=document.createElement('button'); rb.type='button'; rb.textContent='이 면 판독 다시 하기';
     rb.title='판독문이 이상하게 나왔을 때 이 면을 지금 판독 모델로 처음부터 다시 읽습니다. 이미 고친 곳은 새 판독문 위에 옮겨 붙여요';
-    rb.onclick=()=>{ if (state.running){ setMsg('지금 읽는 중이에요. 다 읽은 뒤에 다시 눌러 주세요.'); return; } rereadPage(P); }; tools.insertBefore(rb, lab);
+    rb.onclick=()=>{ if (state.running){ setMsg('지금 읽는 중이에요. 다 읽은 뒤에 다시 눌러 주세요.'); return; } rereadPage(P); }; ptools.insertBefore(rb, lab);
   }
   renderCtx(P);
-  $('spBody').appendChild(spacedSection(P)); $('spPanel').hidden=false;
+  $('spBody').appendChild(spacedSection(P)); $('spBody').appendChild(ptools); $('spPanel').hidden=false;
   if (!P.spDone && !P.sample && !P.spBusy && !P.spErr && !(state.running && P.lines.length<P.cols.length)) spAuto(P);
   if (active>=0) select(active,false);
 }

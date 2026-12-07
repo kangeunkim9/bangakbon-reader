@@ -802,6 +802,7 @@ async function run(only, opt){ if (typeof only!=='number') only=0; opt=opt||{}; 
           let keep = keepLP && useLM;
           if (seg.rows && state.runKind==='pilsa'){ const r=await readNotes(g,seg,k,eng,useLM,ab); if (r){ text=r.text; conf=r.conf; keep=false; } }
           if (state.runKind==='pilsa') text=dropGyeokja(text);
+          if (state.runKind==='pilsa' && window.__repDbg){ try { const R=repMarks(lp,T,C,eng.cs,text,p); if (window.__repDbg) window.__repDbg.push({no:state.cur,k,text,out:R.text,dbg:R.dbg,img:p}); text=R.text; } catch(e){ console.warn('반복 부호',e); } }
           let low=null; try { low=lowSpans(lp,T,C,eng.cs,text); } catch(e){}
           res[k]={text, conf, low, lp: keep ? {lp,T,C} : null}; got++;
           const per = median(lineMs)/1000, remainPages = Math.max(0,(state.total||1)-done-1);
@@ -1211,6 +1212,32 @@ function lowSpans(lp,T,C,chars,text){
   const fT=toksOf(text), map=alignG(fT, gT), out=[]; let pos=0;
   fT.forEach((tk,j)=>{ const g=map[j]; if (!/\s/.test(tk) && (g<0 || gC[g]<LOW_THR)){ const last=out[out.length-1]; if (last && last[1]===pos) last[1]=pos+tk.length; else out.push([pos,pos+tk.length]); } pos+=tk.length; });
   return out;
+}
+// 반복 부호: 필사본 학습 정답(전사문)은 반복 부호를 글자로 풀어 적어서, 판독기가 〃를 앞 글자로 읽는다.
+// 같은 글자가 두 번 이어 나오면 두 자리의 먹 양을 행 그림에서 재어, 뒤 자리가 앞 글자보다 훨씬 적으면(작은 표시) 〃로 바꾼다.
+const REP_THR=0.45;   // 시험 중(12월 8일): 아직 사이트에서는 쓰지 않고 window.__repDbg가 있을 때만 돈다
+function repMarks(lp,T,C,chars,text,p){
+  // greedy 길에서 자모마다 나온 프레임을 모아 음절 단위 프레임 구간을 만든다
+  const em=[]; let prev=0;
+  for (let t=0;t<T;t++){ let k=0, m=-Infinity; for (let c=0;c<C;c++) if (lp[t*C+c]>m){ m=lp[t*C+c]; k=c; }
+    if (k!==0 && k!==prev) em.push({ch:chars[k-1], t0:t, t1:t}); else if (k!==0 && k===prev) em[em.length-1].t1=t;
+    prev=k; }
+  const gT=[], cen=[]; let i=0;
+  for (const tk of (em.map(e=>e.ch).join('').match(GCL)||[])){ const a=em[i], b=em[i+tk.length-1]||a; i+=tk.length; gT.push(tk.normalize('NFC')); cen.push((a.t0+b.t1)/2); }
+  if (gT.length<2) return {text, dbg:[]};
+  // 열마다 먹 양(svtr 입력: 바탕 +1, 먹 -1)
+  const H=p.shape[2], W=p.shape[3], col=new Float32Array(W);
+  for (let x=0;x<W;x++){ let s=0; for (let y=0;y<H;y++){ const v=p.data[y*W+x]; if (v<0.2) s+=(0.2-v); } col[x]=s; }
+  const sx=W/T, edge=j=>j<=0?0:j>=cen.length?T:(cen[j-1]+cen[j])/2+0.5;
+  const ink=j=>{ let s=0; for (let x=Math.max(0,Math.floor(edge(j)*sx)); x<Math.min(W,Math.ceil(edge(j+1)*sx)); x++) s+=col[x]; return s; };
+  const fT=toksOf(text), map=alignG(fT,gT), dbg=[];
+  for (let j=1;j<fT.length;j++){
+    if (fT[j]!==fT[j-1] || !/[가-힣ᄀ-ᇿ]/.test(fT[j])) continue;
+    const g1=map[j-1], g2=map[j]; if (g1<0 || g2!==g1+1) continue;
+    const r=ink(g2)/Math.max(1e-6,ink(g1)); dbg.push({j, tok:fT[j], r:+r.toFixed(2), x0:Math.round(edge(g1)*sx), x1:Math.round(edge(g2+1)*sx)});
+    if (r<REP_THR) fT[j]='〃';
+  }
+  return {text:fT.join(''), dbg};
 }
 function paint(tx){
   const t=lineOf(tx).text, on=ED.tx===tx && document.activeElement===$('kbd');

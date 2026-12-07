@@ -2659,11 +2659,13 @@ async function remember(){
 }
 async function renderRecent(list){
   await goneReady; list = (list || (await IDB.get('recent')) || []).filter(r=>!GONE.has(r.key));
-  if (!renderRecent.scanned){   // 최근 작업 목록을 만들기 전에 저장된 작업(고친 내용만 있고 원본은 없음)도 찾아 보여 준다
-    renderRecent.scanned=true;
+  // 최근 작업 목록을 만들기 전에 저장된 작업(고친 내용만 있고 원본은 없음)도 찾아 보여 준다. 이 브라우저에서 한 번만 한다
+  // (여러 번 하면 지운 자리를 남은 옛 작업이 계속 채워서, 지워도 다시 나오는 것처럼 보였다)
+  if (!renderRecent.scanned && !(await IDB.get('recentScanned'))){
+    renderRecent.scanned=true; await IDB.set('recentScanned', 1);
     const have=new Set(list.map(r=>r.key)), old=[];
     for (const [k,v] of await IDB.all()){
-      if (typeof k!=='string' || k==='recent' || k==='gone' || k==='mine' || k.startsWith('file:') || have.has(k) || GONE.has(k) || !v || v.format!=='bangakbon-ocr' || !Array.isArray(v.pages) || !v.pages.length) continue;
+      if (typeof k!=='string' || k==='recent' || k==='gone' || k==='mine' || k==='recentScanned' || k.startsWith('file:') || have.has(k) || GONE.has(k) || !v || v.format!=='bangakbon-ocr' || !Array.isArray(v.pages) || !v.pages.length) continue;
       old.push({key:k, name:(v.src||'이름 없는 작업')+'.pdf', size:0, kind:'', time:Date.parse(v.made)||0, n:v.pages.length, checked:v.pages.filter(q=>q.checked).length, hasFile:false, old:true});
     }
     old.sort((a,b)=>b.time-a.time);

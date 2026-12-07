@@ -131,15 +131,15 @@ a{color:var(--accent)}
     <h3>한자를 어떻게 달까요?</h3>
     <div class="opts">
       <div class="opt rec">
-        <b>DeepSeek(LLM)으로 달기 <span class="tag">추천</span></b>
+        <b>LLM으로 달기 <span class="tag">추천</span></b>
         <ul><li><b>한자 병기가 더 정확해요.</b> LLM이 문맥을 보고 달고, 판독기 사전으로 한 번 더 검사해요.</li>
           <li>단 뒤에 <i>관직명은 모두 달아 줘</i>, <i>사람 이름은 빼 줘</i>처럼 <b>고칠 내용을 문장으로</b> 쓸 수 있어요.</li></ul>
-        <small>내 DeepSeek API 키가 필요해요. 띄어 쓴 본문이 DeepSeek로 보내지고, 요금은 내 키 계정에 붙어요. 키는 이 브라우저에만 둬요.</small>
-        <div class="keyrow" id="chKeyRow" hidden><input id="chKey" type="password" placeholder="DeepSeek API 키 (sk-로 시작)" autocomplete="off" aria-label="DeepSeek API 키">
+        <small>내 LLM API 키(DeepSeek, Claude, Gemini 가운데 하나)가 필요해요. 띄어 쓴 본문이 고른 회사로 보내지고, 요금은 내 키 계정에 붙어요. 키는 이 브라우저에만 둬요.</small>
+        <div class="keyrow" id="chKeyRow" hidden><select id="chProv" aria-label="LLM 회사"><option value="deepseek">DeepSeek</option><option value="anthropic">Claude (Anthropic)</option><option value="google">Gemini (Google)</option></select><input id="chKey" type="password" placeholder="API 키" autocomplete="off" aria-label="API 키">
           <label><input type="checkbox" id="chKeep" checked> 이 브라우저에 기억</label>
-          <button type="button" class="pri" id="chGo">키 넣고 달기</button>
-          <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">키 받는 곳</a></div>
-        <button type="button" class="pri" id="chLLM">DeepSeek으로 달기</button>
+          <button type="button" class="pri" id="chGo">시작</button>
+          <a id="chGet" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">키 받는 곳</a></div>
+        <button type="button" class="pri" id="chLLM">LLM으로 달기</button>
         <small class="err" id="chErr" hidden></small>
       </div>
       <div class="opt">
@@ -513,11 +513,12 @@ function renderStrip(){ const el=$('llmStrip'); if (!el) return; const ready=llm
 let CHOICE=null;
 function renderTip(){ const show=!CHOICE && !LLMSP && !LLMRUN;
   $('choose').hidden=!show; $('work').classList.toggle('choosing', show); const t=$('llmTip'); if (t) t.hidden=true; }
-$('chLLM').onclick=()=>{ if (llmReady()){ CHOICE='llm'; renderTip(); llmRun(); return; }
-  $('chKeyRow').hidden=false; $('chLLM').hidden=true; $('chKey').value=$('llmKey').value; $('chKey').focus(); };
+const KEY_URL={deepseek:'https://platform.deepseek.com/api_keys', anthropic:'https://console.anthropic.com/settings/keys', google:'https://aistudio.google.com/app/apikey'};
+$('chProv').onchange=()=>{ $('chGet').href=KEY_URL[$('chProv').value]; $('chKey').value = $('chProv').value===$('llmProv').value ? $('llmKey').value : ''; };
+$('chLLM').onclick=()=>{ $('chKeyRow').hidden=false; $('chLLM').hidden=true; $('chProv').value=$('llmProv').value||'deepseek'; $('chGet').href=KEY_URL[$('chProv').value]; $('chKey').value=$('llmKey').value; $('chKeep').checked=$('llmKeep').checked||!$('llmKey').value; $('chKey').focus(); };
 $('chKey').addEventListener('keydown',e=>{ if (e.key==='Enter') $('chGo').click(); });
 $('chGo').onclick=()=>{ const k=$('chKey').value.trim(); if (!k){ $('chKey').focus(); return; }
-  $('llmOn').checked=true; $('llmProv').value='deepseek'; $('llmModel').value=LLM_DEF.deepseek; $('llmKey').value=k; $('llmKeep').checked=$('chKeep').checked; llmSave();
+  const pv=$('chProv').value; if ($('llmProv').value!==pv || !$('llmModel').value.trim()) $('llmModel').value=LLM_DEF[pv]; $('llmOn').checked=true; $('llmProv').value=pv; $('llmKey').value=k; $('llmKeep').checked=$('chKeep').checked; llmSave();
   CHOICE='llm'; renderTip(); llmRun(); };
 $('chDict').onclick=()=>{ CHOICE='dict'; renderTip(); };
 function llmMsg(){ renderStrip(); $('llmMsg').textContent = !$('llmOn').checked ? '꺼져 있어요. 규칙으로만 알아들어요.' : !$('llmKey').value.trim() ? 'API 키를 넣어야 써요.' : `켜져 있어요. 규칙으로 못 알아들은 지시만 ${LLM_NAME[$('llmProv').value]}에게 물어요.`; }
@@ -631,7 +632,7 @@ async function llmRun(){
     LLMSP=SP; render();
     $('stat').textContent += ` · LLM(${LLM_NAME[$('llmProv').value]})이 단 것을 사전으로 검사함` + (bad?` · ${bad}조각은 LLM 답이 원문과 달라 사전 제안을 썼어요`:'');
     $('llmBack').hidden=false;
-  } catch(e){ $('stat').textContent='LLM으로 달지 못했어요: '+e.message; if (CHOICE==='llm' && !LLMSP){ CHOICE=null; $('chErr').hidden=false; $('chErr').textContent='DeepSeek으로 달지 못했어요: '+e.message+' 키를 확인하고 다시 눌러 주세요.'; $('chKeyRow').hidden=false; $('chLLM').hidden=true; } }
+  } catch(e){ $('stat').textContent='LLM으로 달지 못했어요: '+e.message; if (CHOICE==='llm' && !LLMSP){ CHOICE=null; $('chErr').hidden=false; $('chErr').textContent=LLM_NAME[$('llmProv').value]+'에서 답을 받지 못했어요: '+e.message+' 키를 확인하고 다시 눌러 주세요.'; $('chKeyRow').hidden=false; $('chLLM').hidden=true; } }
   LLMRUN=false; $('llmRun').disabled=false; $('llmRun').textContent='LLM으로 처음부터 달기'; renderStrip();
 }
 $('llmRun').onclick=llmRun;

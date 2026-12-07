@@ -1703,7 +1703,26 @@ function paint(tx){
   if (on && IME.comp){ const s=IME.pos0, e=IME.pos0+IME.len; tx.querySelectorAll('span[data-o]').forEach(x=>{ const o=+x.dataset.o; if (o<e && o+x.textContent.length>s) x.classList.add('compseg'); }); }
   if (on && tx.closest('li').dataset.k==='sp'){ const k=spLineAt(state.pages[state.cur],ED.pos); if (k!=null && k!==active) select(k,false); }
 }
+// 글자마다 화면 위치를 재서 누른 자리에 가장 가까운 글자 경계를 찾는다.
+// (사파리는 글 고르기를 막아 둔 칸에서 caretRangeFromPoint가 엉뚱한 곳을 줘서, 맥에서 행 가운데를 눌러도 커서가 안 갔음)
+function posGeom(tx,x,y){
+  const vert=getComputedStyle(tx).writingMode.startsWith('vertical'); let best=null, bd=Infinity;
+  for (const sp of tx.querySelectorAll('span[data-o]')){
+    const n=sp.firstChild; if (!n || n.nodeType!==3) continue;
+    const o=+sp.dataset.o, b=bounds(n.textContent);
+    for (let i=0;i<b.length-1;i++){
+      const r=document.createRange(); r.setStart(n,b[i]); r.setEnd(n,b[i+1]);
+      for (const q of r.getClientRects()){
+        const dx = x<q.left ? q.left-x : x>q.right ? x-q.right : 0, dy = y<q.top ? q.top-y : y>q.bottom ? y-q.bottom : 0;
+        const d = vert ? dx*4+dy : dy*4+dx;   // 같은 줄(세로쓰기면 같은 열)에 있는 글자를 먼저 고른다
+        if (d<bd){ bd=d; const after = vert ? y>(q.top+q.bottom)/2 : x>(q.left+q.right)/2; best=o+(after?b[i+1]:b[i]); }
+      }
+    }
+  }
+  return best;
+}
 function posFromPoint(tx,x,y){
+  const g=posGeom(tx,x,y); if (g!=null) return snap(lineOf(tx).text, g);
   let node=null, off=0;
   if (document.caretPositionFromPoint){ const p=document.caretPositionFromPoint(x,y); if (p){ node=p.offsetNode; off=p.offset; } }
   else if (document.caretRangeFromPoint){ const r=document.caretRangeFromPoint(x,y); if (r){ node=r.startContainer; off=r.startOffset; } }

@@ -1918,7 +1918,7 @@ function snapshot(){
   // 아직 읽는 중인 면(행 일부만 읽음)은 저장하지 않는다. 이어서 할 때 그 면부터 다시 읽음
   const pages=state.pages.filter(P=>!P.sample && !P._bg && !(state.running && P.status==='ok' && P.lines.length<(P.cols||[]).length)).map(P=>({no:P.no, side:P.side||'', split:P.split||null, srcW:P.srcW||P.W, W:P.W, H:P.H, t:P.t, bt:P.bt, cols:P.cols,
     lines:P.lines.map(l=>{ const o={text:l.text, orig:l.orig}; if (l.removed) o.removed=true; if (l.added) o.added=true; if (memoRanges(l).length){ o.memoTo=l.memoTo; o.memoAt=l.memoAt; } if (lowRanges(l).length){ o.lowOf=l.lowOf; o.lowAt=l.lowAt; } tyPrune(l); if (l.ty) o.ty=l.ty; if (P.spDone){ spEnsure(l); o.sp=l.sp; if (l.brk) o.brk=true; } return o; }), conf:P.conf||[], status:P.status, note:P.note||'', reveal:!!P.reveal, flipped:!!P.flipped, spDone:!!P.spDone, ...(P.spAuto?{spAuto:P.spAuto}:{}), ...(P.spChecked===false?{spChecked:false}:{}), ...(P.lost&&P.lost.length?{lost:P.lost}:{}), ...(P.checked?{checked:true}:{})}));
-  return {format:'bangakbon-ocr', version:1, src:state.name, model:runLabel(), made:new Date().toISOString(), fileKey:state.fileKey, pages};
+  return {format:'bangakbon-ocr', version:1, src:state.name, model:runLabel(), made:new Date().toISOString(), fileKey:state.fileKey, size:state.file&&state.file.size||0, pages};
 }
 const IDB={ db:null,
   open(){ return this.db || (this.db=new Promise((res,rej)=>{ try { const r=indexedDB.open('bangakbon',1); r.onupgradeneeded=()=>r.result.createObjectStore('books'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); } catch(e){ rej(e); } })); },
@@ -2006,7 +2006,12 @@ renderRecent();
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
 async function offerResume(f){
   $('resume').hidden=true; state.resume=null;
-  const k=fnv(f.name+'|'+f.size), d=await IDB.get(k);
+  const k=fnv(f.name+'|'+f.size); let d=await IDB.get(k);
+  // 같은 PDF를 다시 받아 이름이 바뀐 경우(예: '책 (1).pdf')에도 찾도록, 최근 작업 가운데 크기가 같은 파일의 저장분을 쓴다
+  if (!(d && d.pages && d.pages.length)){
+    const r=((await IDB.get('recent'))||[]).find(x=>x.size===f.size && x.key!==k);
+    if (r){ const d2=await IDB.get(r.key); if (d2 && d2.pages && d2.pages.length){ d={...d2, fileKey:k}; await IDB.set(k, d); } }
+  }
   if (!d || !d.pages || !d.pages.length || state.file!==f) return;
   const n=d.pages.length, ed=d.pages.reduce((a,q)=>a+(q.lines||[]).filter(l=>typeof l==='object' && (l.removed||l.added||l.text!==l.orig)).length,0);
   $('resumeTxt').textContent=`이 파일은 전에 ${n}면까지 읽었습니다(${new Date(d.made).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}, 고친 행 ${ed}개).`;

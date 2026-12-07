@@ -62,6 +62,7 @@ button:disabled{opacity:.5;cursor:default}
 .teach>div:first-child{flex:1 1 420px;min-width:0}
 .teach h2{font-size:1.05rem;margin:0 0 6px}
 .teach p{margin:0 0 4px;max-width:80ch;font-size:.9rem}
+@media (min-width:1100px){ .teach p,.report p,.about p{max-width:none} .teach>div:first-child{flex:1 1 100%} }   /* 넓은 화면에서 설명글이 왼쪽에만 몰리지 않게 */
 .teach .how{color:var(--muted);font-size:.82rem}
 .teach .go{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
 .teach .go .count{flex-basis:100%}

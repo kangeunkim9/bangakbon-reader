@@ -120,7 +120,7 @@ a{color:var(--accent)}
 
 <section id="work" hidden>
   <div class="card side" style="display:grid;gap:8px">
-    <div class="bar"><button id="allOn">초록 모두 켜기</button><button id="allOff">초록 모두 끄기</button><span class="stat" id="stat"></span></div>
+    <div class="bar"><button id="allOn">초록 모두 켜기</button><button id="allOff">초록 모두 끄기</button><button id="llmRun" hidden title="본문을 LLM에게 보내 처음부터 병기하게 하고, 사전에 있는 짝만 미리 달아요">LLM으로 처음부터 달기</button><button id="llmBack" hidden>사전 제안으로 되돌리기</button><span class="stat" id="stat"></span></div>
     <form class="cmd" id="cmdForm" autocomplete="off"><label for="cmd">고칠 내용</label><input id="cmd" placeholder="예: 부인 → 夫人, 관직명은 모두 달아 줘"><button type="submit">미리 보기</button><button type="button" id="askLLM" hidden title="규칙으로 알아들을 수 있는 지시도 LLM에게 물어요">LLM에게 묻기</button></form>
     <div class="llmStrip" id="llmStrip"></div>
     <div class="ex">옛한글 표기는 본문에서 글자를 끌어 고르거나, 본문의 병기 자리·표기 목록의 표기를 눌러 칸에 넣을 수 있어요. 예시: <code>부인 → 夫人</code> · <code>소져 병기 안 함</code> · <code>3쪽부터 왈 → 曰</code> · <code>5~8쪽 부인 → 婦人</code> · <code>처음 한 번만 병기</code> · <code>되돌리기</code>. '부인은 모두 夫人으로 바꿔 줘'처럼 문장으로 써도 되고, 쉼표로 여러 개를 한 번에 쓸 수 있어요.</div>
@@ -129,7 +129,8 @@ a{color:var(--accent)}
     <details id="llmBox"><summary>LLM으로 고치기 (선택, 내 API 키로)</summary>
       <div class="llm">
         <p>규칙으로 못 알아듣는 지시(예: <i>관직명으로 보이는 건 모두 달아 줘</i>)를 LLM에게 물어 지시로 바꿔요. 바꾼 지시도 먼저 미리 보기로 보여 주고, 적용은 직접 눌러야 해요.</p>
-        <p class="warn">켜면 지시와 함께 <b>표기 목록과 그 앞뒤 글 일부</b>가 고른 회사(DeepSeek, Anthropic, Google 가운데)로 보내져요. 원문 이미지는 보내지 않아요. 요금은 내 API 키 계정에 붙어요. 키는 이 브라우저에만 두고 판독기 쪽으로는 보내지 않아요.</p>
+        <p>켜면 위에 <b>LLM으로 처음부터 달기</b> 단추가 생겨요. LLM이 본문 전체를 읽고 한자를 달면, 그 가운데 사전에 있는 표기·한자 짝만 초록으로 미리 달고 나머지는 후보(파란 점선)로 둬요. 유이양문록 권11로 재 보니 사전만 쓸 때보다 미리 맞게 단 곳이 늘고(47%에서 52%) 엉뚱하게 단 곳은 절반쯤으로 줄었어요(DeepSeek). 다른 작품에서는 미리 맞게 단 곳이 훨씬 늘었지만, 정답 전사가 달지 않은 낱말에도 다는 일이 많았어요.</p>
+        <p class="warn">켜면 지시와 함께 <b>표기 목록과 그 앞뒤 글 일부</b>가 고른 회사(DeepSeek, Anthropic, Google 가운데)로 보내져요. <b>LLM으로 처음부터 달기</b>를 누르면 <b>띄어 쓴 본문 전체</b>가 보내져요. 원문 이미지는 보내지 않아요. 요금은 내 API 키 계정에 붙어요. 키는 이 브라우저에만 두고 판독기 쪽으로는 보내지 않아요.</p>
         <div class="bar"><label><input type="checkbox" id="llmOn"> LLM 쓰기</label>
           <select id="llmProv" aria-label="LLM 회사"><option value="deepseek">DeepSeek</option><option value="anthropic">Anthropic (Claude)</option><option value="google">Google (Gemini)</option></select>
           <input id="llmModel" aria-label="모델 이름" size="18">
@@ -206,12 +207,24 @@ function annotWord(w){
   while(out.length){ const last=out[out.length-1], rest=g.slice(last.i+last.L).join('').replace(PUN,''); if(rest===''||T.has(rest)) break; out.pop(); }
   return {g,out};
 }
+// LLM이 단 병기(LLMSP[면] = [[시작, 끝, 한자], ...], 면 글의 글자(grapheme) 자리)를 어절 안 자리로 바꿔 사전으로 검사한다.
+// 사전에 그 표기·한자 짝이 있으면 미리 달고(초록), 없으면 LLM 한자를 첫 후보로 둔다. LLM이 안 단 곳의 사전 제안은 후보로만 남긴다
+function llmWord(g, out, sp){
+  const res=[];
+  for (const [a,b,hz] of sp){ const f=g.slice(a,b).join(''); if (b-a!==G(hz).length && b-a!==[...hz].length) continue;
+    const ok=A[f]===hz || (C[f]||[]).includes(hz);
+    res.push(ok ? {i:a,L:b-a,f,kind:'auto',opts:[hz]} : {i:a,L:b-a,f,kind:'cand',opts:[hz,...(C[f]||[]).filter(x=>x!==hz),...(A[f]&&A[f]!==hz?[A[f]]:[])].slice(0,4)}); }
+  for (const h of out){ if (res.some(r=>r.i<h.i+h.L && h.i<r.i+r.L)) continue; res.push({...h, kind:'cand'}); }
+  return res.sort((x,y)=>x.i-y.i);
+}
+let LLMSP=null;   // [면] = {sp:[[시작, 끝, 한자], ...], bad:[[시작, 끝], ...](답을 못 쓴 조각)}
 function annotate(text, pi){
-  const frag=document.createDocumentFragment();
+  const frag=document.createDocumentFragment(); const L=LLMSP && LLMSP[pi]; let off=0;
   for(const tok of text.normalize('NFC').split(/(\s+)/)){
-    if(!tok) continue; if(/^\s+$/.test(tok)){frag.append(tok);continue;}
-    const lead=tok.match(/^[“”"‘’'(（《「『〔\[]*/)[0], core=tok.slice(lead.length);
-    const {g,out}=annotWord(core); frag.append(lead); let p=0;
+    if(!tok) continue; const tg=G(tok).length; if(/^\s+$/.test(tok)){frag.append(tok);off+=tg;continue;}
+    const lead=tok.match(/^[“”"‘’'(（《「『〔\[]*/)[0], core=tok.slice(lead.length), c0=off+G(lead).length; off+=tg;
+    let {g,out}=annotWord(core); frag.append(lead); let p=0;
+    if (L && !L.bad.some(([a,b])=>c0<b && a<c0+g.length)) out=llmWord(g, out, L.sp.filter(x=>x[0]>=c0 && x[1]<=c0+g.length).map(x=>[x[0]-c0,x[1]-c0,x[2]]));   // LLM 답을 못 쓴 조각은 사전 제안 그대로
     for(const h of out){ frag.append(g.slice(p,h.i).join(''));
       const k=S.length; S.push({form:h.f,kind:h.kind,opts:h.opts,val:h.kind==='auto'?h.opts[0]:null,on:h.kind==='auto',pg:pi,b:{on:h.kind==='auto',val:h.kind==='auto'?h.opts[0]:null}});
       const sp=document.createElement('span'); sp.className='s'; sp.dataset.k=k; sp.textContent=h.f; sp.append(document.createElement('sup')); frag.append(sp); p=h.i+h.L; }
@@ -460,11 +473,11 @@ const LLM_EX=['관직명으로 보이는 건 모두 달아 줘','사람 이름�
 function openLLM(){ const d=$('llmBox'); d.open=true; d.scrollIntoView({block:'nearest',behavior:'smooth'}); if (!$('llmOn').checked){ $('llmOn').checked=true; llmSave(); } setTimeout(()=>$('llmKey').focus(),200); }
 function renderStrip(){ const el=$('llmStrip'); if (!el) return; const ready=llmReady();
   el.innerHTML = ready
-    ? `<span>✨ <b>LLM 연결됨</b> (${esc(LLM_NAME[$('llmProv').value])}) · 문장으로 써도 돼요. 규칙으로 못 알아들으면 LLM에게 물어요.</span><button type="button" class="go" data-a="set">설정</button><div class="chips">${LLM_EX.map(x=>`<button type="button" data-x="${esc(x)}">${esc(x)}</button>`).join('')}</div>`
-    : `<span>✨ <b>LLM을 연결하면</b> '관직명은 모두 달아 줘', '사람 이름은 빼 줘'처럼 문장이나 범주로 한꺼번에 고칠 수 있어요. 내 API 키로 쓰고, 켠 때만 표기 목록이 보내져요.</span><button type="button" class="go pri" data-a="set">LLM 연결하기</button>`;
+    ? `<span>✨ <b>LLM 연결됨</b> (${esc(LLM_NAME[$('llmProv').value])}) · 문장으로 써도 돼요. 규칙으로 못 알아들으면 LLM에게 물어요. 위의 <b>LLM으로 처음부터 달기</b>를 누르면 본문 전체를 LLM이 달고 사전으로 검사해요.</span><button type="button" class="go" data-a="set">설정</button><div class="chips">${LLM_EX.map(x=>`<button type="button" data-x="${esc(x)}">${esc(x)}</button>`).join('')}</div>`
+    : `<span>✨ <b>LLM을 연결하면</b> '관직명은 모두 달아 줘', '사람 이름은 빼 줘'처럼 문장이나 범주로 한꺼번에 고치거나, 본문 전체를 LLM이 처음부터 달게 할 수 있어요. 내 API 키로 쓰고, 켠 때만 표기 목록이 보내져요.</span><button type="button" class="go pri" data-a="set">LLM 연결하기</button>`;
   el.querySelectorAll('[data-a="set"]').forEach(b=>b.onclick=openLLM);
   el.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{ $('cmd').value=b.dataset.x; $('cmd').focus(); });
-  $('askLLM').hidden=!ready; }
+  $('askLLM').hidden=!ready; $('llmRun').hidden=!ready; }
 function llmMsg(){ renderStrip(); $('llmMsg').textContent = !$('llmOn').checked ? '꺼져 있어요. 규칙으로만 알아들어요.' : !$('llmKey').value.trim() ? 'API 키를 넣어야 써요.' : `켜져 있어요. 규칙으로 못 알아들은 지시만 ${LLM_NAME[$('llmProv').value]}에게 물어요.`; }
 ['llmOn','llmKeep','llmKey','llmModel'].forEach(id=>$(id).addEventListener('change',llmSave));
 $('llmKey').addEventListener('input',renderStrip);
@@ -472,6 +485,26 @@ $('llmProv').addEventListener('change',()=>{ $('llmModel').value=LLM_DEF[$('llmP
 $('llmForget').onclick=()=>{ $('llmKey').value=''; llmSave(); };
 llmLoad();
 function ctxOf(form){ for (const pg of IN.pages){ const i=pg.text.indexOf(form); if (i>=0) return pg.text.slice(Math.max(0,i-12), i+form.length+12).replace(/\s+/g,' '); } return ''; }
+// 고른 회사의 API에 한 번 묻고 답 글을 돌려준다. json이면 JSON만 받게 한다
+async function llmChat(prompt, {json=false, sys='', max=4000}={}){
+  const prov=$('llmProv').value, model=$('llmModel').value.trim(), key=$('llmKey').value.trim(); let txt='';
+  if (prov==='deepseek'){   // OpenAI 꼴 API
+    const r=await fetch('https://api.deepseek.com/chat/completions',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+key},
+      // 생각 모드는 끈다: 켜 두면 느리고, 생각에 글자 수를 다 써서 답이 비어 오는 일이 있었다(12월 7일)
+      body:JSON.stringify({model,messages:(sys?[{role:'system',content:sys}]:[]).concat([{role:'user',content:prompt}]),thinking:{type:'disabled'},...(json?{response_format:{type:'json_object'}}:{}),temperature:0,max_tokens:max,stream:false})});
+    const j=await r.json(); if (!r.ok) throw new Error((j.error&&j.error.message)||('HTTP '+r.status)); const ch=(j.choices||[])[0]||{}; txt=ch.message?.content||'';
+    if (ch.finish_reason==='length') throw new Error('답이 너무 길어 중간에 끊겼어요. 지시를 좁혀 주세요(예: 쪽 범위를 정하거나 범주를 하나만)');
+  } else if (prov==='anthropic'){
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model,max_tokens:max,...(sys?{system:sys}:{}),messages:[{role:'user',content:prompt}]})});
+    const j=await r.json(); if (!r.ok) throw new Error((j.error&&j.error.message)||('HTTP '+r.status)); txt=(j.content||[]).map(c=>c.text||'').join('');
+  } else {
+    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({...(sys?{systemInstruction:{parts:[{text:sys}]}}:{}),contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0,...(json?{responseMimeType:'application/json'}:{})}})});
+    const j=await r.json(); if (!r.ok) throw new Error((j.error&&j.error.message)||('HTTP '+r.status)); txt=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+  }
+  return txt;
+}
 async function askLLM(instr){
   const by=new Map(); S.forEach(s=>{ if (!by.has(s.form)) by.set(s.form,[]); by.get(s.form).push(s); });
   const rows=[...by].sort((a,b)=>b[1].length-a[1].length).slice(0,400).map(([f,l])=>{ const now={}; l.forEach(s=>{ const v=s.on?s.val:'-'; now[v]=(now[v]||0)+1; });
@@ -486,22 +519,7 @@ form은 반드시 아래 표기 목록에 있는 표기를 그대로 써. 지시
 ${rows.join('\n')}
 
 지시: ${instr}`;
-  const prov=$('llmProv').value, model=$('llmModel').value.trim(), key=$('llmKey').value.trim(); let txt='';
-  if (prov==='deepseek'){   // OpenAI 꼴 API
-    const r=await fetch('https://api.deepseek.com/chat/completions',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+key},
-      // 생각 모드는 끈다: 켜 두면 느리고, 생각에 글자 수를 다 써서 답이 비어 오는 일이 있었다(12월 7일). JSON만 받게 한다
-      body:JSON.stringify({model,messages:[{role:'user',content:prompt}],thinking:{type:'disabled'},response_format:{type:'json_object'},max_tokens:8000,stream:false})});
-    const j=await r.json(); if (!r.ok) throw new Error((j.error&&j.error.message)||('HTTP '+r.status)); const ch=(j.choices||[])[0]||{}; txt=ch.message?.content||'';
-    if (ch.finish_reason==='length') throw new Error('답이 너무 길어 중간에 끊겼어요. 지시를 좁혀 주세요(예: 쪽 범위를 정하거나 범주를 하나만)');
-  } else if (prov==='anthropic'){
-    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-      body:JSON.stringify({model,max_tokens:4000,messages:[{role:'user',content:prompt}]})});
-    const j=await r.json(); if (!r.ok) throw new Error((j.error&&j.error.message)||('HTTP '+r.status)); txt=(j.content||[]).map(c=>c.text||'').join('');
-  } else {
-    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},
-      body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json'}})});
-    const j=await r.json(); if (!r.ok) throw new Error((j.error&&j.error.message)||('HTTP '+r.status)); txt=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('');
-  }
+  const txt=await llmChat(prompt,{json:true,max:8000});
   const m=txt.match(/\{[\s\S]*\}/); if (!m) throw new Error('알아볼 수 없는 답이 왔어요'+(txt.trim()?': '+txt.trim().slice(0,80):'(빈 답)'));
   let d; try { d=JSON.parse(m[0]); } catch(e){ throw new Error('답이 JSON 꼴이 아니에요: '+m[0].slice(0,80)); } const parts=[];
   for (const c of (d.commands||[])){ const form=String(c.form||'').trim();
@@ -512,6 +530,71 @@ ${rows.join('\n')}
     else if (c.type==='set' && HJ.test(String(c.val||''))) parts.push({type:'set',form,val:String(c.val),a,b,llm:true}); }
   return {parts, note:String(d.note||'').slice(0,200)};
 }
+// ---- LLM으로 처음부터 달기: 본문을 700자쯤씩 보내 '표기(漢字)' 꼴로 받고, 원문과 맞춰 병기 자리를 되찾는다 ----
+const HJ_SYS='너는 장서각에서 조선 후기 국문장편소설 필사본 전사문에 한자를 병기하는 입력자다.\n규칙\n'+
+  '1. 본문 글자는 한 글자도 바꾸거나 더하거나 빼지 않는다. 옛한글 표기(ᄒᆞ, ᄃᆡ, 뎌, 텬 등)와 띄어쓰기도 그대로 둔다.\n'+
+  '2. 한자어 가운데 병기할 낱말 바로 뒤에 괄호로 한자를 단다. 예: 부인(夫人), 승상(丞相).\n'+
+  '3. 괄호 안 한자 수는 앞 표기의 음절 수와 같아야 한다. 조사·어미는 괄호 밖에 둔다. 예: 부인(夫人)이\n'+
+  '4. 장서각 입력자처럼 필요한 곳에만 단다: 인명·관직·지명·뜻이 헷갈릴 수 있는 한자어 위주. 순우리말과 확실하지 않은 말에는 달지 않는다.\n'+
+  '5. 병기한 본문만 내놓는다. 설명은 쓰지 않는다.';
+function llmCut(g, n=700){ const out=[]; let a=0;
+  while (a<g.length){ let b=Math.min(g.length,a+n);
+    if (b<g.length){ let k=b; while (k>a+n/2 && !/\s/.test(g[k])) k--; if (k>a+n/2) b=k+1; }
+    out.push([a,b]); a=b; } return out; }
+const HZC=/[㐀-鿿豈-﫿\u{20000}-\u{2ffff}]/u;
+// 답(괄호 걷은 글)과 원문의 글자 맞춤: 같으면 그대로, 다르면 가장 긴 공통 부분열로. 97%보다 덜 맞으면 null
+function alignG(x, y){
+  if (x.length===y.length && x.every((c,i)=>c===y[i])) return x.map((_,i)=>i);
+  const n=x.length, m=y.length; if (!n || !m || n*m>4e6) return null;
+  const L=new Uint16Array((n+1)*(m+1)), W=m+1;
+  for (let i=n-1;i>=0;i--) for (let j=m-1;j>=0;j--) L[i*W+j]= x[i]===y[j] ? L[(i+1)*W+j+1]+1 : Math.max(L[(i+1)*W+j], L[i*W+j+1]);
+  if (2*L[0]/(n+m)<0.97) return null;
+  const mp=new Array(n).fill(-1); let i=0,j=0;
+  while (i<n && j<m){ if (x[i]===y[j]){ mp[i]=j; i++; j++; } else if (L[(i+1)*W+j]>=L[i*W+j+1]) i++; else j++; }
+  return mp;
+}
+function llmParse(cg, ans){   // cg: 원문 조각 글자들 → [[시작, 끝, 한자], ...] (조각 안 자리)
+  const plain=[], anns=[];
+  ans=ans.normalize('NFC').trim().replace(/（/g,'(').replace(/）/g,')');
+  // 괄호를 걷으면서, 한자만 든 괄호는 바로 앞 글자 자리와 함께 적어 둔다
+  const gs=G(ans);
+  for (let q=0;q<gs.length;q++){ const c=gs[q];
+    if (c==='('){ let e=q+1, inner=''; while (e<gs.length && gs[e]!==')' && gs[e]!=='(') inner+=gs[e++];
+      const hz=inner.replace(/\s/g,'');
+      if (e<gs.length && gs[e]===')' && hz && [...hz].every(ch=>HZC.test(ch))){ anns.push([plain.length, hz]); q=e; continue; } }
+    plain.push(c); }
+  const mp=alignG(plain, cg); if (!mp) return null;
+  const sp=[];
+  for (const [p,hz] of anns){ if (p<1 || mp[p-1]<0) continue; const n=[...hz].length, end=mp[p-1]+1, a=end-n;
+    if (a<0 || !cg.slice(a,end).every(isH)) continue; sp.push([a,end,hz]); }
+  return sp;
+}
+let LLMRUN=false;
+async function llmRun(){
+  if (LLMRUN || !IN) return; if ((CMDS.length || MAN.size) && $('llmRun').dataset.ask!=='1'){ $('llmRun').dataset.ask='1'; $('llmRun').textContent='한 번 더 누르면 고친 것을 지우고 다시 달아요'; return; }
+  delete $('llmRun').dataset.ask; LLMRUN=true; $('llmRun').disabled=true;
+  const jobs=[]; const SP=IN.pages.map(()=>({sp:[],bad:[]}));
+  IN.pages.forEach((pg,pi)=>{ const g=G(pg.text.normalize('NFC')); for (const [a,b] of llmCut(g)) if (g.slice(a,b).some(isH)) jobs.push({pi,a,cg:g.slice(a,b)}); });
+  let done=0, bad=0, err=null; const total=jobs.length;
+  const tick=()=>{ $('llmRun').textContent=`LLM이 다는 중 ${done}/${total}`; };
+  tick();
+  async function one(jb){
+    for (let t=0;t<3;t++){
+      try { const ans=await llmChat(jb.cg.join(''),{sys:HJ_SYS,max:4000}); const sp=llmParse(jb.cg, ans);
+        if (sp) for (const [a,b,hz] of sp) SP[jb.pi].sp.push([jb.a+a, jb.a+b, hz]); else { bad++; SP[jb.pi].bad.push([jb.a, jb.a+jb.cg.length]); } return; }
+      catch(e){ err=e; if (/401|402|key|키|auth/i.test(String(e.message))) throw e; await new Promise(r=>setTimeout(r,1500*(t+1))); }
+    } bad++; SP[jb.pi].bad.push([jb.a, jb.a+jb.cg.length]);
+  }
+  try {
+    const q=[...jobs]; await Promise.all(Array.from({length:Math.min(6,q.length)},async()=>{ while(q.length){ await one(q.shift()); done++; tick(); } }));
+    LLMSP=SP; render();
+    $('stat').textContent += ` · LLM(${LLM_NAME[$('llmProv').value]})이 단 것을 사전으로 검사함` + (bad?` · ${bad}조각은 LLM 답이 원문과 달라 사전 제안을 썼어요`:'');
+    $('llmBack').hidden=false;
+  } catch(e){ $('stat').textContent='LLM으로 달지 못했어요: '+e.message; }
+  LLMRUN=false; $('llmRun').disabled=false; $('llmRun').textContent='LLM으로 처음부터 달기';
+}
+$('llmRun').onclick=llmRun;
+$('llmBack').onclick=()=>{ LLMSP=null; $('llmBack').hidden=true; render(); };
 $('cmdForm').onsubmit=e=>{ e.preventDefault(); preview($('cmd').value); };
 $('askLLM').onclick=()=>{ if ($('cmd').value.trim()) preview($('cmd').value, true); };
 document.querySelectorAll('.ex code').forEach(c=>c.onclick=()=>{ $('cmd').value=c.textContent; $('cmd').focus(); });

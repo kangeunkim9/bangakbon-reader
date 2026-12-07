@@ -22,7 +22,8 @@ function counts_() { try { return JSON.parse(PropertiesService.getScriptProperti
 // 이름을 비우고 보낸 면은 '' 아래에 모인다. 목록에서 숨길 이름은 스크립트 속성 'hide'에 쉼표로 적는다.
 function who_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('who') || 'null'); } catch (e) { return null; } }
 function addWho_(w, d) {
-  var name = String(d.by || '').trim().slice(0, 40), day = String(d.at || new Date().toISOString()).slice(0, 10);
+  var name = String(d.by || '').trim().slice(0, 40), at = new Date(d.at || Date.now());
+  var day = Utilities.formatDate(isNaN(at) ? new Date() : at, 'Asia/Seoul', 'yyyy-MM-dd');   // 한국 시각 날짜(전에는 UTC라 밤 9시 뒤 보낸 면이 전날로 찍힘)
   var n = 0, L = d.lines || [];
   for (var i = 0; i < L.length; i++) if (L[i] && (L[i].added || L[i].text !== L[i].orig)) n++;
   var r = w[name] || (w[name] = {p: 0, l: 0, f: day, t: day});

@@ -123,10 +123,10 @@ a{color:var(--accent)}
 <section id="work" hidden>
   <div class="card side" style="display:grid;gap:8px">
     <div class="llmTip" id="llmTip" hidden></div>
-    <div class="bar"><button id="allOn">초록 모두 켜기</button><button id="allOff">초록 모두 끄기</button><button id="llmRun" hidden title="본문을 LLM에게 보내 처음부터 병기하게 하고, 사전에 있는 짝만 미리 달아요">LLM으로 처음부터 달기</button><button id="llmBack" hidden>사전 제안으로 되돌리기</button><span class="stat" id="stat"></span></div>
+    <div class="bar"><button id="llmRun" hidden title="본문을 LLM에게 보내 처음부터 병기하게 하고, 사전에 있는 짝만 미리 달아요. 지금 보이는 건 사전만으로 단 제안이에요">LLM으로 처음부터 달기</button><button id="llmBack" hidden>사전 제안으로 되돌리기</button><button id="allOn">초록 모두 켜기</button><button id="allOff">초록 모두 끄기</button><span class="stat" id="stat"></span></div>
     <form class="cmd" id="cmdForm" autocomplete="off"><label for="cmd">고칠 내용</label><input id="cmd" placeholder="예: 부인 → 夫人, 관직명은 모두 달아 줘"><button type="submit">미리 보기</button><button type="button" id="askLLM" hidden title="규칙으로 알아들을 수 있는 지시도 LLM에게 물어요">LLM에게 묻기</button></form>
     <div class="llmStrip" id="llmStrip"></div>
-    <div class="ex">옛한글 표기는 본문에서 글자를 끌어 고르거나, 본문의 병기 자리·표기 목록의 표기를 눌러 칸에 넣을 수 있어요. 예시: <code>부인 → 夫人</code> · <code>소져 병기 안 함</code> · <code>3쪽부터 왈 → 曰</code> · <code>5~8쪽 부인 → 婦人</code> · <code>처음 한 번만 병기</code> · <code>되돌리기</code>. '부인은 모두 夫人으로 바꿔 줘'처럼 문장으로 써도 되고, 쉼표로 여러 개를 한 번에 쓸 수 있어요.</div>
+    <div class="ex">예: <code>부인 → 夫人</code> · <code>소져 병기 안 함</code> · <code>3쪽부터 왈 → 曰</code> · <code>되돌리기</code>. 본문의 병기 자리나 표기를 누르면 칸에 들어가요.</div>
     <div class="prev" id="prev" hidden></div>
     <div class="hist" id="hist"></div>
     <details id="llmBox"><summary>LLM으로 고치기 (선택, 내 API 키로)</summary>
@@ -477,19 +477,17 @@ const LLM_EX=['관직명으로 보이는 건 모두 달아 줘','사람 이름�
 function openLLM(){ const d=$('llmBox'); d.open=true; d.scrollIntoView({block:'nearest',behavior:'smooth'}); if (!$('llmOn').checked){ $('llmOn').checked=true; llmSave(); } setTimeout(()=>$('llmKey').focus(),200); }
 function renderStrip(){ const el=$('llmStrip'); if (!el) return; const ready=llmReady();
   el.innerHTML = ready
-    ? `<span>✨ <b>LLM 연결됨</b> (${esc(LLM_NAME[$('llmProv').value])}) · 문장으로 써도 돼요. 규칙으로 못 알아들으면 LLM에게 물어요. 위의 <b>LLM으로 처음부터 달기</b>를 누르면 본문 전체를 LLM이 달고 사전으로 검사해요.</span><button type="button" class="go" data-a="set">설정</button><div class="chips">${LLM_EX.map(x=>`<button type="button" data-x="${esc(x)}">${esc(x)}</button>`).join('')}</div>`
-    : `<span>✨ <b>LLM을 연결하면</b> '관직명은 모두 달아 줘', '사람 이름은 빼 줘'처럼 문장이나 범주로 한꺼번에 고치거나, 본문 전체를 LLM이 처음부터 달게 할 수 있어요. 내 API 키로 쓰고, 켠 때만 표기 목록이 보내져요.</span><button type="button" class="go pri" data-a="set">LLM 연결하기</button>`;
+    ? `<span>✨ ${esc(LLM_NAME[$('llmProv').value])} 연결됨 · 고칠 내용을 문장으로 써도 돼요</span><button type="button" class="go" data-a="set">설정</button><div class="chips">${LLM_EX.map(x=>`<button type="button" data-x="${esc(x)}">${esc(x)}</button>`).join('')}</div>`
+    : '';
+  el.hidden=!ready;
   el.querySelectorAll('[data-a="set"]').forEach(b=>b.onclick=openLLM);
   el.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{ $('cmd').value=b.dataset.x; $('cmd').focus(); });
   $('askLLM').hidden=!ready; $('llmRun').hidden=!ready; $('llmRun').classList.toggle('pri', ready && !LLMSP); renderTip(); }
 // 맨 위 권하기: 한자 병기는 LLM으로 처음부터 달아야 잘 된다(유이양문록 권11 시험). LLM으로 단 뒤에는 숨긴다
-function renderTip(){ const el=$('llmTip'); if (!el) return; const ready=llmReady();
-  if (LLMSP || LLMRUN){ el.hidden=true; return; } el.hidden=false;
-  el.innerHTML = ready
-    ? `<span>먼저 <b>LLM으로 처음부터 달기</b>를 눌러 보세요. 지금 보이는 건 사전만으로 단 제안이에요. LLM이 문맥을 보고 달고 사전으로 검사하면 맞게 단 곳이 늘고 엉뚱하게 단 곳이 줄어요.</span><button type="button" class="pri" data-a="run">LLM으로 처음부터 달기</button>`
-    : `<span><b>한자 병기는 LLM으로 처음부터 달 때 가장 잘 돼요.</b> 지금 보이는 건 사전만으로 단 제안이에요. 내 API 키(DeepSeek 등)를 연결하면 LLM이 문맥을 보고 달고 사전으로 검사해요. 이때 띄어 쓴 본문이 고른 회사로 보내져요.</span><button type="button" class="pri" data-a="set">LLM 연결하기</button>`;
-  el.querySelectorAll('[data-a="set"]').forEach(b=>b.onclick=openLLM);
-  el.querySelectorAll('[data-a="run"]').forEach(b=>b.onclick=()=>llmRun()); }
+function renderTip(){ const el=$('llmTip'); if (!el) return;
+  if (llmReady() || LLMSP){ el.hidden=true; return; } el.hidden=false;
+  el.innerHTML=`<span><b>한자 병기는 LLM으로 달 때 더 잘 돼요.</b> 지금은 사전만으로 단 제안이에요.</span><button type="button" class="pri" data-a="set">LLM 연결하기</button>`;
+  el.querySelectorAll('[data-a="set"]').forEach(b=>b.onclick=openLLM); }
 function llmMsg(){ renderStrip(); $('llmMsg').textContent = !$('llmOn').checked ? '꺼져 있어요. 규칙으로만 알아들어요.' : !$('llmKey').value.trim() ? 'API 키를 넣어야 써요.' : `켜져 있어요. 규칙으로 못 알아들은 지시만 ${LLM_NAME[$('llmProv').value]}에게 물어요.`; }
 ['llmOn','llmKeep','llmKey','llmModel'].forEach(id=>$(id).addEventListener('change',llmSave));
 $('llmKey').addEventListener('input',renderStrip);

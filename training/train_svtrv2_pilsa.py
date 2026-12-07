@@ -30,7 +30,7 @@ if not os.path.exists(PD + '/lines.jsonl'):
     os.makedirs(PD, exist_ok=True); t0 = time.time()
     with zipfile.ZipFile(ROOT + '/3_AI허브_원본/aihub_pilsa/aihub_pilsa_lines_all.zip') as z: z.extractall(PD)
     print('필사본 전체 풀기', int(time.time() - t0), '초', flush=True)
-fixt = lambda s: nfc(nfd(s).replace('ᅌ', 'ᄋ'))      # 옛이응 → 이응
+fixt = lambda s: nfc(nfd(s).replace('ᅌ', 'ᄋ')).replace('격자', '')   # '격자': 장서각 전사문의 높임 빈칸 표시가 글자로 남은 것(원문+정답 작품 행)      # 옛이응 → 이응
 HOLD = re.compile(r'유이양문록|명행정의록8_|경주최씨댁한글편지')
 ALL, drop_ch = [], 0
 for l in open(PD + '/lines.jsonl', encoding='utf-8'):

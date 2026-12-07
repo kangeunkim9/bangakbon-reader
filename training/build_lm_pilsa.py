@@ -15,7 +15,7 @@ t0 = time.time()
 
 site = json.loads(gzip.decompress(requests.get(RAWG + 'web/lm7.gz.wasm', timeout=120).content))
 V0 = set(site['ctx'][''][2].keys())          # 사이트 언어 모델과 같은 자모 목록
-fixt = lambda s: nfc(nfd(s).replace('ᅌ', 'ᄋ'))
+fixt = lambda s: nfc(nfd(s).replace('ᅌ', 'ᄋ')).replace('격자', '')   # '격자': 장서각 전사문의 높임 빈칸 표시가 글자로 남은 것(원문+정답 작품 행)
 
 # 검증 작품 이름(학습 코드 train_svtrv2_pilsa.py와 같은 규칙)
 def val_works():

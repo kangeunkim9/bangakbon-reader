@@ -1312,6 +1312,9 @@ async function prepNotes(g, seg, eng, useLM, ab){
   }
   return gw || g;
 }
+// 필사본 판독기가 높임 빈칸을 '격자'로 읽는 것을 지운다. 학습 정답(장서각 전사문)에 빈칸 표시 [격자1]이 '격자'라는 글자로 남아 배운 것.
+// 학습 자료에서 뺀 새 모델로 바꾸면 이 줄은 없애도 된다(12월 8일)
+const dropGyeokja=t=>t.replace(/격자/g,'');
 async function noteRead(g,eng,useLM,ab,a,c,t,b){
   const p=KP.prepLine(g,a,c,t,b); const {y,T,C}=await eng.run(p.data,p.shape); const lp=KP.logSoftmax(y,T,C);
   let sm=0,nn=0; for (let t2=0;t2<T;t2++){ let m=-Infinity,kk=0; for (let c2=0;c2<C;c2++) if (lp[t2*C+c2]>m){ m=lp[t2*C+c2]; kk=c2; } if (kk){ sm+=Math.exp(m); nn++; } }
@@ -1413,6 +1416,7 @@ async function run(only, opt){ if (typeof only!=='number') only=0; opt=opt||{}; 
           let conf=nn?sm/nn:0;
           let keep = keepLP && useLM;
           if (seg.rows && state.runKind==='pilsa'){ const r=await readNotes(g,seg,k,eng,useLM,ab); if (r){ text=r.text; conf=r.conf; keep=false; } }
+          if (state.runKind==='pilsa') text=dropGyeokja(text);
           let low=null; try { low=lowSpans(lp,T,C,eng.cs,text); } catch(e){}
           res[k]={text, conf, low, lp: keep ? {lp,T,C} : null}; got++;
           const per = median(lineMs)/1000, remainPages = Math.max(0,(state.total||1)-done-1);
@@ -2502,7 +2506,7 @@ function adaptPage(P){
   if (eng && eng.LM && state.useLM && P.lines.some(L=>L._lp)){
     const LMx=bookLM(eng,[P]);
     if (LMx){ lam=LMx.lam; const ab=(CFG.lmAB||{})[state.runKind]||[];
-      for (const L of P.lines){ if (!L._lp || L.removed) continue; const {lp,T,C}=L._lp; const t=KP.beam(lp,T,C,eng.cs,LMx,...ab); if (t!==L.orig){ L.text=L.orig=t; redo++; try { const lw=lowSpans(lp,T,C,eng.cs,t); L.lowAt=lw; L.lowOf=t; } catch(e){} } } }
+      for (const L of P.lines){ if (!L._lp || L.removed) continue; const {lp,T,C}=L._lp; let t=KP.beam(lp,T,C,eng.cs,LMx,...ab); if (state.runKind==='pilsa') t=dropGyeokja(t); if (t!==L.orig){ L.text=L.orig=t; redo++; try { const lw=lowSpans(lp,T,C,eng.cs,t); L.lowAt=lw; L.lowOf=t; } catch(e){} } } }
   }
   drop();
   const memo=applyMemo(P, memoRules([P]));

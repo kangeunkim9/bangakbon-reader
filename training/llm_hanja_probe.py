@@ -59,6 +59,8 @@ def cut(meta, n=LH_CH):
 random.seed(3)
 pool = [ch for r, m in zip(TR, TRM) if '유이양문록' in unicodedata.normalize('NFC', r.get('w', '')) for ch in cut(m, 350)]
 pool = [ch for ch in pool if sum(1 for x in ch if x[1] and x[2] == 1) >= 4]
+if len(pool) < 2:   # 시험 권과 같은 책이 학습 자료에 없으면(책째로 시험에 뺀 경우) 다른 국문장편에서 고른다
+    pool = [ch for m in TRM for ch in cut(m, 350) if sum(1 for x in ch if x[1] and x[2] == 1) >= 6]
 SHOTS = random.sample(pool, 2) if len(pool) >= 2 else []
 print('병기 예', len(SHOTS), '개', flush=True)
 
@@ -188,7 +190,7 @@ def dict_ok(meta, out):
 stamp = datetime.datetime.now().strftime('%Y-%m-%d_%H%M'); RES = {'날짜': stamp, '시험': '유이양문록 권11', '조각': len(TEST),
     '사전방식(사이트)': {"정답병기": 2440, "자동_맞음": 1154, "자동_틀림": 97, "후보_안에_정답": 343, "후보_밖": 62, "못잡음": 784, "자동병기_전체": 1510, "정답에_없는_자리에_자동병기": 190}}
 for nm, fn in MODELS:
-    CF = f'{LOGD}/llm_hanja_cache_{nm}.json'; cache = json.load(open(CF)) if os.path.exists(CF) else {}
+    CF = f'{LOGD}/llm_hanja_cache_{nm}_shot{len(SHOTS)}.json'; cache = json.load(open(CF)) if os.path.exists(CF) else {}
     todo = [i for i, ch in enumerate(TEST) if ''.join(x[0] for x in ch) not in cache]
     print(f'\n[{nm}] 물을 조각 {len(todo)} / {len(TEST)}', flush=True); t0 = time.time()
     def ask(i):

@@ -1705,14 +1705,17 @@ function placeOldk(){ const k=$('oldk'), sp=$('spPanel');
   else if (k.parentNode!==$('textPanel')) $('textPanel').insertBefore(k, $('kbd')); }
 new MutationObserver(placeOldk).observe($('spPanel'), {attributes:true, attributeFilter:['hidden']});
 
-// 면 넘기기 단축키: Ctrl+← 앞 면. 뒤 면 단축키(Ctrl+→)는 '다음 면으로'(확인·학습용 보내기)와 헷갈려 뺐다(12월 8일)
+// 면 넘기기 단축키: Ctrl+← 앞 면, Ctrl+→ 뒤 면. 한 면씩 읽기에서 마지막 면이면 '이 면 다 고쳤어요, 다음 면으로'와 같다
+// (화면 안내에는 Ctrl+← 만 적는다. 저장소 주인 요청, 12월 8일)
 window.addEventListener('keydown', e=>{
-  if (!e.ctrlKey || e.metaKey || e.shiftKey || e.key!=='ArrowLeft') return;
+  if (!e.ctrlKey || e.metaKey || e.shiftKey || (e.key!=='ArrowLeft' && e.key!=='ArrowRight')) return;
   if (!state.pages.length || document.querySelector('.splitdlg')) return;
   e.preventDefault(); e.stopPropagation();
   const real=state.pages.map((P,i)=>[P,i]).filter(([P])=>!P.sample).map(([,i])=>i); if (!real.length) return;
   const at=real.indexOf(state.cur);
-  if (at>0){ state.cur=real[at-1]; renderPages(); renderCurrent(); setMsg(`${plab(state.pages[state.cur])}로 왔어요`); }
+  if (e.key==='ArrowLeft'){ if (at>0){ state.cur=real[at-1]; renderPages(); renderCurrent(); setMsg(`${plab(state.pages[state.cur])}로 왔어요`); } return; }
+  if (at>=0 && at<real.length-1){ state.cur=real[at+1]; renderPages(); renderCurrent(); setMsg(`${plab(state.pages[state.cur])}로 왔어요`); return; }
+  const nb=$('stepNext'); if (!$('stepbar').hidden && nb && !nb.disabled) nb.click();
 }, true);
 let SPACER=null;
 async function loadSpacer(){

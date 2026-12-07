@@ -1,6 +1,7 @@
 # LLM에게 처음부터 한자 병기를 시키면 사전 방식보다 나은지 재기(Colab, GPU 필요 없음)
 # 쓰는 법(셀):
 #   LH_N=0; exec(requests.get(RAW + 'training/llm_hanja_probe.py').text)     # 0이면 시험 면 전부, 숫자면 그만큼 조각만(빨리 보기)
+#   LH_HOLD='auto'(또는 ['작품', ...]): 유이양문록 대신 학습 자료의 다른 작품을 사전·예에서 빼고 그 작품으로 잰다
 # 키: Colab 보안 비밀에 DEEPSEEK_KEY(필수), ANTHROPIC_KEY(있으면 Claude도 함께 잼). 코드·저장소에 키를 넣지 않는다.
 # 시험: 드라이브 4_말뭉치_비공개/byt5_hanja/hanja_test.jsonl.gz(유이양문록 권11, 학습·사전에 안 씀). ByT5·사전 방식과 같은 면, 같은 채점.
 # 하는 일
@@ -20,6 +21,20 @@ exec(_s[_s.index('# ── 음절 나누기'):_s.index('\ndef decide_comb')], gl
 
 def load(fn): return [json.loads(l) for l in gzip.open(fn, 'rt', encoding='utf-8')]
 TR, TE = load(DATA + '/hanja_train.jsonl.gz'), load(DATA + '/hanja_test.jsonl.gz')
+# 다른 작품으로 재기: LH_HOLD=['작품이름', ...] 또는 'auto'(병기가 많은 작품 가운데 둘을 고름).
+#   고른 작품은 학습 자료(사전·병기 예)에서 통째로 빼고, 작품마다 앞에서부터 LH_HN조각(700자쯤)만 시험으로 쓴다.
+LH_HOLD = globals().get('LH_HOLD'); LH_HN = globals().get('LH_HN', 30)
+wn = lambda r: unicodedata.normalize('NFC', r.get('w', ''))
+if LH_HOLD:
+    ny = collections.Counter(); ns = collections.Counter()
+    for r in TR: ny[wn(r)] += len(r['y']); ns[wn(r)] += len(r['t'])
+    print('학습 자료 작품(병기 수·글자 수, 많은 것부터):', [(w, ny[w], ns[w]) for w, _ in ny.most_common(25)], flush=True)
+    if LH_HOLD == 'auto':
+        big = [w for w, n in ny.most_common() if n / max(1, ns[w]) > 0.02 and ns[w] > 60000]
+        LH_HOLD = big[1:3] if len(big) >= 3 else big[:2]   # 가장 큰 작품은 사전에 남겨 둔다
+    HOLD = [w for w in ny if any(h in w for h in LH_HOLD)]
+    TE = [r for r in TR if wn(r) in HOLD]; TR = [r for r in TR if wn(r) not in HOLD]
+    print('시험으로 뺀 작품:', HOLD, flush=True)
 print('시험 묶음', len(TE), '학습 묶음', len(TR), flush=True)
 
 def metas(rows):
@@ -104,8 +119,13 @@ MODELS = [(nm, fn) for nm, fn in (('deepseek', call_deepseek), ('claude', call_c
 print('잴 모델', [m for m, _ in MODELS], flush=True)
 if not MODELS: raise SystemExit('Colab 보안 비밀에 DEEPSEEK_KEY(또는 ANTHROPIC_KEY)를 넣고 이 노트북에 접근을 허용해 주세요.')
 
-TEST = [ch for m in metas(TE) for ch in cut(m)]
-if LH_N: TEST = TEST[:LH_N]
+if LH_HOLD:
+    TEST, TWORK = [], []
+    for w in HOLD:
+        chs = [ch for r, m in zip(TE, metas(TE)) if wn(r) == w for ch in cut(m)][:LH_HN]; TEST += chs; TWORK += [w] * len(chs)
+else:
+    TEST = [ch for m in metas(TE) for ch in cut(m)]; TWORK = ['유이양문록 권11'] * len(TEST)
+if LH_N: TEST, TWORK = TEST[:LH_N], TWORK[:LH_N]
 print('시험 조각', len(TEST), '글자', sum(len(c) for c in TEST), flush=True)
 
 PAR = re.compile(r'\(([^()]*)\)')
@@ -187,8 +207,12 @@ def dict_ok(meta, out):
         else: k += 1
     return ok
 
-stamp = datetime.datetime.now().strftime('%Y-%m-%d_%H%M'); RES = {'날짜': stamp, '시험': '유이양문록 권11', '조각': len(TEST),
-    '사전방식(사이트)': {"정답병기": 2440, "자동_맞음": 1154, "자동_틀림": 97, "후보_안에_정답": 343, "후보_밖": 62, "못잡음": 784, "자동병기_전체": 1510, "정답에_없는_자리에_자동병기": 190}}
+stamp = datetime.datetime.now().strftime('%Y-%m-%d_%H%M'); RES = {'날짜': stamp, '시험': sorted(set(TWORK)), '조각': len(TEST)}
+if LH_HOLD:   # 뺀 작품이 없는 사전으로 사전 방식도 같은 조각에서 채점
+    RES['사전방식(사이트)'] = dict(score_st([decide_dict(ch, D) for ch in TEST])[0])
+    for w in HOLD: RES['작품별 사전방식 ' + w] = dict(score_st([decide_dict(ch, D) for ch, x in zip(TEST, TWORK) if x == w])[0])
+else:
+    RES['사전방식(사이트)'] = {"정답병기": 2440, "자동_맞음": 1154, "자동_틀림": 97, "후보_안에_정답": 343, "후보_밖": 62, "못잡음": 784, "자동병기_전체": 1510, "정답에_없는_자리에_자동병기": 190}
 for nm, fn in MODELS:
     CF = f'{LOGD}/llm_hanja_cache_{nm}_shot{len(SHOTS)}.json'; cache = json.load(open(CF)) if os.path.exists(CF) else {}
     todo = [i for i, ch in enumerate(TEST) if ''.join(x[0] for x in ch) not in cache]
@@ -219,18 +243,31 @@ for nm, fn in MODELS:
         st_llm.append([(c, h, f, sk, 'auto' if out[k] else 'none', out[k], [out[k]] if out[k] else []) for k, (c, h, f, sk) in enumerate(ch)])
         st_chk.append([(c, h, f, sk, ('auto' if ok[k] else 'cand') if out[k] else 'none', out[k] if ok[k] else None, [out[k]] if out[k] else []) for k, (c, h, f, sk) in enumerate(ch)])
     R1, ex1, w1, m1 = score_st(st_llm); R2, *_ = score_st(st_chk)
+    if LH_HOLD:
+        for w in HOLD:
+            RES['작품별 ' + nm + ' ' + w] = {'LLM만': dict(score_st([a for a, x in zip(st_llm, TWORK) if x == w])[0]),
+                                           'LLM+사전 검사': dict(score_st([a for a, x in zip(st_chk, TWORK) if x == w])[0])}
     RES[nm] = {'원문을 바꿔서 버린 조각': bad, 'LLM만': dict(R1), 'LLM+사전 검사': dict(R2),
                '헛병기 예': random.sample(ex1, min(40, len(ex1))), '틀린 한자 예': w1[:40], '못잡음 많은 것': m1.most_common(30)}
     print(f'[{nm}] 버린 조각 {bad}', flush=True)
 
 keys = ['정답병기', '자동_맞음', '자동_틀림', '후보_안에_정답', '후보_밖', '못잡음', '자동병기_전체', '정답에_없는_자리에_자동병기']
 cols = [('사전(사이트)', RES['사전방식(사이트)'])] + [(f'{nm} 단독', RES[nm]['LLM만']) for nm, _ in MODELS] + [(f'{nm}+사전', RES[nm]['LLM+사전 검사']) for nm, _ in MODELS]
-print('\n[유이양문록 권11 한자 병기] ' + ('(일부 조각만)' if LH_N else ''))
+print('\n[' + ', '.join(sorted(set(TWORK))) + ' 한자 병기] ' + ('(일부 조각만)' if LH_N else ''))
 print(f"{'':24}" + ''.join(f'{c:>14}' for c, _ in cols))
 for k in keys: print(f'{k:24}' + ''.join(f'{r.get(k, 0):>14}' for _, r in cols))
 for c, r in cols:
     a = r.get('자동_맞음', 0); w = r.get('자동_틀림', 0) + r.get('정답에_없는_자리에_자동병기', 0); g = r.get('정답병기', 1)
     print(f'  {c}: 정답 병기 가운데 자동으로 맞게 단 몫 {100 * a / g:.1f}%, 자동으로 단 것 가운데 틀리거나 헛단 몫 {100 * w / max(1, r.get("자동병기_전체", 0)):.1f}%')
+def line(r):
+    a = r.get('자동_맞음', 0); w = r.get('자동_틀림', 0) + r.get('정답에_없는_자리에_자동병기', 0)
+    return f"맞게 {100 * a / max(1, r.get('정답병기', 0)):.1f}% / 틀리거나 헛단 {100 * w / max(1, r.get('자동병기_전체', 0)):.1f}% (정답 {r.get('정답병기', 0)})"
+if LH_HOLD:
+    print('\n[작품별]')
+    for w in HOLD:
+        print(f'  {w}\n    사전: ' + line(RES['작품별 사전방식 ' + w]))
+        for nm, _ in MODELS:
+            print(f'    {nm} 단독: ' + line(RES['작품별 ' + nm + ' ' + w]['LLM만']) + f'\n    {nm}+사전: ' + line(RES['작품별 ' + nm + ' ' + w]['LLM+사전 검사']))
 for nm, _ in MODELS:
     print(f'\n[{nm}] 헛병기 예:', ', '.join(RES[nm]['헛병기 예'][:25])); print(f'[{nm}] 틀린 한자 예:', ', '.join(RES[nm]['틀린 한자 예'][:25]))
 os.makedirs(LOGD, exist_ok=True); fn = f'{LOGD}/llm_hanja_{stamp}.json'

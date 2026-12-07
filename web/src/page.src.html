@@ -75,6 +75,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .recent{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:.88rem}
 .recent[hidden]{display:none}
 #saveInfo{color:var(--muted)}
+#bookPick{max-width:16em}
+.teach .bookrow{display:inline-flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
 #saveInfo.bad{color:var(--warn);font-weight:600}
 .recent .rlab{color:var(--muted)}
 .recent .ritem{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:100%}
@@ -282,9 +284,10 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     </div>
     <div class="go">
       <button class="primary" id="randomPage" type="button">고칠 면 하나 받기</button>
-      <button id="randomBook" type="button" title="한 작품(책 한 권)의 PDF를 통째로 받아 한 면씩 이어서 고칩니다. 고친 내용은 이 브라우저에 저장돼서 나중에 이어서 할 수 있어요">고칠 작품 하나 받기</button>
       <label class="rkind"><span class="vh">받을 판본</span><select id="randomKind" title="어떤 판본의 면을 받을지 고릅니다">
         <option value="any">판본 아무거나</option><option value="bang">경판본(안성판 포함)</option><option value="wan">완판본</option><option value="pilsa">필사본</option></select></label>
+      <span class="bookrow"><label class="rkind"><span class="vh">받을 작품</span><select id="bookPick" title="고칠 작품 하나 받기로 받을 작품을 고릅니다"><option value="">작품 아무거나</option></select></label>
+      <button id="randomBook" type="button" title="한 작품(책 한 권)의 PDF를 통째로 받아 한 면씩 이어서 고칩니다. 고친 내용은 이 브라우저에 저장돼서 나중에 이어서 할 수 있어요">고칠 작품 하나 받기</button></span>
       <a class="btn" id="contribLink" href="contributors.html" target="_blank" rel="noopener">함께 고친 사람들</a>
       <span class="count" id="teachCount"></span>
     </div>
@@ -2279,7 +2282,20 @@ async function openCommonsBook(title,name){
   } catch(e){ setMsg('작품을 가져오지 못했습니다. 잠시 뒤 다시 눌러 주세요.', true); }
   finally { btn.disabled=false; $('randomPage').disabled=false; }
 }
-$('randomBook').onclick=async()=>{ if (state.running) return; if (!COUNTS) await loadCounts(); const [t,n]=pickTarget($('randomKind').value); await openCommonsBook(t,n); };
+// 작품 고르기 목록: 판본별로 묶고 가나다순. 고르지 않으면 위의 판본 선택에 맞춰 아무 작품이나
+(()=>{ const sel=$('bookPick'), all=[...EXAMPLES, ...PILSA], grp={k:'경판본', an:'안성판', w:'완판본', '':'방각본(판본 미상)', pilsa:'필사본'};
+  for (const g of ['k','an','w','','pilsa']){
+    const xs=all.filter(e=>e[2]===g).sort((a,b)=>a[1].localeCompare(b[1],'ko',{numeric:true})); if (!xs.length) continue;
+    const og=document.createElement('optgroup'); og.label=grp[g];
+    for (const [t,n] of xs){ const o=document.createElement('option'); o.value=t; o.textContent=n; og.appendChild(o); }
+    sel.appendChild(og);
+  }
+  try { const v=localStorage.getItem('bookPick'); if (v && all.some(e=>e[0]===v)) sel.value=v; } catch(e){}
+  sel.onchange=()=>{ try { localStorage.setItem('bookPick', sel.value); } catch(e){} };
+})();
+$('randomBook').onclick=async()=>{ if (state.running) return; if (!COUNTS) await loadCounts();
+  const v=$('bookPick').value, e=v && [...EXAMPLES, ...PILSA].find(x=>x[0]===v);
+  const [t,n]= e ? [e[0],e[1]] : pickTarget($('randomKind').value); await openCommonsBook(t,n); };
 if (CFG.github && CFG.inbox) loadCounts();
 if (CFG.github && CFG.inbox) $('teach').hidden=false;
 // 주소로 특정 면 열기: ?f=File:...pdf&p=쪽&n=이름

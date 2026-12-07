@@ -2042,9 +2042,13 @@ function renderTrain(){
   bar.hidden=!ok;
   if (ok){
     const d=sentDoc(P), n=P.lines.filter(lchg).length;
+    // 책을 한 면씩 넘기며 고칠 때는 '이 면 다 고쳤어요, 다음 면으로'가 보내기까지 하므로 보내기 단추는 한 면만 받았을 때만 보인다
+    const step=!!state.step;
+    $('sendTrain').hidden = step;
     $('sendTrain').textContent = d ? '고친 내용으로 다시 보내기' : '검수 끝, 학습용으로 보내기';
-    $('trainHint').innerHTML = d ? `<span class="done">학습용으로 보냈습니다</span> (${new Date(d.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}, 고친 행 ${d.lines.filter(lchg).length}개). 더 고쳤다면 다시 보내 주세요.`
-      : `모든 행을 확인한 뒤 보내 주세요. <b>고치지 않은 행도 맞는 것으로 학습</b>합니다. 읽을 수 없는 글자는 □, 반복 부호는 〃로 적어 주세요.${n?` 지금 고친 행 ${n}개.`:''}`;
+    const sentAt = d ? `<span class="done">학습용으로 보냈습니다</span> (${new Date(d.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}, 고친 행 ${d.lines.filter(lchg).length}개). ` : '';
+    $('trainHint').innerHTML = d ? sentAt + (step ? '더 고쳤다면 다음 면으로 넘어갈 때 다시 보내요.' : '더 고쳤다면 다시 보내 주세요.')
+      : `${step ? '모든 행을 확인한 뒤 다음 면으로 넘겨 주세요. 넘어갈 때 학습용으로 보내요.' : '모든 행을 확인한 뒤 보내 주세요.'} <b>고치지 않은 행도 맞는 것으로 학습</b>합니다. 읽을 수 없는 글자는 □, 반복 부호는 〃로 적어 주세요.${n?` 지금 고친 행 ${n}개.`:''}`;
   }
   renderStep();
   if (DB || CFG.inbox){ let pages=0, lines=0; for (const d of SENT.values()){ pages++; lines+=(d.lines||[]).length; } $('trainCount').textContent = pages ? `${DB?'학습용으로 모은 면':'이번에 보낸 면'} ${pages}면, 행 ${lines}개` : ''; }

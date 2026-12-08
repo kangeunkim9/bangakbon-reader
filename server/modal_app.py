@@ -20,10 +20,12 @@ MAX_LINES, MAX_W = 80, 1280
 GPU = os.environ.get('BK_GPU', 'T4')   # 'cpu'로 올리면 그래픽 카드 없이 CPU 4개로 읽는다(Modal에 결제 수단을 넣기 전에도 됨)
 
 parts = ' '.join(f'{REPO_RAW}model_vsvtr{MODEL_TAG}_{i}.wasm' for i in range(N_PARTS))
-image = (modal.Image.from_registry('nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04', add_python='3.11')
-         .apt_install('curl')
-         .pip_install('onnxruntime-gpu==1.20.2', 'numpy<2', 'fastapi[standard]==0.115.6')
-         .env({'BK_GPU': GPU})   # 서버 안에서도 같은 설정을 보게
+if GPU == 'cpu':   # CPU만 쓸 때는 가벼운 바탕과 CPU용 onnxruntime(그래픽 카드용 판은 그래픽 카드 없는 곳에서 죽는다)
+    base = modal.Image.debian_slim(python_version='3.11').apt_install('curl').pip_install('onnxruntime==1.20.1', 'numpy<2', 'fastapi[standard]==0.115.6')
+else:
+    base = (modal.Image.from_registry('nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04', add_python='3.11')
+            .apt_install('curl').pip_install('onnxruntime-gpu==1.20.2', 'numpy<2', 'fastapi[standard]==0.115.6'))
+image = (base.env({'BK_GPU': GPU})   # 서버 안에서도 같은 설정을 보게
          .run_commands(f'mkdir -p /model && cd /model && for u in {parts}; do curl -sfL "$u" >> svtr.onnx; done && ls -la /model'))
 
 app = modal.App('bangakbon-reader', image=image)
@@ -36,9 +38,9 @@ class Reader:
     def load(self):
         import onnxruntime as ort, numpy as np
         self.np = np
-        self.sess = ort.InferenceSession('/model/svtr.onnx', providers=['CUDAExecutionProvider', 'CPUExecutionProvider'])
+        self.sess = ort.InferenceSession('/model/svtr.onnx', providers=(['CPUExecutionProvider'] if GPU == 'cpu' else ['CUDAExecutionProvider', 'CPUExecutionProvider']))
         self.ep = self.sess.get_providers()[0]
-        x = np.ones((1, 3, 48, 640), np.float32); self.sess.run(None, {'x': x})   # 첫 실행 준비(GPU 데우기)
+        x = np.ones((1, 3, 48, 640), np.float32); self.sess.run(None, {'x': x})   # 첫 실행 준비(데우기)
 
     @modal.asgi_app()
     def web(self):

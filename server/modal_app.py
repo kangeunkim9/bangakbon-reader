@@ -50,7 +50,7 @@ class Reader:
         from fastapi.middleware.gzip import GZipMiddleware
         np = self.np
         api = FastAPI()
-        api.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=['POST', 'GET'], allow_headers=['content-type'])
+        api.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=['POST', 'GET'], allow_headers=['content-type', 'x-body-gzip'])
         api.add_middleware(GZipMiddleware, minimum_size=1000)
 
         @api.get('/')
@@ -63,7 +63,10 @@ class Reader:
             # 돌려주는 꼴: {"model":"p7","out":[{"T":..,"C":..,"y":"base64(float16 T×C)"}...],"ms":..}
             origin = req.headers.get('origin', '')
             if origin and origin not in ORIGINS: raise HTTPException(403, 'origin')
-            j = await req.json()
+            raw = await req.body()
+            if req.headers.get('x-body-gzip') == '1':   # 브라우저가 줄여 보낸 것(행 그림은 흰 바탕이 많아 많이 줄어든다)
+                import gzip; raw = gzip.decompress(raw)
+            import json as _json; j = _json.loads(raw)
             if j.get('model') != MODEL_TAG: raise HTTPException(409, f'server model is {MODEL_TAG}')
             lines = j.get('lines') or []
             if not lines or len(lines) > MAX_LINES: raise HTTPException(400, 'lines')
@@ -76,6 +79,8 @@ class Reader:
                 x = a.reshape(48, w).astype(np.float32) / 127.5 - 1.0   # 브라우저 engine.js toInput과 같은 값(-1~1, 바탕 +1)
                 x = np.broadcast_to(x, (1, 3, 48, w)).copy()
                 y = self.sess.run(None, {'x': x})[0][0]                  # 한 줄씩 읽는다(여러 줄을 덧대어 한꺼번에 읽으면 결과가 조금 달라진다)
+                y = y - y.max(1, keepdims=True); y = y - np.log(np.exp(y).sum(1, keepdims=True))   # 로그 확률로 바꾸고
+                y = np.maximum(y, -16.0)                                   # 아주 낮은 값은 한 값으로 모아 돌려받는 양을 줄인다(판독 결과에는 영향 없음)
                 out.append({'T': int(y.shape[0]), 'C': int(y.shape[1]), 'y': base64.b64encode(y.astype(np.float16).tobytes()).decode()})
             return {'model': MODEL_TAG, 'out': out, 'ms': round((time.time() - t0) * 1000)}
 

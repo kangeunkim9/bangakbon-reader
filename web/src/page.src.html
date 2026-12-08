@@ -292,7 +292,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 .hjrow small{color:var(--muted);font-size:.8rem;flex-basis:100%}
 .hjrow .hjlab{font-size:.88rem;font-weight:600}
 .stepbar .hjrow{justify-content:flex-end}
-.foot>.hjrow{flex-basis:auto;margin-left:auto;border-top:0;padding-top:0;justify-content:flex-end} .foot>.hjrow small{text-align:right}   /* 저장 단추 줄 오른쪽 끝 */
+.foot>.hjrow{flex-basis:auto;max-width:min(470px,100%);margin-left:auto;border-top:0;padding-top:0;justify-content:flex-end} .foot>.hjrow small{text-align:right}   /* 저장 단추 줄 오른쪽 끝 */
 .foot>.br{flex-basis:100%;height:0}
 .stepbar .hjrow small{display:none}
 .stepbar .hjrow .seg label{padding:4px 10px}
@@ -314,7 +314,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
   <header class="head">
     <h1>한글 고소설 자동 판독기</h1>
     <button class="reportbtn" id="reportOpen" type="button" aria-expanded="false">문제 알리기</button>
-    <p class="by">만든 사람들: 성균관대학교 국어국문학과 고전소설 연구실(김강은, 류선희, 이신영)</p>
+    <p class="by">성균관대학교 국어국문학과 고전소설 연구실</p>
   </header>
 
   <section class="report" id="reportPanel" hidden aria-label="문제 알리기">
@@ -1962,7 +1962,7 @@ async function spAuto(P, again){
 }
 // 한자 자동 병기: 띄어쓴 글을 브라우저 저장소에 두고 새 창(hanja.html)에서 연다. 판독 화면(PDF·면 사진)은 그대로 둔다
 // 넘길 면 고르기: 한 면씩 읽을 때는 '이 면만·확인한 면', 한꺼번에 읽을 때는 '작품 전체'도 둔다
-const hjOK=P=>!P.sample && P.status!=='empty' && !(P.status==='nomatch' && !P.reveal);
+const hjOK=P=>P.status!=='empty' && !(P.status==='nomatch' && !P.reveal);
 function hjPages(P, scope){
   if (scope==='cur') return [P];
   if (scope==='all') return state.pages.filter(hjOK);
@@ -2137,10 +2137,10 @@ function stepAll(){
 }
 function renderHjFoot(){
   const box=$('hjFoot'), P=state.pages[state.cur];
-  if (!P || P.sample || !state.pages.some(hjOK)){ box.hidden=true; return; }
+  if (!P || !state.pages.some(hjOK)){ box.hidden=true; return; }   // 예시 면도 해 볼 수 있다
   // 아래 막대(이 면 다 고쳤어요)가 있으면 그 밑에, 없으면(면 사진 한 장 등) 맨 아래 단추 줄에 둔다
   const host = (state.step && !P.sample) ? $('stepbar') : document.querySelector('section.foot');
-  if (box.parentNode!==host){ if (host.id==='stepbar') host.appendChild(box); else host.insertBefore(box, $('editInfo')); }
+  if (box.parentNode!==host){ if (host.id==='stepbar') host.appendChild(box); else host.insertBefore(box, host.querySelector('.br')||$('editInfo')); }
   box.hidden=false; hjScopeUI(box, P);
   box.querySelector('.hjGo').title = box.querySelector('.hjNote').textContent;
 }
@@ -2688,10 +2688,9 @@ $('randomBook').onclick=async()=>{ if (state.running) return; if (!COUNTS) await
   const [t,n]= e ? [e[0],e[1]] : pickTarget($('randomKind').value); await openCommonsBook(t,n); };
 if (CFG.github && CFG.inbox) loadCounts();
 if (CFG.github && CFG.inbox){ $('teach').hidden=false;
-  // 참여하기: 처음에는 한 줄로 접어 두고, 한 번 펼친 사람(또는 이름을 적어 둔 사람)에게는 펼쳐 둔다
+  // 참여하기: 늘 한 줄로 접어 두고, 누르면 펼친다
   const setT=o=>{ $('teachBody').hidden=!o; $('teachToggle').setAttribute('aria-expanded',o); $('teachToggle').textContent=o?'접기 ▴':'참여하기 ▾'; $('teach').classList.toggle('open',o); };
-  let o0=false; try { o0 = localStorage.getItem('bk-teach-open')==='1' || !!localStorage.getItem('trainBy'); } catch(e){}
-  setT(o0); $('teachToggle').onclick=()=>{ const o=$('teachBody').hidden; setT(o); try { localStorage.setItem('bk-teach-open', o?'1':'0'); } catch(e){} };
+  setT(false); $('teachToggle').onclick=()=>setT($('teachBody').hidden);   // 늘 접은 채로 시작
 }
 // 주소로 특정 면 열기: ?f=File:...pdf&p=쪽&n=이름
 (()=>{ if (!CFG.github) return; const q=new URLSearchParams(location.search), f=q.get('f'), pg=+q.get('p');

@@ -7,7 +7,7 @@ J = json.load(open(f'{H}/sample_out.json', encoding='utf-8'))
 INBOX = open(f'{H}/inbox_url.txt').read().strip() if os.path.exists(f'{H}/inbox_url.txt') else ''
 src = open(f'{H}/page.src.html', encoding='utf-8').read()
 eng = open(f'{H}/engine.js', encoding='utf-8').read()
-S = {'name':'됴웅전','title':'됴웅전(경판 30장본, 국립중앙도서관 소장) 5쪽','no':5,'W':1500,'H':1908,
+S = {'name':'뉴효공션ᄒᆡᆼ녹 권3','title':'뉴효공션ᄒᆡᆼ녹 권3(필사본, 국립중앙도서관 소장) 3쪽','no':3,'W':1500,'H':2377,
      't':J['t'],'bt':J['bt'],'cols':J['cols'],'lines':J.get('beam') or J['greedy'], 'sp':J.get('sp')}   # 언어 모델 보정을 켠 결과
 import hashlib, glob as _g
 # 사이트 파일마다 내용 표(앞 8자리)를 넣어, 판독기가 브라우저에 오래 둔 파일 가운데 바뀐 것만 새로 받게 한다

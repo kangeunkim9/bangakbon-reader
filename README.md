@@ -128,7 +128,7 @@ cd web/tests && node smoke.js        # 예시 면 판독 시험(통과/실패)
 ## 함께하기
 
 - **고친 면 보내기**: 판독기에서 고친 면을 학습용으로 보내 주시면 다음 모델 학습에 쓰입니다([사용법 7장](docs/사용법.md#7-판독기를-함께-가르치기)).
-- **문제 알리기**: 판독기 맨 아래 '문제 알리기'나 [이슈](https://github.com/kangeunkim9/bangakbon-reader/issues/new?template=problem.yml)로 알려 주세요.
+- **문제 알리기**: 판독기 오른쪽 위 '문제 알리기'로 보내 주세요(GitHub 계정 없이 됩니다). GitHub 계정이 있으면 [이슈](https://github.com/kangeunkim9/bangakbon-reader/issues/new?template=problem.yml)로 알려 주세요.
 - **코드 고치기**: 협업자로 등록된 분은 [AGENTS.md](AGENTS.md)의 확인 절차를 거쳐 main에 바로 올립니다. 그 밖의 분은 fork한 뒤 pull request를 보내 주세요.
 
 ## 자료와 권리

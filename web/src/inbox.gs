@@ -1,9 +1,10 @@
 // 한글 고소설 자동 판독기 학습 자료 받는 창구 (Google Apps Script 웹 앱)
 // 판독기에서 '학습용으로 보내기'를 누르면 면 사진(JPEG)과 고친 판독문(JSON)이
 // 내 드라이브 방각본_판독기/7_보내준_면/받은날짜 폴더에 쌓인다.
+// '문제 알리기'로 보낸 글은 방각본_판독기/6_문제_알림 폴더에 하나씩 쌓인다(GitHub 계정 없이 보낼 수 있게).
 // 배포: 배포 → 새 배포 → 웹 앱, 실행 사용자 '나', 액세스 '모든 사용자'
 
-var ROOT = '방각본_판독기', BOX = '7_보내준_면';
+var ROOT = '방각본_판독기', BOX = '7_보내준_면', REPORT = '6_문제_알림';
 var MAX_IMAGE = 15 * 1024 * 1024;   // 사진 한 장 15MB까지
 var MAX_PER_DAY = 1000;             // 하루에 받는 면 수 상한
 
@@ -51,10 +52,22 @@ function doGet() {
   return out_({ok: true, service: '한글 고소설 자동 판독기 학습 자료 창구', total: total, counts: c, contributors: list});
 }
 
+// 문제 알림: 글과 판독기가 붙인 환경 정보만 받는다(사진 없음)
+function report_(d) {
+  var text = String(d.text || '').slice(0, 4000).trim();
+  if (!text) return out_({ok: false, error: 'empty'});
+  var r = {text: text, env: String(d.env || '').slice(0, 2000), from: String(d.from || '').slice(0, 100), at: String(d.at || ''), receivedAt: new Date().toISOString()};
+  var dir = folder_(folder_(DriveApp.getRootFolder(), ROOT), REPORT);
+  var id = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd_HHmmss') + '_' + Utilities.getUuid().slice(0, 6);
+  dir.createFile(id + '.txt', '[문제 알림] ' + r.receivedAt + '\n\n' + r.text + '\n\n---\n' + r.env + '\n' + r.from, 'text/plain');
+  return out_({ok: true, id: id});
+}
+
 function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
     var d = JSON.parse(e.postData.contents);
+    if (d && d.type === 'report') return report_(d);
     if (!d || !d.image || !d.lines || !d.lines.length) return out_({ok: false, error: 'bad_request'});
     var bytes = Utilities.base64Decode(d.image);
     if (bytes.length > MAX_IMAGE) return out_({ok: false, error: 'too_large'});

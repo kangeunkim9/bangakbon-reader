@@ -9,7 +9,7 @@
 - 행 나누기·전처리·디코딩: `web/src/engine.js`. 행 나누기나 펼친 면 나누기를 바꾸면 Python 쪽도 똑같이 바꾼다(`web/src/seg.py`, `training/bulk_ocr.py`. 학습·대량 판독이 이쪽을 씀).
 - 옛한글 자판: `web/src/ime.js`
 - 판독 서버(Modal): `server/modal_app.py` (여기 고쳐도 자동 배포되지 않음. Colab에서 `server/try_server.py`로 다시 올려야 함. 판독 모델을 바꾸면 `MODEL_TAG`·`N_PARTS`를 맞춰 다시 올린다. 서버 모델 이름이 사이트와 다르면 판독기는 서버를 쓰지 않고 내 컴퓨터에서 읽는다)
-- 학습 자료 받는 창구(Google Apps Script): `web/src/inbox.gs` (여기 고쳐도 자동 배포되지 않음. 저장소 주인이 Apps Script에 다시 배포해야 함)
+- 학습 자료와 '문제 알리기'를 받는 창구(Google Apps Script): `web/src/inbox.gs`. 문제 알림은 드라이브 `6_문제_알림`에 쌓임 (여기 고쳐도 자동 배포되지 않음. 저장소 주인이 Apps Script에 다시 배포해야 함)
 - Colab 코드(`training/`). 폴더 안내는 `training/README.md`
   - `training/`: 지금 쓰는 코드
     - 판독 모델 학습: `train_svtrv2_pilsa.py` (기반 `train_svtrv2.py` → `train_v10.py` → `train_v7.py`, `aug_invert.py`를 불러 씀)

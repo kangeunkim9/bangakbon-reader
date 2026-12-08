@@ -321,7 +321,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     <h2>판독기 문제 알리기</h2>
     <p>버튼이 안 눌린다, 면이 안 열린다, 행이 이상하게 나뉜다처럼 <b>판독기 자체의 문제</b>를 적어 주세요. 판독문을 고친 것은 '학습용으로 보내기'로 보내 주시면 됩니다.</p>
     <textarea id="reportText" rows="3" maxlength="4000" placeholder="어떤 면에서, 무엇을 했을 때, 어떻게 되었는지 적어 주세요."></textarea>
-    <div class="reportrow"><button class="primary" id="reportSend" type="button">GitHub 이슈로 보내기</button><button id="reportClose" type="button">닫기</button><span class="trainnote">GitHub 쓰기 창이 열립니다. GitHub 계정이 필요합니다.</span></div>
+    <div class="reportrow"><button class="primary" id="reportSend" type="button">보내기</button><button id="reportClose" type="button">닫기</button><span class="trainnote" id="reportNote">계정 없이 보낼 수 있어요. 쓴 글과 브라우저·화면 크기·보던 자료가 연구실로 가요. GitHub 계정이 있으면 <a href="#" id="reportGH">GitHub 이슈로 보내기</a>도 돼요.</span></div>
   </section>
 
   <section class="teach" id="teach" hidden aria-label="판독기 함께 가르치기">
@@ -2847,7 +2847,21 @@ function reportIssue(){
   const title='[문제] '+t.split('\n')[0].slice(0,60);
   window.open(CFG.issues+'?'+new URLSearchParams({template:'problem.yml',title,what:t,env}).toString(),'_blank','noopener');
 }
-$('reportSend').onclick=reportIssue;
+// 계정 없이 보내기: 학습 자료 창구(Apps Script)로 글만 보낸다. 안 되면 GitHub 이슈로 보내 달라고 한다
+function reportEnv(){ const P=state.pages[state.cur];
+  return [`판독기: ${location.host||'연구팀용'} / ${runLabel()}`, `브라우저: ${navigator.userAgent}`, `화면: ${innerWidth}×${innerHeight}`, state.name?`보던 자료: ${state.name}${P?' '+P.no+'쪽':''}${state.commons?' (위키미디어 공용 '+state.commons+')':''}`:''].filter(Boolean).join('\n'); }
+async function reportSend(){
+  const t=$('reportText').value.trim(); if (!t){ $('reportText').focus(); return; }
+  const btn=$('reportSend'); btn.disabled=true;
+  try {
+    if (!CFG.inbox) throw 0;
+    const r=await fetch(CFG.inbox,{method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({type:'report', text:t.slice(0,4000), env:reportEnv(), from:location.host, at:new Date().toISOString()})});
+    const j=await r.json(); if (!j.ok) throw 0;
+    $('reportText').value=''; reportShow(false); gc('문제알리기'); setMsg('문제를 보냈어요. 알려 주셔서 고맙습니다.');
+  } catch(e){ $('reportNote').innerHTML='보내지 못했어요. 잠시 뒤 다시 누르거나, GitHub 계정이 있으면 <a href="#" id="reportGH">GitHub 이슈로 보내기</a>를 눌러 주세요.'; $('reportGH').onclick=ev=>{ ev.preventDefault(); reportIssue(); }; }
+  finally { btn.disabled=false; }
+}
+$('reportSend').onclick=reportSend; $('reportGH').onclick=ev=>{ ev.preventDefault(); reportIssue(); };
 function reportShow(on){ $('reportPanel').hidden=!on; $('reportOpen').setAttribute('aria-expanded',on); if (on){ $('reportPanel').scrollIntoView({block:'nearest'}); $('reportText').focus(); } }
 $('reportOpen').onclick=()=>reportShow($('reportPanel').hidden);
 $('reportClose').onclick=()=>reportShow(false);

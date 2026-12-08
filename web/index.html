@@ -355,7 +355,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     </label>
     <div class="opts">
       <span class="field kind">판본<span class="seg"><label><input type="radio" name="kind" value="bang" checked>경판본</label><label><input type="radio" name="kind" value="wan">완판본</label><label><input type="radio" name="kind" value="pilsa">필사본</label></span></span>
-      <span class="field where" id="whereField" hidden title="서버: 잘라 낸 행 그림만 판독 서버로 보내 읽고 바로 지워요. 엔진을 내려받지 않아 빨라요. 내 컴퓨터: 처음 한 번 엔진(약 90MB)을 받아 이 컴퓨터에서 읽어요. 그림이 밖으로 나가지 않아요">판독 위치<span class="seg"><label><input type="radio" name="where" value="server" checked>서버(빠름)</label><label><input type="radio" name="where" value="local">내 컴퓨터</label></span></span>
+      <span class="field where" id="whereField" hidden>판독 위치<span class="seg"><label title="판독할 행 그림만 판독 서버로 보내 읽어요(필사본은 행을 찾으려고 작게 줄인 흑백 면 그림도 보내요). 서버에는 저장하지 않아요. 판독 엔진을 내려받지 않아도 돼서 빨라요"><input type="radio" name="where" value="server" checked>서버</label><label title="처음 한 번 판독 엔진(약 90MB, 필사본은 행 찾기 모델 약 40MB 더)을 받아 이 컴퓨터에서 읽어요. 사진이 밖으로 나가지 않아요"><input type="radio" name="where" value="local">내 컴퓨터</label></span></span>
       <span class="field mode" title="한 면씩: 한 면을 읽고, 고친 뒤 '다음 면으로'를 누르면 다음 면으로 넘어가요. 다음 면은 뒤에서 미리 읽어 둬요">읽는 방식<span class="seg"><label><input type="radio" name="mode" value="step" checked>한 면씩</label><label><input type="radio" name="mode" value="all">한꺼번에</label></span></span>
       <label class="field">시작 쪽<input type="number" id="p0" min="1" value="1"></label>
       <label class="field">끝 쪽 (0 = 끝까지)<input type="number" id="p1" min="0" value="0"></label>
@@ -1138,7 +1138,7 @@ async function warmAssets(){
   try { if (navigator.connection && navigator.connection.saveData) return; } catch(e){}
   const K=kindCfg(), pil=state.kind==='pilsa';
   if (useServer()) pingServer();
-  const L=[...(useServer()?[]:K.model), K.charset, pil?CFG.lmPilsa:CFG.lm, CFG.spacer, CFG.spacerVocab, ...(pil?CFG.pilsa.layout:[])].filter(Boolean);
+  const L=[...(useServer()?[]:K.model), K.charset, pil?CFG.lmPilsa:CFG.lm, CFG.spacer, CFG.spacerVocab, ...(pil&&!useServer()?CFG.pilsa.layout:[])].filter(Boolean);
   for (const u of L){ if (warmed[u]) continue; warmed[u]=1; try { const r=await fetchCached(u); if (r.body && !r.bodyUsed) await r.arrayBuffer(); } catch(e){ warmed[u]=0; } }
 }
 async function fetchBytes(url, onBytes){
@@ -1202,7 +1202,8 @@ async function loadEngine(needLM){
   if (srv){ setMsg('판독 서버 깨우는 중… (오래 쉬었으면 처음 한 번 10~20초)'); srv = await pingServer(); if (!srv) console.warn('판독 서버에 닿지 않아 내 컴퓨터에서 읽습니다'); }
   const key = (srv?'server:':'')+K.model.join(',');
   state.eng = state.engs[key] || null;
-  if (state.eng && state.eng.broken){ state.eng.broken=false; state.eng.label='판독 서버'; }   // 지난번에 서버가 안 됐어도 이번에 다시 깨어 있으면 서버로
+  if (state.eng && state.eng.broken){ state.eng.broken=false; state.eng.label='판독 서버'; }
+  if (srv) state.layoutLocal=false;   // 지난번에 서버가 안 됐어도 이번에 다시 깨어 있으면 서버로
   if (!state.eng && srv){ const cs=(await (await fetchCached(K.charset)).json()).chars; state.eng = state.engs[key] = makeServerEngine(cs); }
   if (!state.eng) state.eng = state.engs[key] = await loadLocalEngine(K);
   // 필사본은 필사본 정답으로 만든 빈도표, 경판본·완판본은 방각본 빈도표를 쓴다. 한 번 받은 것은 다시 받지 않는다
@@ -1682,15 +1683,29 @@ async function loadLayout(){
   layoutSess=await ort.InferenceSession.create(buf,{executionProviders:['wasm']});
   return layoutSess;
 }
+// 서버로 읽을 때는 행 찾기도 서버에 맡긴다(40MB 모델을 받지 않아도 됨). 보내는 것은 800×800으로 줄인 흑백 그림뿐이고, 받은 상자는 아래와 똑같이 거른다
+async function layoutServer(gray, S){
+  const b=new Uint8Array(gray.length); b.set(gray); let s=''; for (let i=0;i<b.length;i+=0x8000) s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));
+  const body=JSON.stringify({model:'ndl', w:S, h:S, d:btoa(s)}); let raw=new Blob([body]).stream(), hdr={'content-type':'application/json'};
+  if (typeof CompressionStream!=='undefined'){ raw=raw.pipeThrough(new CompressionStream('gzip')); hdr['x-body-gzip']='1'; }
+  const r=await fetch(CFG.serverUrl+'/layout', {method:'POST', headers:hdr, body:await new Response(raw).blob()});
+  if (!r.ok) throw new Error('행 찾기 서버 응답 '+r.status);
+  const j=await r.json(); return {labels:{data:j.labels}, boxes:{data:j.boxes}, scores:{data:j.scores}};
+}
 async function layoutBoxes(g){
-  const s=await loadLayout(), m=Math.max(g.w,g.h), S=800;
+  const srv = useServer() && state.eng && state.eng.dev==='server' && !state.eng.broken && !state.layoutLocal;
+  const s = srv ? null : await loadLayout(), m=Math.max(g.w,g.h), S=800;
   const c1=document.createElement('canvas'); c1.width=g.w; c1.height=g.h; const x1=c1.getContext('2d'), id=x1.createImageData(g.w,g.h);
   for (let i=0;i<g.w*g.h;i++){ const v=g.d[i]; id.data[4*i]=id.data[4*i+1]=id.data[4*i+2]=v; id.data[4*i+3]=255; } x1.putImageData(id,0,0);
   const c2=document.createElement('canvas'); c2.width=S; c2.height=S; const x2=c2.getContext('2d');
   x2.fillStyle='#000'; x2.fillRect(0,0,S,S); x2.imageSmoothingQuality='high'; x2.drawImage(c1,0,0,g.w*S/m,g.h*S/m);
-  const px=x2.getImageData(0,0,S,S).data, f=new Float32Array(3*S*S), mean=[0.485,0.456,0.406], sd=[0.229,0.224,0.225];
-  for (let i=0;i<S*S;i++) for (let c=0;c<3;c++) f[c*S*S+i]=(px[4*i+c]/255-mean[c])/sd[c];
-  const out=await s.run({images:new ort.Tensor('float32',f,[1,3,S,S]), orig_target_sizes:new ort.Tensor('int64',BigInt64Array.from([800n,800n]),[1,2])});
+  const px=x2.getImageData(0,0,S,S).data;
+  let out=null;
+  if (srv){ try { const gray=new Uint8Array(S*S); for (let i=0;i<S*S;i++) gray[i]=px[4*i]; out=await layoutServer(gray, S); }   // 흑백이라 세 색 값이 같다
+    catch(e){ console.warn('서버 행 찾기 실패, 내 컴퓨터에서 찾습니다:', e); state.layoutLocal=true; } }
+  if (!out){ const f=new Float32Array(3*S*S), mean=[0.485,0.456,0.406], sd=[0.229,0.224,0.225];
+    for (let i=0;i<S*S;i++) for (let c=0;c<3;c++) f[c*S*S+i]=(px[4*i+c]/255-mean[c])/sd[c];
+    out=await (s||await loadLayout()).run({images:new ort.Tensor('float32',f,[1,3,S,S]), orig_target_sizes:new ort.Tensor('int64',BigInt64Array.from([800n,800n]),[1,2])}); }
   const L=out.labels.data, B=out.boxes.data, Sc=out.scores.data, k=m/S, res=[];
   for (let i=0;i<Sc.length;i++) if (Sc[i]>0.3 && Number(L[i])===2) res.push([B[4*i]*k,B[4*i+1]*k,B[4*i+2]*k,B[4*i+3]*k].map(Math.round));   // 2 = 본문 행(line_main)
   return res;

@@ -10,13 +10,14 @@
 # 올라가면 https://<계정>--bangakbon-reader-reader-web.modal.run 같은 주소가 나온다. 그 주소를 web/src/page.src.html의 CFG.serverUrl에 넣는다.
 #
 # 모델을 바꾸면(새로 학습해 사이트 조각 web/model_vsvtr<판>_*.wasm을 바꾼 뒤) MODEL_TAG와 N_PARTS를 맞추고 다시 deploy 한다.
-import modal
+import os, modal
 
 MODEL_TAG = 'p7'          # 사이트 판독 모델과 같아야 한다(page.src.html의 MSV)
 N_PARTS = 9
 REPO_RAW = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/web/'
 ORIGINS = ['https://kangeunkim9.github.io', 'http://localhost:8777', 'http://localhost:8000']
 MAX_LINES, MAX_W = 80, 1280
+GPU = os.environ.get('BK_GPU', 'T4')   # 'cpu'로 올리면 그래픽 카드 없이 CPU 4개로 읽는다(Modal에 결제 수단을 넣기 전에도 됨)
 
 parts = ' '.join(f'{REPO_RAW}model_vsvtr{MODEL_TAG}_{i}.wasm' for i in range(N_PARTS))
 image = (modal.Image.from_registry('nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04', add_python='3.11')
@@ -27,7 +28,7 @@ image = (modal.Image.from_registry('nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
 app = modal.App('bangakbon-reader', image=image)
 
 
-@app.cls(gpu='T4', scaledown_window=180, max_containers=4, timeout=120)
+@app.cls(**({'cpu': 4.0} if GPU == 'cpu' else {'gpu': GPU}), scaledown_window=180, max_containers=4, timeout=120)
 @modal.concurrent(max_inputs=8)
 class Reader:
     @modal.enter()

@@ -9,6 +9,10 @@ src = open(f'{H}/page.src.html', encoding='utf-8').read()
 eng = open(f'{H}/engine.js', encoding='utf-8').read()
 S = {'name':'금향졍긔 권하','title':'금향졍긔 권하 PDF 21쪽','no':21,'W':1500,'H':1910,
      't':J['t'],'bt':J['bt'],'cols':J['cols'],'lines':J.get('beam') or J['greedy'], 'sp':J.get('sp')}   # 언어 모델 보정을 켠 결과
+import hashlib, glob as _g
+# 사이트 파일마다 내용 표(앞 8자리)를 넣어, 판독기가 브라우저에 오래 둔 파일 가운데 바뀐 것만 새로 받게 한다
+ASSETV = {os.path.basename(p): hashlib.sha1(open(p,'rb').read()).hexdigest()[:8] for p in sorted(_g.glob(f'{H}/../*.wasm') + _g.glob(f'{H}/../charset_*.json') + _g.glob(f'{H}/../spacer_vocab.json')) if not os.path.basename(p).startswith('ort-')}
+src = src.replace('/*ASSETV*/{}', json.dumps(ASSETV))
 gh = (src.replace('/*ENGINE*/', eng).replace('/*SAMPLE*/', json.dumps(S, ensure_ascii=False))
          .replace("  github: false,", "  github: true,")
          .replace("inbox: ''", "inbox: " + json.dumps(INBOX)))

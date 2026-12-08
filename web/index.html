@@ -1090,11 +1090,39 @@ const state = { name:'', fileKey:'', file:null, pages:[], cur:0, running:false, 
 $('boxBtn').addEventListener('click',()=>{ state.showBox=!state.showBox; const b=$('boxBtn'); b.setAttribute('aria-pressed', String(state.showBox)); b.textContent = state.showBox ? '행 상자 숨기기' : '행 상자 보기'; $('facs').dataset.k=''; renderCurrent(); });
 const runLabel = ()=> (state.runKind==='pilsa' ? CFG.pilsa : CFG).modelLabel;
 const kindCfg = ()=> state.kind==='pilsa' ? CFG.pilsa : CFG;
-document.querySelectorAll('input[name=kind]').forEach(r=>r.addEventListener('change',()=>{ state.kind=r.value; }));
+document.querySelectorAll('input[name=kind]').forEach(r=>r.addEventListener('change',()=>{ state.kind=r.value; setTimeout(warmAssets, 300); }));
+// 사이트를 열고 조금 뒤, 고른 판본의 파일을 미리 받기 시작하고 예전 판 파일을 지운다
+window.addEventListener('load', ()=>setTimeout(()=>{ warmAssets(); aclean(); }, 1500));
 
 // ---------- 엔진 내려받기 ----------
+// 한 번 받은 엔진·모델 파일은 브라우저의 사이트 전용 저장 공간(Cache Storage)에 오래 둔다.
+// 파일 이름 뒤에 내용으로 만든 표(ASSETV, build.py가 넣음)를 붙여 두어, 파일이 바뀌면 그것만 새로 받는다.
+const ASSETV={"charset_v10.json": "147cef70", "lm7.gz.wasm": "6c4861b7", "lm7p.gz.wasm": "3af27f4a", "model_v10_0.wasm": "4a928585", "model_v10_1.wasm": "5c4d868f", "model_v10_2.wasm": "32438214", "model_v10_3.wasm": "e4a11b28", "model_vsvtrp7_0.wasm": "a1638eb9", "model_vsvtrp7_1.wasm": "96ed9783", "model_vsvtrp7_2.wasm": "b67708dd", "model_vsvtrp7_3.wasm": "85f9caed", "model_vsvtrp7_4.wasm": "dbdc7af4", "model_vsvtrp7_5.wasm": "5cd88967", "model_vsvtrp7_6.wasm": "d3c439c7", "model_vsvtrp7_7.wasm": "c1fd139f", "model_vsvtrp7_8.wasm": "282f07ae", "ndl_layout_0.wasm": "ce8b8930", "ndl_layout_1.wasm": "2e73bb1c", "ndl_layout_2.wasm": "cc71dc13", "ndl_layout_3.wasm": "628417d8", "ndl_layout_4.wasm": "76c8cd59", "spacer.wasm": "4d4f1971", "spacer_vocab.json": "4c1ead4b"};
+const ACACHE='bangakbon-assets-v1', AFLY={};
+const akey=u=>ASSETV[u] ? `${u}?v=${ASSETV[u]}` : u;
+async function aopen(){ try { return ('caches' in self) ? await caches.open(ACACHE) : null; } catch(e){ return null; } }
+// 저장 공간에 있으면 거기서, 없으면 받아서 넣어 두고 돌려준다(같은 파일을 두 번 받지 않게 받는 중인 것은 기다린다)
+async function fetchCached(url){
+  const k=akey(url), c=await aopen();
+  if (!c) return fetch(k);
+  try { const hit=await c.match(k); if (hit) return hit; } catch(e){}
+  if (!AFLY[k]) AFLY[k]=(async()=>{ const r=await fetch(k); if (!r.ok) throw new Error(url+' 응답 '+r.status); try { await c.put(k, r.clone()); } catch(e){} return r; })().finally(()=>{ setTimeout(()=>{ delete AFLY[k]; }, 0); });
+  const r=await AFLY[k];
+  try { const hit=await c.match(k); if (hit) return hit; } catch(e){}
+  return r.bodyUsed ? fetch(k) : r.clone();
+}
+// 예전 판 파일은 지운다
+async function aclean(){ const c=await aopen(); if (!c || !Object.keys(ASSETV).length) return; try { const want=new Set(Object.keys(ASSETV).map(akey)); for (const q of await c.keys()){ const u=new URL(q.url); const k=u.pathname.split('/').pop()+u.search; if (!want.has(k)) await c.delete(q); } } catch(e){} }
+// 판본을 고르면 그 판본에 필요한 파일을 뒤에서 미리 받아 둔다(데이터 절약 모드면 하지 않음)
+let warmed={};
+async function warmAssets(){
+  try { if (navigator.connection && navigator.connection.saveData) return; } catch(e){}
+  const K=kindCfg(), pil=state.kind==='pilsa';
+  const L=[...K.model, K.charset, pil?CFG.lmPilsa:CFG.lm, CFG.spacer, CFG.spacerVocab, ...(pil?CFG.pilsa.layout:[])].filter(Boolean);
+  for (const u of L){ if (warmed[u]) continue; warmed[u]=1; try { const r=await fetchCached(u); if (r.body && !r.bodyUsed) await r.arrayBuffer(); } catch(e){ warmed[u]=0; } }
+}
 async function fetchBytes(url, onBytes){
-  const r = await fetch(url); if (!r.ok) throw new Error(url+' 응답 '+r.status);
+  const r = await fetchCached(url); if (!r.ok) throw new Error(url+' 응답 '+r.status);
   const rd = r.body.getReader(); const chunks=[]; let n=0;
   for(;;){ const {done,value} = await rd.read(); if (done) break; chunks.push(value); n+=value.length; onBytes(value.length); }
   const out = new Uint8Array(n); let o=0; for (const c of chunks){ out.set(c,o); o+=c.length; } return out;
@@ -1107,7 +1135,7 @@ async function loadEngine(needLM){
     ort.env.wasm.wasmPaths='./'; ort.env.wasm.numThreads=1; ort.env.wasm.proxy=false;
     const parts = await Promise.all(K.model.map(u=>fetchBytes(u,tick)));
     const buf = new Uint8Array(parts.reduce((a,b)=>a+b.length,0)); let o=0; for (const p of parts){ buf.set(p,o); o+=p.length; }
-    const cs = (await (await fetch(K.charset)).json()).chars;
+    const cs = (await (await fetchCached(K.charset)).json()).chars;
     setMsg('판독 엔진 준비 중…');
     state.eng = state.engs[key] = await makeRunners(buf, cs);
   }
@@ -1117,7 +1145,7 @@ async function loadEngine(needLM){
     state.lms = state.lms || {};
     if (!state.lms[lmUrl]){
       setMsg('언어 모델 준비 중…');
-      const r = await fetch(lmUrl);
+      const r = await fetchCached(lmUrl);
       const txt = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
       state.lms[lmUrl] = KP.makeLM(JSON.parse(txt));
     }
@@ -2337,7 +2365,7 @@ let SPACER=null;
 async function loadSpacer(){
   if (SPACER) return SPACER;
   ort.env.wasm.wasmPaths='./'; ort.env.wasm.numThreads=1; ort.env.wasm.proxy=false;
-  const [m,v]=await Promise.all([fetchBytes(CFG.spacer,()=>{}), fetch(CFG.spacerVocab).then(r=>r.json())]);
+  const [m,v]=await Promise.all([fetchBytes(CFG.spacer,()=>{}), fetchCached(CFG.spacerVocab).then(r=>r.json())]);
   const sess=await ort.InferenceSession.create(m,{executionProviders:['wasm']});
   SPACER={sess, idx:new Map(v.map((g,i)=>[g,i]))}; return SPACER;
 }

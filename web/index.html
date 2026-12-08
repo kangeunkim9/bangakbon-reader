@@ -65,7 +65,7 @@ button:disabled{opacity:.5;cursor:default}
 @media (min-width:1100px){ .teach p,.report p,.about p{max-width:none} .teach>div:first-child{flex:1 1 100%} }   /* 넓은 화면에서 설명글이 왼쪽에만 몰리지 않게 */
 .teach .how{color:var(--muted);font-size:.82rem}
 .teach .go{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
-.teach .go .count{flex-basis:100%}
+.teach .go .count{flex:0 1 auto;margin-left:4px}   /* 이름 칸 바로 오른쪽에 붙임(자리가 모자라면 다음 줄로) */
 .teach .rkind select{font:inherit;font-size:.88rem;padding:6px 8px;min-height:36px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);color:var(--ink)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 a.btn{display:inline-flex;align-items:center;text-decoration:none}

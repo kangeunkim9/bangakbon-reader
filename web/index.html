@@ -57,6 +57,7 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
 button.stopbtn{background:var(--warn);color:var(--bg);border-color:var(--warn);font-weight:700}
 button:disabled{opacity:.5;cursor:default}
 /* 입력 띠 */
+.teachLink{margin:0 0 12px;font-size:.92rem;color:var(--muted)} .teachLink a{font-weight:600;color:var(--accent)} @media (max-width:600px){ .teachLink span{display:none} }
 .teach{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;background:var(--accent-soft);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-bottom:16px}
 .teach[hidden]{display:none}
 .teach>div:first-child{flex:1 1 420px;min-width:0}
@@ -320,29 +321,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     <div class="reportrow"><button class="primary" id="reportSend" type="button">GitHub 이슈로 보내기</button><button id="reportClose" type="button">닫기</button><span class="trainnote">GitHub 쓰기 창이 열립니다. GitHub 계정이 필요합니다.</span></div>
   </section>
 
-  <section class="teach" id="teach" hidden aria-label="판독기 함께 가르치기">
-    <div>
-      <h2>판독기를 함께 가르쳐 주세요</h2>
-      <p>단추를 누르면 위키미디어 공용에 공개된 국립중앙도서관 소장 고소설 가운데 한 면을 골라 판독기가 읽어 둡니다. 틀린 글자를 고친 뒤 <b>학습용으로 보내기</b>를 눌러 주세요. 사람이 고친 면이 모일수록 판독기가 정확해집니다. <b>고칠 작품 하나 받기</b>를 누르면 책 한 권을 통째로 받아 앞에서부터 한 면씩 이어서 고칠 수 있어요. 앞 면에서 고친 글자는 뒤 면에도 반영돼요. 보낸 면 사진과 판독문은 판독기 학습과 연구에 쓰이고, 고친 판독문은 다른 연구자도 쓸 수 있게 공개 자료(CC BY 4.0)로 내놓을 수 있어요. 이름을 적으면 <a href="contributors.html" target="_blank" rel="noopener">함께 고친 사람들</a>과 공개 자료에 기여자로 올라가요.</p>
-    </div>
-    <div class="go">
-      <button class="primary" id="randomPage" type="button">고칠 면 하나 받기</button>
-      <label class="rkind"><span class="vh">받을 판본</span><select id="randomKind" title="어떤 판본의 면을 받을지 고릅니다">
-        <option value="any">판본 아무거나</option><option value="bang">경판본(안성판 포함)</option><option value="wan">완판본</option><option value="pilsa">필사본</option></select></label>
-      <span class="bookrow"><button class="primary" id="randomBook" type="button" title="한 작품(책 한 권)의 PDF를 통째로 받아 한 면씩 이어서 고칩니다. 고친 내용은 이 브라우저에 저장돼서 나중에 이어서 할 수 있어요">고칠 작품 하나 받기</button>
-      <label class="rkind"><span class="vh">받을 작품</span><select id="bookPick" title="고칠 작품 하나 받기로 받을 작품을 고릅니다"><option value="">작품 아무거나</option></select></label></span>
-      <button id="myPagesBtn" type="button" aria-expanded="false" title="이 브라우저에서 '고칠 면 하나 받기'로 고친 면들을 다시 엽니다">내가 고친 면</button>
-      <a class="btn" id="contribLink" href="contributors.html" target="_blank" rel="noopener">함께 고친 사람들</a>
-      <input id="trainBy" class="ghonly-in" hidden placeholder="내 이름 (선택)" title="학습용으로 보낼 때 함께 보내는 이름이에요. 적으면 함께 고친 사람들에 올라가요" aria-label="학습용으로 보낼 때 쓸 이름, 선택" maxlength="40">
-      <span class="count" id="teachCount"></span>
-      <div class="mine" id="myPages" hidden></div>
-      <div class="trainbar" id="trainbar" hidden>
-        <p id="trainHint">모든 행을 확인한 뒤 보내 주세요. <b>고치지 않은 행도 맞는 것으로 학습</b>합니다. 읽을 수 없는 글자는 □, 반복 부호는 〃로 적어 주세요.</p>
-        <button class="primary" id="sendTrain">검수 끝, 학습용으로 보내기</button>
-      </div>
-    </div>
-  </section>
-
+  <p class="teachLink" id="teachLink" hidden><a href="#teach">판독기를 함께 가르쳐 주세요 ↓</a> <span>판독기가 읽은 면을 고쳐 보내 주시면 판독기가 더 정확해져요</span></p>
   <section class="intake" aria-label="판독할 자료">
     <label class="drop" id="drop" for="file">
       <input type="file" id="file" multiple accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,.json,application/json">
@@ -436,6 +415,30 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     <textarea id="spaceText" spellcheck="false" readonly aria-label="띄어쓴 전사문"></textarea>
     <div class="row"><button class="primary" id="spaceSave">텍스트 파일로 저장</button> <button id="spaceCopy">복사</button></div>
   </section>
+
+  <section class="teach" id="teach" hidden aria-label="판독기 함께 가르치기">
+    <div>
+      <h2>판독기를 함께 가르쳐 주세요</h2>
+      <p>단추를 누르면 위키미디어 공용에 공개된 국립중앙도서관 소장 고소설 가운데 한 면을 골라 판독기가 읽어 둡니다. 틀린 글자를 고친 뒤 <b>학습용으로 보내기</b>를 눌러 주세요. 사람이 고친 면이 모일수록 판독기가 정확해집니다. <b>고칠 작품 하나 받기</b>를 누르면 책 한 권을 통째로 받아 앞에서부터 한 면씩 이어서 고칠 수 있어요. 앞 면에서 고친 글자는 뒤 면에도 반영돼요. 보낸 면 사진과 판독문은 판독기 학습과 연구에 쓰이고, 고친 판독문은 다른 연구자도 쓸 수 있게 공개 자료(CC BY 4.0)로 내놓을 수 있어요. 이름을 적으면 <a href="contributors.html" target="_blank" rel="noopener">함께 고친 사람들</a>과 공개 자료에 기여자로 올라가요.</p>
+    </div>
+    <div class="go">
+      <button class="primary" id="randomPage" type="button">고칠 면 하나 받기</button>
+      <label class="rkind"><span class="vh">받을 판본</span><select id="randomKind" title="어떤 판본의 면을 받을지 고릅니다">
+        <option value="any">판본 아무거나</option><option value="bang">경판본(안성판 포함)</option><option value="wan">완판본</option><option value="pilsa">필사본</option></select></label>
+      <span class="bookrow"><button class="primary" id="randomBook" type="button" title="한 작품(책 한 권)의 PDF를 통째로 받아 한 면씩 이어서 고칩니다. 고친 내용은 이 브라우저에 저장돼서 나중에 이어서 할 수 있어요">고칠 작품 하나 받기</button>
+      <label class="rkind"><span class="vh">받을 작품</span><select id="bookPick" title="고칠 작품 하나 받기로 받을 작품을 고릅니다"><option value="">작품 아무거나</option></select></label></span>
+      <button id="myPagesBtn" type="button" aria-expanded="false" title="이 브라우저에서 '고칠 면 하나 받기'로 고친 면들을 다시 엽니다">내가 고친 면</button>
+      <a class="btn" id="contribLink" href="contributors.html" target="_blank" rel="noopener">함께 고친 사람들</a>
+      <input id="trainBy" class="ghonly-in" hidden placeholder="내 이름 (선택)" title="학습용으로 보낼 때 함께 보내는 이름이에요. 적으면 함께 고친 사람들에 올라가요" aria-label="학습용으로 보낼 때 쓸 이름, 선택" maxlength="40">
+      <span class="count" id="teachCount"></span>
+      <div class="mine" id="myPages" hidden></div>
+      <div class="trainbar" id="trainbar" hidden>
+        <p id="trainHint">모든 행을 확인한 뒤 보내 주세요. <b>고치지 않은 행도 맞는 것으로 학습</b>합니다. 읽을 수 없는 글자는 □, 반복 부호는 〃로 적어 주세요.</p>
+        <button class="primary" id="sendTrain">검수 끝, 학습용으로 보내기</button>
+      </div>
+    </div>
+  </section>
+
 
   <section class="about">
     <div>
@@ -1310,6 +1313,19 @@ function grayFromPdfImage(obj){
 }
 const isPDF = f => /\.pdf$/i.test(f.name) || f.type==='application/pdf';
 // 한 면씩 읽을 때 쪽마다 PDF를 다시 열지 않도록, 연 문서를 파일별로 하나 들고 있는다
+// 위키미디어 공용 책: PDF(큰 책은 수십 MB)를 통째로 받지 않고, 공용이 면마다 만들어 두는 그림(가로 1920)을 그때그때 받는다.
+// '고칠 면 하나 받기'와 같은 그림이다. 파일은 비어 있고 크기만 PDF와 같게 둬서, 저장·이어 하기 열쇠(이름+크기)는 PDF를 통째로 받던 때와 같다
+function commonsBookFile(B, name){ const f=new File([], name, {type:'application/pdf'}); Object.defineProperty(f,'size',{value:B.size}); f.cbook=B; return f; }
+async function cbookGray(B, i){
+  const url=B.thumb.replace(/page\d+-\d+px/g,'page'+i+'-1920px');
+  for (let k=0;;k++){
+    try { const r=await fetch(url); if (!r.ok) throw new Error(`${i}쪽 그림 응답 ${r.status}`);
+      const bm=await createImageBitmap(await r.blob()), sc=Math.min(1,1500/bm.width), w=Math.round(bm.width*sc), h=Math.round(bm.height*sc);   // 고칠 면 하나 받기와 같은 크기로
+      const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.drawImage(bm,0,0,w,h);
+      return KP.grayFromImageData(x.getImageData(0,0,w,h)); }
+    catch(e){ if (k>=3) throw e; await new Promise(z=>setTimeout(z,1500*(k+1))); }
+  }
+}
 async function pdfDoc(file){
   if (state.pdf && state.pdf.file===file) return state.pdf.doc;
   const lib = await pdfjs();
@@ -1318,6 +1334,12 @@ async function pdfDoc(file){
   state.pdf = {file, doc}; return doc;
 }
 async function* pagesOf(file, a, b){
+  if (file.cbook){
+    const B=file.cbook, a0=Math.max(1,a), last=b<=0 ? B.n : Math.min(b, B.n); state.total=last-a0+1;
+    let nx=a0<=last ? cbookGray(B,a0) : null;
+    for (let i=a0;i<=last;i++){ const g=await nx; nx = i<last ? cbookGray(B,i+1) : null; if (nx) nx.catch(()=>{}); yield [i, g]; }   // 다음 쪽 그림은 미리 받아 둔다
+    return;
+  }
   if (isPDF(file)){
     const lib = await pdfjs();
     const doc = await pdfDoc(file);
@@ -2672,7 +2694,7 @@ async function startRun(){
     state.step={bulk:true, next:Infinity, last:0, want:false};
     const S=state.step; await run(0,{bulk:true}); if (state.step===S) renderStep(); return;
   }
-  let n; try { setMsg('PDF 여는 중…'); n=(await pdfDoc(state.file)).numPages; } catch(e){ state.step=null; return run(); }
+  let n; try { setMsg('PDF 여는 중…'); n=state.file.cbook ? state.file.cbook.n : (await pdfDoc(state.file)).numPages; } catch(e){ state.step=null; return run(); }
   const a=Math.max(1,+$('p0').value||1), b0=+$('p1').value||0, last=b0>0?Math.min(b0,n):n;
   if (a>=last){ state.step=null; return run(); }
   let end=a;   // 저장해 둔 결과를 이어서 할 때는 저장된 쪽까지 한 번에 불러온다
@@ -2903,11 +2925,12 @@ async function remember(){
   const key=state.fileKey; await goneReady; if (GONE.has(key)) return; const list=(await IDB.get('recent'))||[];
   const pages=state.pages.filter(P=>!P.sample), old=list.find(r=>r.key===key);
   let hasFile = old ? old.hasFile : false;
-  if (!hasFile && f.size<=FILE_MAX_MB*1e6){ hasFile = await IDB.set('file:'+key, {blob:f, name:f.name, type:f.type}); }
-  const e={key, name:f.name, size:f.size, type:f.type, kind:state.runKind||state.kind, time:Date.now(), n:pages.length, checked:pages.filter(P=>P.checked).length, hasFile};
+  if (f.cbook){ if (!hasFile) hasFile = await IDB.set('file:'+key, {cbook:f.cbook, name:f.name, type:f.type}); }   // 공용 책은 주소만 둔다
+  else if (!hasFile && f.size<=FILE_MAX_MB*1e6){ hasFile = await IDB.set('file:'+key, {blob:f, name:f.name, type:f.type}); }
+  const e={key, name:f.name, size:f.size, type:f.type, ...(f.cbook?{cbook:true}:{}), kind:state.runKind||state.kind, time:Date.now(), n:pages.length, checked:pages.filter(P=>P.checked).length, hasFile};
   const next=[e, ...list.filter(r=>r.key!==key)];
   let tot=0; const keep=[];
-  for (const r of next){ const mb=r.hasFile ? r.size/1e6 : 0; if (keep.length<RECENT_N && (r===e || tot+mb<=RECENT_MB)){ keep.push(r); tot+=mb; } else { if (r.hasFile) await IDB.del('file:'+r.key); } }
+  for (const r of next){ const mb=r.hasFile && !r.cbook ? r.size/1e6 : 0; if (keep.length<RECENT_N && (r===e || tot+mb<=RECENT_MB)){ keep.push(r); tot+=mb; } else { if (r.hasFile) await IDB.del('file:'+r.key); } }
   await IDB.set('recent', keep);
   if (!old || old.n!==e.n || old.checked!==e.checked) renderRecent(keep);
 }
@@ -2953,7 +2976,7 @@ async function openRecent(r){
   const k=document.querySelector(`input[name=kind][value="${r.kind}"]`); if (k && !k.checked){ k.checked=true; state.kind=r.kind; }
   const fo=r.hasFile ? await IDB.get('file:'+r.key) : null;
   if (!fo){ setMsg(`${r.name}은(는) 원본 파일을 보관하지 않았어요. 고친 내용은 남아 있으니, 위에서 같은 PDF를 한 번만 다시 넣고 '이어서 하기'를 누르세요. 그다음부터는 여기서 바로 열려요.`); return; }
-  const f=new File([fo.blob], fo.name, {type:fo.type}); f.noOffer=true; state.imp=null; pick(f);
+  const f=fo.cbook ? commonsBookFile(fo.cbook, fo.name) : new File([fo.blob], fo.name, {type:fo.type}); f.noOffer=true; state.imp=null; pick(f);
   const d=await IDB.get(r.key);
   if (d && d.pages && d.pages.length){ state.imp={...d, resumed:true}; $('p0').value=1; $('p1').value=0; startRun(); }
   else setMsg(`${r.name}을(를) 열었어요. 판독 시작을 누르세요.`);
@@ -3168,7 +3191,7 @@ async function preBook(title){ gc('고칠면받기');
   } catch(e){ return null; }
 }
 async function openCommons(title,name,want,mine){
-  if (state.running) return; const btn=$('randomPage'); btn.disabled=true;
+  if (state.running) return; $('bench').scrollIntoView({behavior:'smooth', block:'start'}); const btn=$('randomPage'); btn.disabled=true;
   try {
     setMsg(`위키미디어 공용에서 ${name} 한 면을 가져오는 중…`);
     const pre=await preBook(title);
@@ -3223,18 +3246,23 @@ $('randomPage').onclick=async()=>{
 // 고칠 작품 하나 받기: 고른 책의 PDF를 통째로 받아 한 면씩 읽기로 연다. 미리 읽어 둔 결과가 있으면 엔진 없이 바로 띄우고,
 // 이 브라우저에서 고치던 책이면 고친 내용부터 이어서 한다
 async function openCommonsBook(title,name){
-  if (state.running) return; const btn=$('randomBook'); btn.disabled=true; $('randomPage').disabled=true;
+  if (state.running) return; $('bench').scrollIntoView({behavior:'smooth', block:'start'}); const btn=$('randomBook'); btn.disabled=true; $('randomPage').disabled=true;
   try {
     const loc=LOCAL_BOOKS.find(e=>e[0]===title); let ii;
     if (loc) ii={url:loc[0], size:0, pagecount:loc[3], descriptionurl:''};
     else {
       setMsg(`위키미디어 공용에서 ${name} PDF 정보를 가져오는 중…`);
-      const j=await fetch('https://commons.wikimedia.org/w/api.php?'+new URLSearchParams({action:'query',titles:title,prop:'imageinfo',iiprop:'url|size',format:'json',origin:'*'})).then(r=>r.json());
+      const j=await fetch('https://commons.wikimedia.org/w/api.php?'+new URLSearchParams({action:'query',titles:title,prop:'imageinfo',iiprop:'url|size',iiurlwidth:'500',iiurlparam:'page3-500px',format:'json',origin:'*'})).then(r=>r.json());
       ii=Object.values(j.query.pages)[0].imageinfo[0]; }
-    const r=await fetch(ii.url); if (!r.ok) throw new Error('http '+r.status);
-    const tot=+r.headers.get('content-length')||ii.size||0, parts=[]; let got=0; const rd=r.body.getReader();
-    for (;;){ const {done,value}=await rd.read(); if (done) break; parts.push(value); got+=value.length; setMsg(`${name} PDF 받는 중 ${(got/1e6).toFixed(0)}${tot?` / ${(tot/1e6).toFixed(0)}`:''}MB`); setBar(tot?got/tot:0); }
-    const fname=loc ? loc[4] : title.replace(/^File:/,''), f=new File(parts, fname, {type:'application/pdf'}); f.noOffer=true;
+    const fname=loc ? loc[4] : title.replace(/^File:/,''); let f;
+    if (!loc && ii.thumburl && ii.pagecount>1 && ii.size) f=commonsBookFile({title, url:ii.url, size:ii.size, n:ii.pagecount, thumb:ii.thumburl}, fname);   // 면마다 그림으로 받는다
+    else {
+      const r=await fetch(ii.url); if (!r.ok) throw new Error('http '+r.status);
+      const tot=+r.headers.get('content-length')||ii.size||0, parts=[]; let got=0; const rd=r.body.getReader();
+      for (;;){ const {done,value}=await rd.read(); if (done) break; parts.push(value); got+=value.length; setMsg(`${name} PDF 받는 중 ${(got/1e6).toFixed(0)}${tot?` / ${(tot/1e6).toFixed(0)}`:''}MB`); setBar(tot?got/tot:0); }
+      f=new File(parts, fname, {type:'application/pdf'});
+    }
+    f.noOffer=true;
     const isP=PILSA.some(e=>e[0]===title) || (loc && loc[2]==='pilsa'), ex=EXAMPLES.find(e=>e[0]===title), pb=ex ? ex[2] : '';
     setKind(isP ? 'pilsa' : pb==='w' ? 'wan' : 'bang');
     const step=document.querySelector('input[name=mode][value=step]'); if (step) step.checked=true;
@@ -3267,7 +3295,7 @@ $('randomBook').onclick=async()=>{ if (state.running) return; if (!COUNTS) await
   const v=$('bookPick').value, e=v && [...EXAMPLES, ...PILSA, ...LOCAL_BOOKS].find(x=>x[0]===v);
   const [t,n]= e ? [e[0],e[1]] : pickTarget($('randomKind').value); await openCommonsBook(t,n); };
 if (CFG.github && CFG.inbox) loadCounts();
-if (CFG.github && CFG.inbox) $('teach').hidden=false;
+if (CFG.github && CFG.inbox){ $('teach').hidden=false; $('teachLink').hidden=false; }
 // 주소로 특정 면 열기: ?f=File:...pdf&p=쪽&n=이름
 (()=>{ if (!CFG.github) return; const q=new URLSearchParams(location.search), f=q.get('f'), pg=+q.get('p');
   if (f && /^File:[^\/]+\.pdf$/i.test(f) && pg>0) setTimeout(()=>openCommons(f, (q.get('n')||f.replace(/^File:|\.pdf$/gi,'')).slice(0,40), pg), 300); })();

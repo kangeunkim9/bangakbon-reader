@@ -71,7 +71,8 @@ details{color:var(--muted);font-size:.86rem} details p{max-width:70ch}
   #work .main{grid-column:1;grid-row:1}
 }
 .cmd label{font-weight:600;font-size:.9rem}
-.cmd input{flex:1 1 260px;min-width:0;padding:8px 10px;font:1.05rem var(--f-old);border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
+#cmdOk{flex:0 0 auto}
+.cmd input{flex:1 1 150px;min-width:0;padding:8px 10px;font:1.05rem var(--f-old);border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
 .ex{font-size:.82rem;color:var(--muted)} .ex code{font-family:var(--f-old);background:var(--bg);padding:0 4px;border-radius:3px;cursor:pointer}
 .prev{border:1px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:10px 12px;display:grid;gap:8px;font-size:.92rem}
 .prev .err{color:var(--warn)}
@@ -99,6 +100,7 @@ details{color:var(--muted);font-size:.86rem} details p{max-width:70ch}
 .choose .err{color:var(--del,#b3261e)}
 .choose .keyrow{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center} .choose .keyrow input[type=password]{flex:1 1 220px}
 #work.choosing>:not(#choose){display:none!important}
+#work.choosing{grid-template-columns:minmax(0,1fr)!important} #work.choosing>#choose{grid-column:1/-1}   /* 고르기 상자는 넘겨받은 글 상자와 같은 너비로 */
 .llmTip{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:.9rem;border:2px solid var(--accent);border-radius:8px;padding:10px 12px}
 .llmTip b{font-weight:700}
 .llmStrip{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:.84rem;background:var(--candbg);border-radius:8px;padding:8px 10px}
@@ -180,7 +182,7 @@ a{color:var(--accent)}
   <div class="card side" style="display:grid;gap:8px">
     <div class="llmTip" id="llmTip" hidden></div>
     <div class="bar"><button id="llmRun" hidden title="본문을 LLM에게 보내 처음부터 병기하게 하고, 사전에 있는 짝만 미리 달아요. 지금 보이는 건 사전만으로 단 제안이에요">LLM으로 처음부터 달기</button><button id="llmBack" hidden>사전 제안으로 되돌리기</button><span class="stat" id="stat"></span></div>
-    <form class="cmd" id="cmdForm" autocomplete="off"><label for="cmd">고칠 내용</label><input id="cmd" placeholder="예: 부인 → 夫人, 관직명은 모두 달아 줘"><button type="submit">미리 보기</button><button type="button" id="askLLM" hidden title="규칙으로 알아들을 수 있는 지시도 LLM에게 물어요">LLM에게 묻기</button></form>
+    <form class="cmd" id="cmdForm" autocomplete="off"><label for="cmd">고칠 내용</label><input id="cmd" placeholder="예: 부인 → 夫人, 관직명은 모두 달아 줘"><button type="button" class="pri" id="cmdOk" title="바로 적용해요. LLM이 풀이한 지시는 미리 보기로 보여 주고 적용을 눌러야 바뀌어요">확인</button><button type="submit">미리 보기</button><button type="button" id="askLLM" hidden title="규칙으로 알아들을 수 있는 지시도 LLM에게 물어요">LLM에게 묻기</button></form>
     <div class="llmStrip" id="llmStrip"></div>
     <div class="ex">예: <code>부인 → 夫人</code> · <code>소져 병기 안 함</code> · <code>3쪽부터 왈 → 曰</code> · <code>되돌리기</code>. 본문의 병기 자리나 표기를 누르면 칸에 들어가요.</div>
     <div class="prev" id="prev" hidden></div>
@@ -437,7 +439,7 @@ const rangeTxt=c=> c.a&&c.b ? (c.a===c.b?`${c.a}쪽 `:`${c.a}~${c.b}쪽 `) : c.a
 function cmdText(c){ return rangeTxt(c)+(c.type==='set'?`${c.form} → ${c.val}` : c.type==='first' ? `${c.form||'모든 표기'} 처음 한 번만 병기` : `${c.form} 병기 안 함`); }
 // 'first' 지시를 적용하면 꺼질 곳(지금 상태 기준)
 function firstOff(c){ const seen=new Set(), out=[]; for (const k of docOrder()){ if (!hits(c,k) || !S[k].on) continue; const f=S[k].form; if (seen.has(f)) out.push(k); else seen.add(f); } return out; }
-async function preview(text, forceLLM){
+async function preview(text, forceLLM, auto){
   let parts=text.split(/[,，\n]/).map(parseCmd).filter(Boolean); const pv=$('prev'); pv.innerHTML=''; let note='';
   document.querySelectorAll('.s.hl').forEach(e=>e.classList.remove('hl'));
   if (!parts.length){ pv.hidden=true; return; }
@@ -474,6 +476,7 @@ async function preview(text, forceLLM){
     document.querySelectorAll('.s.hl').forEach(e=>e.classList.remove('hl')); };
   $('pvNo').onclick=()=>{ pv.hidden=true; PEND=null; document.querySelectorAll('.s.hl').forEach(e=>e.classList.remove('hl')); };
   const first=document.querySelector('.s.hl'); if (first) first.scrollIntoView({block:'nearest'});
+  if (auto && !note && !parts.some(c=>c.llm)) $('pvOk').click();   // '확인': 규칙으로 알아들은 지시는 바로 적용(LLM이 풀이한 것은 미리 보기로 확인받음)
 }
 function addCmd(c, noRecompute){ c.t0=++TICK; if (c.type==='set') makeSpots(c); CMDS.push(c); if (!noRecompute) recompute(); }
 function renderHist(){
@@ -677,6 +680,7 @@ async function llmRun(){
 $('llmRun').onclick=llmRun;
 $('llmBack').onclick=()=>{ LLMSP=null; $('llmBack').hidden=true; render(); renderStrip(); };
 $('cmdForm').onsubmit=e=>{ e.preventDefault(); preview($('cmd').value); };
+$('cmdOk').onclick=()=>{ if ($('cmd').value.trim()) preview($('cmd').value, false, true); };
 $('askLLM').onclick=()=>{ if ($('cmd').value.trim()) preview($('cmd').value, true); };
 document.querySelectorAll('.ex code').forEach(c=>c.onclick=()=>{ $('cmd').value=c.textContent; $('cmd').focus(); });
 $('copy').onclick=async()=>{ try{ await navigator.clipboard.writeText($('out').value); $('copied').textContent='복사했어요.'; }catch(e){ $('out').focus(); $('out').select(); $('copied').textContent='선택해 두었어요. Ctrl+C로 복사하세요.'; } };

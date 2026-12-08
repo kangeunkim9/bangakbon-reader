@@ -695,10 +695,31 @@ function grayFromPdfImage(obj){
 }
 const isPDF = f => /\.pdf$/i.test(f.name) || f.type==='application/pdf';
 // 한 면씩 읽을 때 쪽마다 PDF를 다시 열지 않도록, 연 문서를 파일별로 하나 들고 있는다
+// 웹에 있는 PDF를 부분 받기(Range)로 여는 '파일'. 내용은 비어 있고 크기와 주소만 갖는다(저장·이어 하기 열쇠는 보통 파일과 같게 이름+크기)
+const RCHUNK=1<<20;
+async function remotePDF(url, name){
+  try {
+    const r=await fetch(url,{headers:{Range:`bytes=0-${RCHUNK-1}`}});
+    const m=(r.headers.get('content-range')||'').match(/\/(\d+)$/);
+    if (r.status!==206 || !m) return null;
+    return remoteFile({url, size:+m[1], head:new Uint8Array(await r.arrayBuffer())}, name);
+  } catch(e){ return null; }
+}
+function remoteFile(R, name){ const f=new File([], name, {type:'application/pdf'}); Object.defineProperty(f,'size',{value:R.size}); f.remote=R; return f; }
+async function rangeGet(url, b, e){
+  for (let k=0;;k++){ try { const r=await fetch(url,{headers:{Range:`bytes=${b}-${e-1}`}}); if (r.status!==206) throw new Error('http '+r.status); return new Uint8Array(await r.arrayBuffer()); }
+    catch(err){ if (k>=2) throw err; await new Promise(z=>setTimeout(z,800*(k+1))); } }
+}
 async function pdfDoc(file){
   if (state.pdf && state.pdf.file===file) return state.pdf.doc;
   const lib = await pdfjs();
-  const doc = await lib.getDocument({data: new Uint8Array(await file.arrayBuffer()), isOffscreenCanvasSupported:false}).promise;
+  let doc;
+  if (file.remote){
+    const R=file.remote; if (!R.head) R.head=await rangeGet(R.url, 0, Math.min(RCHUNK, R.size));
+    const rt=new lib.PDFDataRangeTransport(R.size, R.head);
+    rt.requestDataRange=(b,e)=>{ rangeGet(R.url,b,e).then(x=>rt.onDataRange(b,x)).catch(err=>{ console.warn('PDF 일부를 받지 못했습니다', err); setMsg('원본 PDF 일부를 받지 못했습니다. 인터넷 연결을 확인하고 다시 해 보세요.', true); }); };
+    doc = await lib.getDocument({range:rt, rangeChunkSize:RCHUNK, disableAutoFetch:true, disableStream:true, isOffscreenCanvasSupported:false}).promise;
+  } else doc = await lib.getDocument({data: new Uint8Array(await file.arrayBuffer()), isOffscreenCanvasSupported:false}).promise;
   if (state.pdf && state.pdf.doc!==doc){ try { state.pdf.doc.destroy(); } catch(e){} }
   state.pdf = {file, doc}; return doc;
 }
@@ -2288,11 +2309,12 @@ async function remember(){
   const key=state.fileKey; await goneReady; if (GONE.has(key)) return; const list=(await IDB.get('recent'))||[];
   const pages=state.pages.filter(P=>!P.sample), old=list.find(r=>r.key===key);
   let hasFile = old ? old.hasFile : false;
-  if (!hasFile && f.size<=FILE_MAX_MB*1e6){ hasFile = await IDB.set('file:'+key, {blob:f, name:f.name, type:f.type}); }
-  const e={key, name:f.name, size:f.size, type:f.type, kind:state.runKind||state.kind, time:Date.now(), n:pages.length, checked:pages.filter(P=>P.checked).length, hasFile};
+  if (f.remote){ if (!hasFile) hasFile = await IDB.set('file:'+key, {remote:{url:f.remote.url, size:f.remote.size}, name:f.name, type:f.type}); }   // 웹에 있는 PDF는 주소만 둔다
+  else if (!hasFile && f.size<=FILE_MAX_MB*1e6){ hasFile = await IDB.set('file:'+key, {blob:f, name:f.name, type:f.type}); }
+  const e={key, name:f.name, size:f.size, type:f.type, ...(f.remote?{remote:true}:{}), kind:state.runKind||state.kind, time:Date.now(), n:pages.length, checked:pages.filter(P=>P.checked).length, hasFile};
   const next=[e, ...list.filter(r=>r.key!==key)];
   let tot=0; const keep=[];
-  for (const r of next){ const mb=r.hasFile ? r.size/1e6 : 0; if (keep.length<RECENT_N && (r===e || tot+mb<=RECENT_MB)){ keep.push(r); tot+=mb; } else { if (r.hasFile) await IDB.del('file:'+r.key); } }
+  for (const r of next){ const mb=r.hasFile && !r.remote ? r.size/1e6 : 0; if (keep.length<RECENT_N && (r===e || tot+mb<=RECENT_MB)){ keep.push(r); tot+=mb; } else { if (r.hasFile) await IDB.del('file:'+r.key); } }
   await IDB.set('recent', keep);
   if (!old || old.n!==e.n || old.checked!==e.checked) renderRecent(keep);
 }
@@ -2338,7 +2360,7 @@ async function openRecent(r){
   const k=document.querySelector(`input[name=kind][value="${r.kind}"]`); if (k && !k.checked){ k.checked=true; state.kind=r.kind; }
   const fo=r.hasFile ? await IDB.get('file:'+r.key) : null;
   if (!fo){ setMsg(`${r.name}은(는) 원본 파일을 보관하지 않았어요. 고친 내용은 남아 있으니, 위에서 같은 PDF를 한 번만 다시 넣고 '이어서 하기'를 누르세요. 그다음부터는 여기서 바로 열려요.`); return; }
-  const f=new File([fo.blob], fo.name, {type:fo.type}); f.noOffer=true; state.imp=null; pick(f);
+  const f=fo.remote ? remoteFile({...fo.remote}, fo.name) : new File([fo.blob], fo.name, {type:fo.type}); f.noOffer=true; state.imp=null; pick(f);
   const d=await IDB.get(r.key);
   if (d && d.pages && d.pages.length){ state.imp={...d, resumed:true}; $('p0').value=1; $('p1').value=0; startRun(); }
   else setMsg(`${r.name}을(를) 열었어요. 판독 시작을 누르세요.`);
@@ -2616,10 +2638,17 @@ async function openCommonsBook(title,name){
       setMsg(`위키미디어 공용에서 ${name} PDF 정보를 가져오는 중…`);
       const j=await fetch('https://commons.wikimedia.org/w/api.php?'+new URLSearchParams({action:'query',titles:title,prop:'imageinfo',iiprop:'url|size',format:'json',origin:'*'})).then(r=>r.json());
       ii=Object.values(j.query.pages)[0].imageinfo[0]; }
-    const r=await fetch(ii.url); if (!r.ok) throw new Error('http '+r.status);
-    const tot=+r.headers.get('content-length')||ii.size||0, parts=[]; let got=0; const rd=r.body.getReader();
-    for (;;){ const {done,value}=await rd.read(); if (done) break; parts.push(value); got+=value.length; setMsg(`${name} PDF 받는 중 ${(got/1e6).toFixed(0)}${tot?` / ${(tot/1e6).toFixed(0)}`:''}MB`); setBar(tot?got/tot:0); }
-    const fname=loc ? loc[4] : title.replace(/^File:/,''), f=new File(parts, fname, {type:'application/pdf'}); f.noOffer=true;
+    // PDF를 통째로 받지 않고, 읽을 면에 필요한 부분만 그때그때 받는다(큰 책은 통째로 받는 데 몇 분이 걸림). 서버가 부분 받기를 못 하면 예전처럼 통째로 받는다
+    const fname=loc ? loc[4] : title.replace(/^File:/,'');
+    setMsg(`${name} PDF 여는 중…`);
+    let f=await remotePDF(ii.url, fname);
+    if (!f){
+      const r=await fetch(ii.url); if (!r.ok) throw new Error('http '+r.status);
+      const tot=+r.headers.get('content-length')||ii.size||0, parts=[]; let got=0; const rd=r.body.getReader();
+      for (;;){ const {done,value}=await rd.read(); if (done) break; parts.push(value); got+=value.length; setMsg(`${name} PDF 받는 중 ${(got/1e6).toFixed(0)}${tot?` / ${(tot/1e6).toFixed(0)}`:''}MB`); setBar(tot?got/tot:0); }
+      f=new File(parts, fname, {type:'application/pdf'});
+    }
+    f.noOffer=true;
     const isP=PILSA.some(e=>e[0]===title) || (loc && loc[2]==='pilsa'), ex=EXAMPLES.find(e=>e[0]===title), pb=ex ? ex[2] : '';
     setKind(isP ? 'pilsa' : pb==='w' ? 'wan' : 'bang');
     const step=document.querySelector('input[name=mode][value=step]'); if (step) step.checked=true;

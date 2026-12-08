@@ -2695,7 +2695,7 @@ if (CFG.github && CFG.inbox){ $('teach').hidden=false;
 // 주소로 특정 면 열기: ?f=File:...pdf&p=쪽&n=이름
 (()=>{ if (!CFG.github) return; const q=new URLSearchParams(location.search), f=q.get('f'), pg=+q.get('p');
   if (f && /^File:[^\/]+\.pdf$/i.test(f) && pg>0) setTimeout(()=>openCommons(f, (q.get('n')||f.replace(/^File:|\.pdf$/gi,'')).slice(0,40), pg), 300); })();
-$('trySample').onclick=async()=>{ if (state.running) return; try { const b=await (await fetch('sample.jpg')).blob(); state.imp=null; const sf=new File([b],'금향졍긔 권하 21쪽.jpg',{type:'image/jpeg'}); sf.isSample=true; pick(sf); run(); } catch(e){ setMsg('예시 면을 불러오지 못했습니다.', true); } }; $('stop').onclick=()=>{ state.stop=true; $('stop').disabled=true; setMsg('멈추는 중입니다. 지금 읽던 행까지만 마치고 멈춥니다…'); };
+$('trySample').onclick=async()=>{ if (state.running) return; try { const b=await (await fetch('sample.jpg')).blob(); state.imp=null; const sf=new File([b],'됴웅전 5쪽.jpg',{type:'image/jpeg'}); sf.isSample=true; pick(sf); run(); } catch(e){ setMsg('예시 면을 불러오지 못했습니다.', true); } }; $('stop').onclick=()=>{ state.stop=true; $('stop').disabled=true; setMsg('멈추는 중입니다. 지금 읽던 행까지만 마치고 멈춥니다…'); };
 
 // ---------- 예시 면 ----------
 state.name = SAMPLE.name; state.useLM = !!CFG.lm;

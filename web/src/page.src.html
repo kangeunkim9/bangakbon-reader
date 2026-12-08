@@ -291,6 +291,17 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 .stepbar .hjrow{justify-content:flex-end}
 .stepbar .hjrow small{display:none}
 .stepbar .hjrow .seg label{padding:4px 10px}
+/* 넓은 화면: '한 면씩 읽기' 막대를 두 줄로 얇게. 왼쪽 안내·단축키 | 가운데 두 선택 칸 | 오른쪽 단추·한자 병기 */
+@media (min-width:1000px){
+  .stepbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"txt opts btns" "hint opts hj";gap:2px 18px;padding:6px 12px;align-items:center}
+  .stepbar p{grid-area:txt;font-size:.88rem;line-height:1.4}
+  .stepbar .keyhint{grid-area:hint}
+  .stepbar .stepopts{grid-area:opts;flex-direction:column;gap:2px;font-size:.85rem}
+  .stepbar .stepbtns{grid-area:btns;justify-content:flex-end;flex-wrap:nowrap}
+  .stepbar .stepbtns button{min-height:32px;padding:3px 12px;font-size:.88rem}
+  .stepbar .hjrow{grid-area:hj;border-top:0;padding-top:0;flex-wrap:nowrap;font-size:.85rem}
+  .stepbar .hjrow button,.stepbar .hjrow .seg label{min-height:28px;padding:2px 10px;font-size:.85rem}
+}
 .splines li .tx:focus,.splines li .tx[contenteditable=true]:focus{border-color:var(--accent)}
 </style>
 

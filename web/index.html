@@ -145,7 +145,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 @media (min-width:821px){
   .bench>.panel:first-child{position:sticky;top:12px}
   .facs .stage{width:fit-content;max-width:100%;margin:0 auto}
-  .facs img{width:auto;max-width:100%;max-height:calc(100vh - 90px)}
+  .facs img{width:auto;max-width:100%;max-height:calc(100vh - 90px - var(--stepH,0px))}   /* 아래에 붙는 '한 면씩 읽기' 막대에 사진 아랫부분이 가리지 않게 그 높이만큼 뺀다 */
 }
 .lines{list-style:none;margin:0;padding:6px 0;counter-reset:ln}
 .lines li{display:grid;grid-template-columns:3.4em minmax(0,1fr) auto;gap:6px;padding:5px 14px;border-left:3px solid transparent;align-items:baseline}
@@ -1366,7 +1366,10 @@ async function readNotes(g, seg, k, eng, useLM, ab){
     const R=await rd(x0+xv+3,x1,y0+s,y0+e), L=await rd(x0,x0+xv-3,y0+s,y0+e), W=await rd(x0,x1,y0+s,y0+e);
     let split=(R.conf*R.n+L.conf*L.n)/Math.max(1,R.n+L.n), nn=R.n+L.n, txt=R.text+L.text;
     const st=strips.filter(q=>q.y0>=y0+s-seg.w0 && q.y0<y0+e);   // 세 번째 줄(왼쪽 행에서 떼어 온 것)
-    if (split>W.conf){
+    if (window.__noteDbg) window.__noteDbg.push({pg:state.pages.length, k, s, e, w0:Math.round(seg.w0), bw:x1-x0, R:[R.text,+R.conf.toFixed(3),R.n], L:[L.text,+L.conf.toFixed(3),L.n], W:[W.text,+W.conf.toFixed(3),W.n]});   // 시험용: 협주 판정 근거
+    // 협주는 두 줄 다 글자가 있어야 한다. 흘림이 심한 행을 반으로 갈라 읽으면 한쪽이 비거나 한 글자뿐인데 확신도만 우연히 높게 나와 협주로 잘못 묶였다(홍계월전 103장본)
+    const both = R.text && L.text && R.n>=2 && L.n>=2;
+    if (both && split>W.conf){
       for (const q of st){ split=(split*nn+q.conf*q.n)/(nn+q.n); nn+=q.n; txt+=q.text; }
       keep.push({s,e,text:'〔'+txt+'〕',conf:split,n:nn});
     }
@@ -2646,6 +2649,9 @@ function renderHjFoot(){
   box.querySelector('.hjGo').title = box.querySelector('.hjNote').textContent;
 }
 $('hjFoot').querySelector('.hjGo').onclick=()=>{ const P=state.pages[state.cur]; if (P) toHanja(hjPages(P, $('hjFoot').querySelector('.hjScope input:checked').value)); };
+// '한 면씩 읽기' 막대(화면 아래에 붙음)의 높이를 CSS 변수로 둬서, 판본 사진이 막대에 가리지 않고 한 화면에 다 들어오게 한다
+try { const sb=$('stepbar'), setH=()=>document.documentElement.style.setProperty('--stepH', sb.hidden ? '0px' : (sb.offsetHeight+16)+'px');
+  new ResizeObserver(setH).observe(sb); new MutationObserver(setH).observe(sb,{attributes:true,attributeFilter:['hidden']}); setH(); } catch(e){}
 function renderStep(){
   renderHjFoot();
   const S=state.step, bar=$('stepbar'), P=state.pages[state.cur];

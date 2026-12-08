@@ -1356,7 +1356,7 @@ async function prepNotes(g, seg, eng, useLM, ab){
   }
   return gw || g;
 }
-// 필사본 판독기가 높임 빈칸을 '격자'로 읽는 것을 지운다. 학습 정답(장서각 전사문)에 빈칸 표시 [격자1]이 '격자'라는 글자로 남아 배운 것.
+// 필사본 판독기가 빈칸(필사자가 문장 사이를 띄워 쓴 자리)을 '격자'로 읽는 것을 지운다. 학습 정답(장서각 전사문)에 빈칸 표시 [격자1]이 '격자'라는 글자로 남아 배운 것.
 // 학습 자료에서 뺀 새 모델로 바꾸면 이 줄은 없애도 된다(12월 8일)
 const dropGyeokja=t=>t.replace(/격자/g,'');
 async function noteRead(g,eng,useLM,ab,a,c,t,b){

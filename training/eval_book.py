@@ -69,7 +69,7 @@ def _gt_raw(gf):
         gt = hypua2jamo.translate(gt, composed=True)
     gt = re.sub(r'<(title|name|edition|indo|note|date|extent|head|author|publisher)\b[^>]*>.*?</\1>', ' ', gt, flags=re.S)
     gt = re.sub(r'\[note\].*?\[/note\]', ' ', gt, flags=re.S)   # 장서각 전사문의 낱말 풀이(원문에 없음). 예: [note] 두굿겨: 기뻐∥... [/note]
-    gt = re.sub(r'\[\s*(?:격자|공격|대두|간자)\s*\d*\s*\]', ' ', gt)   # 장서각 전사문의 높임 빈칸 표시(원문에 글자 없음). 예: [격자1], [격자 2]
+    gt = re.sub(r'\[\s*(?:격자|공격|대두|간자)\s*\d*\s*\]', ' ', gt)   # 장서각 전사문의 빈칸 표시(원문에 글자 없음). [격자1]은 문장 사이를 띄워 쓴 자리, 공격·대두는 높임 표시
     return re.sub(r'<teiHeader>.*?</teiHeader>', ' ', gt, flags=re.S)
 
 

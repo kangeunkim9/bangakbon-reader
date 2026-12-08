@@ -22,8 +22,8 @@
     - 한자 병기: 문맥 보고 병기하기 시험(ByT5-small) `train_byt5_hanja.py`(자료는 드라이브 `4_말뭉치_비공개/byt5_hanja/`, 저장소에 넣지 않음), 뜻풀이 만들기 `build_hj_gloss.py`
     - 검증 작품의 원문이 정답을 다 덮는지 확인: `cover_check.py`, `cover_pending.py`
   - `training/probes/`: 한 가지를 재 보는 시험·분석 (결과는 드라이브 `기록/`)
-    - 앞 면에서 고친 글로 판독 모델의 마지막 층만 책에 맞추기 `adapt_head_probe.py`, 필사본 오류 짝·종류 `confusion_pilsa.py`, 학습 곡선 `learning_curve_pilsa.py`, 표기(디/지 등) 비교 `orth_check_pilsa.py`, 보정 문턱 `gate_lm_probe.py`, ByT5 문맥 읽기 `t5_context_probe.py`, LLM 한자 병기 `llm_hanja_probe.py`(DeepSeek·Claude·Gemini, 키는 Colab 보안 비밀), 띄어쓰기 오류 종류 `sp_errors.py`, 그 밖의 진단·자료 엿보기
-  - `training/old/`: 예전 판 모델 학습(`train_v8`~`v12`, PARSeq, PP-OCRv5)과 한 번 쓰고 끝난 정리 코드. 기록용이라 고치지 않는다
+    - 앞 면에서 고친 글로 판독 모델의 마지막 층만 책에 맞추기 `adapt_head_probe.py`, 필사본 오류 짝·종류 `confusion_pilsa.py`, 학습 곡선 `learning_curve_pilsa.py`, 표기(디/지 등) 비교 `orth_check_pilsa.py`, 보정 문턱 `gate_lm_probe.py`, ByT5 문맥 읽기 `t5_context_probe.py`, LLM 한자 병기 `llm_hanja_probe.py`(DeepSeek·Claude·Gemini, 키는 Colab 보안 비밀), 띄어쓰기 오류 종류 `sp_errors.py`, 그 밖의 진단
+  - `training/old/`: 예전 판 모델 학습(`train_v8`~`v12`, PARSeq, PP-OCRv5)과 한 번 쓰고 끝난 정리·자료 엿보기 코드. 기록용이라 고치지 않는다
 
 ## 판독기 구성 (바꿀 때 알아 둘 것)
 - 판본은 경판본·완판본·필사본 세 가지. 고른 판본에 따라 행 나누기와 언어 모델 보정이 달라진다.
@@ -35,7 +35,7 @@
 
 ## 반드시 지킬 것
 - `web/index.html`, `web/contributors.html`은 직접 고치지 않는다. `web/src`를 고친 뒤 `cd web/src && python3 build.py`로 만든다.
-- 고친 뒤에는 브라우저에서 예시 면으로 판독이 되는지 확인한다(`web/tests`의 시험 스크립트 참고). 필사본·여러 쪽 PDF에 영향이 있는 변경이면 그것도 확인한다.
+- 고친 뒤에는 브라우저에서 예시 면으로 판독이 되는지 확인한다(`web/tests/smoke.js`. 필사본은 `pilsatest.js`, 옛한글 자판은 `imetest.js`). 필사본·여러 쪽 PDF에 영향이 있는 변경이면 그것도 확인한다.
 - **사이트에 새 파일을 추가하면 `.github/workflows/pages.yml`의 복사 목록에도 넣는다.** 목록에 없으면 배포된 사이트에서 404가 난다.
 - 저장소 주인이 협업자로 등록한 사람은 main에 바로 올려도 된다(저장소 주인 허락). 올리기 전에 위 확인을 꼭 한다.
 - **커밋 작성자는 실제로 작업을 맡긴 사람의 GitHub 계정으로 한다.** AI 도구 이름(Claude 등)을 작성자로 두지 않는다. 작성자가 계정과 이어져야 GitHub의 Contributors에 그 사람이 뜬다.

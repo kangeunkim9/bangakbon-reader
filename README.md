@@ -99,7 +99,6 @@ web/                    판독기 웹페이지(정적 파일만으로 동작, Gi
   index.html            빌드된 페이지. 직접 고치지 않고 src를 고친 뒤 빌드
   src/                  페이지 원본(page.src.html), 판독 엔진(engine.js), 옛한글 자판(ime.js), 빌드(build.py)
   model_vsvtrp7_*.wasm  지금 판독 모델(SVTRv2, 9조각)
-  model_v10_*.wasm      앞 판독 모델(되돌리기용)
   lm7.gz.wasm           경판본·완판본 언어 모델
   lm7p.gz.wasm          필사본 언어 모델
   ndl_layout_*.wasm     필사본 행 찾기 모델(NDLOCR-Lite)
@@ -114,13 +113,14 @@ docs/                   사용법과 화면 사진
 .github/workflows/      main이 바뀌면 GitHub Pages에 자동 배포
 ```
 
-학습에 쓴 원자료와 정답 파일은 이용 조건 때문에 저장소에 넣지 않고 연구실 구글 드라이브에만 둡니다. 예전 판독 모델(5~9차)은 커밋 `560d6ef`에서 되살릴 수 있습니다(`git checkout 560d6ef -- archive`).
+학습에 쓴 원자료와 정답 파일은 이용 조건 때문에 저장소에 넣지 않고 연구실 구글 드라이브에만 둡니다. 예전 판독 모델은 git 기록에서 되살릴 수 있습니다. 5~9차는 커밋 `560d6ef`(`git checkout 560d6ef -- archive`), 10차는 커밋 `e482e44`(`git checkout e482e44 -- web/model_v10_0.wasm web/model_v10_1.wasm web/model_v10_2.wasm web/model_v10_3.wasm`)에 있습니다.
 
 ### 고쳐서 확인하기
 
 ```bash
 cd web/src && python3 build.py      # web/index.html 만들기
 cd web && python3 -m http.server    # http://localhost:8000 에서 확인
+cd web/tests && node smoke.js        # 예시 면 판독 시험(통과/실패)
 ```
 
 `web/index.html`은 직접 고치지 않습니다. 사이트에 새 파일을 더하면 `.github/workflows/pages.yml`의 복사 목록에도 넣습니다. 자세한 규칙은 [AGENTS.md](AGENTS.md)에 있습니다.

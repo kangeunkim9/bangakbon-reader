@@ -182,7 +182,7 @@ a{color:var(--accent)}
   <div class="card side" style="display:grid;gap:8px">
     <div class="llmTip" id="llmTip" hidden></div>
     <div class="bar"><button id="llmRun" hidden title="본문을 LLM에게 보내 처음부터 병기하게 하고, 사전에 있는 짝만 미리 달아요. 지금 보이는 건 사전만으로 단 제안이에요">LLM으로 처음부터 달기</button><button id="llmBack" hidden>사전 제안으로 되돌리기</button><span class="stat" id="stat"></span></div>
-    <form class="cmd" id="cmdForm" autocomplete="off"><label for="cmd">고칠 내용</label><input id="cmd" placeholder="예: 부인 → 夫人, 관직명은 모두 달아 줘"><button type="button" class="pri" id="cmdOk" title="바로 적용해요. LLM이 풀이한 지시는 미리 보기로 보여 주고 적용을 눌러야 바뀌어요">확인</button><button type="submit">미리 보기</button><button type="button" id="askLLM" hidden title="규칙으로 알아들을 수 있는 지시도 LLM에게 물어요">LLM에게 묻기</button></form>
+    <form class="cmd" id="cmdForm" autocomplete="off"><label for="cmd">고칠 내용</label><input id="cmd" placeholder="예: 부인 → 夫人, 관직명은 모두 달아 줘"><button type="submit" class="pri" id="cmdOk" title="바로 적용해요. LLM이 풀이한 지시는 미리 보기로 보여 주고 적용을 눌러야 바뀌어요">확인</button></form>
     <div class="llmStrip" id="llmStrip"></div>
     <div class="ex">예: <code>부인 → 夫人</code> · <code>소져 병기 안 함</code> · <code>3쪽부터 왈 → 曰</code> · <code>되돌리기</code>. 본문의 병기 자리나 표기를 누르면 칸에 들어가요.</div>
     <div class="prev" id="prev" hidden></div>
@@ -359,6 +359,7 @@ const HJ=/^[㐀-鿿豈-﫿\u{20000}-\u{2ffff}]+$/u;
 const inRange=(c,k)=>{ const no=IN.pages[S[k].pg].no; return (!c.a || no>=c.a) && (!c.b || no<=c.b); };
 function hits(c,k){ const s=S[k]; if (!inRange(c,k)) return false;
   if (c.type==='allon' || c.type==='alloff') return s.kind==='auto';
+  if (c.forms) return c.forms.includes(s.form);   // 같은 낱말의 여러 표기(상셔·상셰)를 한 묶음으로
   if (c.type==='first' && !c.form) return true;
   return s.form===c.form; }
 // 본문에 나온 차례(사전이 잡은 자리와 지시로 새로 만든 자리가 섞여 있어 S 차례와 다를 수 있다)
@@ -369,7 +370,7 @@ function recompute(){
   const ok=(c,k)=>{ const m=MAN.get(k); if (m && m.t>c.t0 && !c.force) return false; if (m && c.force && c.t0<m.t) return false; return true; };
   for (const c of CMDS){
     if (c.type==='first'){ const seen=new Set(); c.n=0;
-      for (const k of ord){ if (!hits(c,k) || !ON[k]) continue; const f=S[k].form; if (!seen.has(f)){ seen.add(f); continue; } if (ok(c,k)){ ON[k]=false; c.n++; } }
+      for (const k of ord){ if (!hits(c,k) || !ON[k]) continue; const f=c.forms?'*':S[k].form; if (!seen.has(f)){ seen.add(f); continue; } if (ok(c,k)){ ON[k]=false; c.n++; } }
       continue; }
     S.forEach((s,k)=>{ if (!hits(c,k) || !ok(c,k)) return;
       if (c.type==='set'){ ON[k]=true; VAL[k]=c.val; NO[k]=false; } else if (c.type==='off' || c.type==='alloff'){ ON[k]=false; NO[k]=c.type==='off'; } else if (c.type==='allon'){ ON[k]=true; VAL[k]=s.opts[0]; NO[k]=false; } });
@@ -413,7 +414,12 @@ function parseCmd(line){
   for (const [re,fn] of R){ if ((m=t.match(re))){ [a,b]=fn(m); t=(t.slice(0,m.index)+' '+t.slice(m.index+m[0].length)).trim(); break; } }
   t=t.replace(/[‘’“”'"「」『』]/g,'').replace(/\s+/g,' ').trim();
   // 처음 한 번만 병기: '한 번 병기한 낱말은 뒤에서는 병기하지 마', '처음 나올 때만 병기', '부인은 첫 번째만'
-  if (/(처음|첫\s*(?:번\s*)?(?:째|번)?|한\s*번)/.test(t) && /(만|뒤|다음|이후|나중|반복|두\s*번째)/.test(t) && !/[→=>]/.test(t)){
+  if (/(처음|첫\s*(?:번\s*)?(?:째|번)?|한\s*번|(?:제일|맨|가장)\s*앞)/.test(t) && /(만|뒤|다음|이후|나중|반복|두\s*번째)/.test(t) && !/[→=>]/.test(t)){
+    // 같은 낱말의 여러 표기: '상셔와 상셰는 같은 낱말이야, 합쳐서 제일 앞에 나온 것만 병기해'
+    const STOP=new Set(['다','둘','셋','넷','것','하나','나머지','모두','전부','뒤','앞','처음','낱말','표기']);
+    let fs=[...line.matchAll(/[‘'"“「『]([^’'"”」』]+)[’'"”」』]/g)].map(q=>q[1].trim()).filter(knownForm); fs=[...new Set(fs)];   // 따옴표로 묶은 표기가 먼저
+    if (fs.length<2) for (const w of t.split(/[\s·/.,!?]+/)){ if (STOP.has(w)) continue; const x=w.replace(/(?:이랑|랑|하고|와|과|은|는|도|을|를|이|가)$/,''); for (const y of [w,x]) if (y && !STOP.has(y) && knownForm(y) && !fs.includes(y)){ fs.push(y); break; } }
+    if (fs.length>=2 && /(합|같은|묶|모아|통틀|함께|둘|셋|·|\/)/.test(t)) return {type:'first', form:'', forms:fs, a, b};
     let form=''; if ((m=t.match(/^(\S+?)(?:은|는|도)\s/)) && knownForm(m[1])) form=m[1];
     return {type:'first', form, a, b};
   }
@@ -436,9 +442,9 @@ function parseCmd(line){
   return {type:'bad', text:line.trim()};
 }
 const rangeTxt=c=> c.a&&c.b ? (c.a===c.b?`${c.a}쪽 `:`${c.a}~${c.b}쪽 `) : c.a ? `${c.a}쪽부터 ` : c.b ? `${c.b}쪽까지 ` : '';
-function cmdText(c){ return rangeTxt(c)+(c.type==='set'?`${c.form} → ${c.val}` : c.type==='first' ? `${c.form||'모든 표기'} 처음 한 번만 병기` : `${c.form} 병기 안 함`); }
+function cmdText(c){ return rangeTxt(c)+(c.type==='set'?`${c.form} → ${c.val}` : c.type==='first' ? (c.forms ? `${c.forms.join('·')} 합쳐 처음 한 번만 병기` : `${c.form||'모든 표기'} 처음 한 번만 병기`) : `${c.form} 병기 안 함`); }
 // 'first' 지시를 적용하면 꺼질 곳(지금 상태 기준)
-function firstOff(c){ const seen=new Set(), out=[]; for (const k of docOrder()){ if (!hits(c,k) || !S[k].on) continue; const f=S[k].form; if (seen.has(f)) out.push(k); else seen.add(f); } return out; }
+function firstOff(c){ const seen=new Set(), out=[]; for (const k of docOrder()){ if (!hits(c,k) || !S[k].on) continue; const f=c.forms?'*':S[k].form; if (seen.has(f)) out.push(k); else seen.add(f); } return out; }
 async function preview(text, forceLLM, auto){
   let parts=text.split(/[,，\n]/).map(parseCmd).filter(Boolean); const pv=$('prev'); pv.innerHTML=''; let note='';
   document.querySelectorAll('.s.hl').forEach(e=>e.classList.remove('hl'));
@@ -539,7 +545,7 @@ function renderStrip(){ const el=$('llmStrip'); if (!el) return; const ready=llm
   el.hidden=!ready;
   el.querySelectorAll('[data-a="set"]').forEach(b=>b.onclick=openLLM);
   el.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{ $('cmd').value=b.dataset.x; $('cmd').focus(); });
-  $('askLLM').hidden=!ready; $('llmRun').hidden=!ready; $('llmRun').classList.toggle('pri', ready && !LLMSP); renderTip(); }
+  $('llmRun').hidden=!ready; $('llmRun').classList.toggle('pri', ready && !LLMSP); renderTip(); }
 // 맨 위 권하기: 한자 병기는 LLM으로 처음부터 달아야 잘 된다(유이양문록 권11 시험). LLM으로 단 뒤에는 숨긴다
 // 처음에 고르기: DeepSeek(LLM)으로 달지, 판독기 사전으로만 달지. 고르기 전에는 작업 칸을 감춘다
 let CHOICE=null;
@@ -596,7 +602,7 @@ async function askLLM(instr){
     const opts=[...new Set(l.flatMap(s=>s.opts))].slice(0,4).join('/'); return `${f}\t${l.length}\t${Object.entries(now).map(([v,n])=>v+':'+n).join(',')}\t${opts}\t${ctxOf(f)}`; });
   const pages=IN.pages.map(p=>p.no).filter(Boolean);
   const prompt=`너는 한국 고전소설(옛한글) 판독문에 한자를 병기하는 검수 도구의 보조야. 이용자의 지시를 아래 JSON 꼴의 명령으로만 바꿔.
-명령 종류: {"type":"set","form":"표기","val":"漢字","from":쪽번호|0,"to":쪽번호|0} = 그 표기를 모두 그 한자로 병기, {"type":"off","form":"표기","from":0,"to":0} = 그 표기는 병기하지 않음(그 표기의 모든 자리), {"type":"first","form":"표기 또는 빈 문자열","from":0,"to":0} = 처음 나온 곳 하나만 병기하고 뒤에 다시 나온 곳은 병기하지 않음(form이 빈 문자열이면 모든 표기에). '한 번 단 낱말은 뒤에서 달지 마'처럼 뒤쪽만 빼라는 지시에는 off가 아니라 first를 써.
+명령 종류: {"type":"first","forms":["표기1","표기2"],"from":0,"to":0} = 같은 낱말의 여러 표기(예: 상셔·상셰)를 한 묶음으로 보고, 묶음 전체에서 본문에 처음 나온 한 자리만 병기를 남기고 나머지는 모두 끔(이용자가 여러 표기가 같은 낱말이라거나 합쳐서 처음 것만 병기하라고 하면 이것을 써), {"type":"set","form":"표기","val":"漢字","from":쪽번호|0,"to":쪽번호|0} = 그 표기를 모두 그 한자로 병기, {"type":"off","form":"표기","from":0,"to":0} = 그 표기는 병기하지 않음(그 표기의 모든 자리), {"type":"first","form":"표기 또는 빈 문자열","from":0,"to":0} = 처음 나온 곳 하나만 병기하고 뒤에 다시 나온 곳은 병기하지 않음(form이 빈 문자열이면 모든 표기에). '한 번 단 낱말은 뒤에서 달지 마'처럼 뒤쪽만 빼라는 지시에는 off가 아니라 first를 써.
 form은 반드시 아래 표기 목록에 있는 표기를 그대로 써. 지시가 범주(예: 관직명, 인명)를 말하면 목록에서 그 범주에 드는 표기를 골라 각각 명령을 만들어. 확실하지 않은 표기는 넣지 마. 쪽 범위가 없으면 from, to는 0.
 출력은 {"commands":[...],"note":"한 줄 설명(한국어)"} JSON 하나만.
 있는 쪽: ${pages.length?Math.min(...pages)+'~'+Math.max(...pages):'?'}
@@ -608,6 +614,7 @@ ${rows.join('\n')}
   const m=txt.match(/\{[\s\S]*\}/); if (!m) throw new Error('알아볼 수 없는 답이 왔어요'+(txt.trim()?': '+txt.trim().slice(0,80):'(빈 답)'));
   let d; try { d=JSON.parse(m[0]); } catch(e){ throw new Error('답이 JSON 꼴이 아니에요: '+m[0].slice(0,80)); } const parts=[];
   for (const c of (d.commands||[])){ const form=String(c.form||'').trim();
+    if (c.type==='first' && Array.isArray(c.forms)){ const fs=[...new Set(c.forms.map(x=>String(x).trim()).filter(knownForm))]; if (fs.length>=2) parts.push({type:'first',form:'',forms:fs,a:+c.from||0,b:+c.to||0,llm:true}); else if (fs.length===1) parts.push({type:'first',form:fs[0],a:+c.from||0,b:+c.to||0,llm:true}); continue; }
     if (c.type==='first'){ if (!form || knownForm(form)) parts.push({type:'first',form:form||'',a:+c.from||0,b:+c.to||0,llm:true}); continue; }
     if (!form || !knownForm(form)) continue;
     const a=+c.from||0, b=+c.to||0;
@@ -679,9 +686,7 @@ async function llmRun(){
 }
 $('llmRun').onclick=llmRun;
 $('llmBack').onclick=()=>{ LLMSP=null; $('llmBack').hidden=true; render(); renderStrip(); };
-$('cmdForm').onsubmit=e=>{ e.preventDefault(); preview($('cmd').value); };
-$('cmdOk').onclick=()=>{ if ($('cmd').value.trim()) preview($('cmd').value, false, true); };
-$('askLLM').onclick=()=>{ if ($('cmd').value.trim()) preview($('cmd').value, true); };
+$('cmdForm').onsubmit=e=>{ e.preventDefault(); if ($('cmd').value.trim()) preview($('cmd').value, false, true); };   // 확인(또는 Enter): 규칙으로 알아들은 지시는 바로 적용, LLM이 풀이한 지시는 보여 주고 적용을 받는다
 document.querySelectorAll('.ex code').forEach(c=>c.onclick=()=>{ $('cmd').value=c.textContent; $('cmd').focus(); });
 $('copy').onclick=async()=>{ try{ await navigator.clipboard.writeText($('out').value); $('copied').textContent='복사했어요.'; }catch(e){ $('out').focus(); $('out').select(); $('copied').textContent='선택해 두었어요. Ctrl+C로 복사하세요.'; } };
 $('save').onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([$('out').value],{type:'text/plain;charset=utf-8'})); a.download=`${IN.name||'판독'}_한자병기.txt`; document.body.appendChild(a); a.click(); a.remove(); $('copied').textContent='저장했어요.'; };

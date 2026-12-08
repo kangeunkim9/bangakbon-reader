@@ -57,7 +57,8 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
 button.stopbtn{background:var(--warn);color:var(--bg);border-color:var(--warn);font-weight:700}
 button:disabled{opacity:.5;cursor:default}
 /* 입력 띠 */
-.teachLink{margin:0 0 12px;font-size:.92rem;color:var(--muted)} .teachLink a{font-weight:600;color:var(--accent)} @media (max-width:600px){ .teachLink span{display:none} }
+.teach .thead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px} .teach .thead h2{margin:0} .teach .thead .lead{flex:1 1 30em;margin:0;color:var(--muted)} .teach .thead button{flex:0 0 auto}
+.teach .tbody{flex-basis:100%;margin-top:4px;display:grid;gap:10px} .teach .tbody[hidden]{display:none} .teach .trainbar{flex-basis:100%}
 .teach{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;background:var(--accent-soft);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-bottom:16px}
 .teach[hidden]{display:none}
 .teach>div:first-child{flex:1 1 420px;min-width:0}
@@ -311,7 +312,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
   <header class="head">
     <h1>한글 고소설 자동 판독기</h1>
     <button class="reportbtn" id="reportOpen" type="button" aria-expanded="false">문제 알리기</button>
-    <p class="by">성균관대학교 국어국문학과 고전소설 연구실</p>
+    <p class="by">만든 사람들: 성균관대학교 국어국문학과 고전소설 연구실(김강은, 류선희, 이신영)</p>
   </header>
 
   <section class="report" id="reportPanel" hidden aria-label="문제 알리기">
@@ -321,7 +322,32 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     <div class="reportrow"><button class="primary" id="reportSend" type="button">GitHub 이슈로 보내기</button><button id="reportClose" type="button">닫기</button><span class="trainnote">GitHub 쓰기 창이 열립니다. GitHub 계정이 필요합니다.</span></div>
   </section>
 
-  <p class="teachLink" id="teachLink" hidden><a href="#teach">판독기를 함께 가르쳐 주세요 ↓</a> <span>판독기가 읽은 면을 고쳐 보내 주시면 판독기가 더 정확해져요</span></p>
+  <section class="teach" id="teach" hidden aria-label="판독기 함께 가르치기">
+    <div class="thead">
+      <h2>판독기를 함께 가르쳐 주세요</h2>
+      <p class="lead">내 자료가 없어도 국립중앙도서관 소장 고소설을 한 면씩 고쳐 보내며 판독기 학습을 도울 수 있어요. 내 자료는 아래에서 바로 읽으면 돼요.</p>
+      <button type="button" id="teachToggle" aria-expanded="false" aria-controls="teachBody">참여하기 ▾</button>
+    </div>
+    <div class="tbody" id="teachBody" hidden>
+      <p>단추를 누르면 위키미디어 공용에 공개된 국립중앙도서관 소장 고소설 가운데 한 면을 골라 판독기가 읽어 둡니다. 틀린 글자를 고친 뒤 <b>학습용으로 보내기</b>를 눌러 주세요. 사람이 고친 면이 모일수록 판독기가 정확해집니다. <b>고칠 작품 하나 받기</b>를 누르면 책 한 권을 통째로 받아 앞에서부터 한 면씩 이어서 고칠 수 있어요. 앞 면에서 고친 글자는 뒤 면에도 반영돼요. 보낸 면 사진과 판독문은 판독기 학습과 연구에 쓰이고, 고친 판독문은 다른 연구자도 쓸 수 있게 공개 자료(CC BY 4.0)로 내놓을 수 있어요. 이름을 적으면 <a href="contributors.html" target="_blank" rel="noopener">함께 고친 사람들</a>과 공개 자료에 기여자로 올라가요.</p>
+      <div class="go">
+      <button class="primary" id="randomPage" type="button">고칠 면 하나 받기</button>
+      <label class="rkind"><span class="vh">받을 판본</span><select id="randomKind" title="어떤 판본의 면을 받을지 고릅니다">
+        <option value="any">판본 아무거나</option><option value="bang">경판본(안성판 포함)</option><option value="wan">완판본</option><option value="pilsa">필사본</option></select></label>
+      <span class="bookrow"><button class="primary" id="randomBook" type="button" title="한 작품(책 한 권)의 PDF를 통째로 받아 한 면씩 이어서 고칩니다. 고친 내용은 이 브라우저에 저장돼서 나중에 이어서 할 수 있어요">고칠 작품 하나 받기</button>
+      <label class="rkind"><span class="vh">받을 작품</span><select id="bookPick" title="고칠 작품 하나 받기로 받을 작품을 고릅니다"><option value="">작품 아무거나</option></select></label></span>
+      <button id="myPagesBtn" type="button" aria-expanded="false" title="이 브라우저에서 '고칠 면 하나 받기'로 고친 면들을 다시 엽니다">내가 고친 면</button>
+      <a class="btn" id="contribLink" href="contributors.html" target="_blank" rel="noopener">함께 고친 사람들</a>
+      <input id="trainBy" class="ghonly-in" hidden placeholder="내 이름 (선택)" title="학습용으로 보낼 때 함께 보내는 이름이에요. 적으면 함께 고친 사람들에 올라가요" aria-label="학습용으로 보낼 때 쓸 이름, 선택" maxlength="40">
+      <span class="count" id="teachCount"></span>
+      <div class="mine" id="myPages" hidden></div>
+      </div>
+    </div>
+    <div class="trainbar" id="trainbar" hidden>
+        <p id="trainHint">모든 행을 확인한 뒤 보내 주세요. <b>고치지 않은 행도 맞는 것으로 학습</b>합니다. 읽을 수 없는 글자는 □, 반복 부호는 〃로 적어 주세요.</p>
+        <button class="primary" id="sendTrain">검수 끝, 학습용으로 보내기</button>
+      </div>
+  </section>
   <section class="intake" aria-label="판독할 자료">
     <label class="drop" id="drop" for="file">
       <input type="file" id="file" multiple accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,.json,application/json">
@@ -416,28 +442,6 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     <div class="row"><button class="primary" id="spaceSave">텍스트 파일로 저장</button> <button id="spaceCopy">복사</button></div>
   </section>
 
-  <section class="teach" id="teach" hidden aria-label="판독기 함께 가르치기">
-    <div>
-      <h2>판독기를 함께 가르쳐 주세요</h2>
-      <p>단추를 누르면 위키미디어 공용에 공개된 국립중앙도서관 소장 고소설 가운데 한 면을 골라 판독기가 읽어 둡니다. 틀린 글자를 고친 뒤 <b>학습용으로 보내기</b>를 눌러 주세요. 사람이 고친 면이 모일수록 판독기가 정확해집니다. <b>고칠 작품 하나 받기</b>를 누르면 책 한 권을 통째로 받아 앞에서부터 한 면씩 이어서 고칠 수 있어요. 앞 면에서 고친 글자는 뒤 면에도 반영돼요. 보낸 면 사진과 판독문은 판독기 학습과 연구에 쓰이고, 고친 판독문은 다른 연구자도 쓸 수 있게 공개 자료(CC BY 4.0)로 내놓을 수 있어요. 이름을 적으면 <a href="contributors.html" target="_blank" rel="noopener">함께 고친 사람들</a>과 공개 자료에 기여자로 올라가요.</p>
-    </div>
-    <div class="go">
-      <button class="primary" id="randomPage" type="button">고칠 면 하나 받기</button>
-      <label class="rkind"><span class="vh">받을 판본</span><select id="randomKind" title="어떤 판본의 면을 받을지 고릅니다">
-        <option value="any">판본 아무거나</option><option value="bang">경판본(안성판 포함)</option><option value="wan">완판본</option><option value="pilsa">필사본</option></select></label>
-      <span class="bookrow"><button class="primary" id="randomBook" type="button" title="한 작품(책 한 권)의 PDF를 통째로 받아 한 면씩 이어서 고칩니다. 고친 내용은 이 브라우저에 저장돼서 나중에 이어서 할 수 있어요">고칠 작품 하나 받기</button>
-      <label class="rkind"><span class="vh">받을 작품</span><select id="bookPick" title="고칠 작품 하나 받기로 받을 작품을 고릅니다"><option value="">작품 아무거나</option></select></label></span>
-      <button id="myPagesBtn" type="button" aria-expanded="false" title="이 브라우저에서 '고칠 면 하나 받기'로 고친 면들을 다시 엽니다">내가 고친 면</button>
-      <a class="btn" id="contribLink" href="contributors.html" target="_blank" rel="noopener">함께 고친 사람들</a>
-      <input id="trainBy" class="ghonly-in" hidden placeholder="내 이름 (선택)" title="학습용으로 보낼 때 함께 보내는 이름이에요. 적으면 함께 고친 사람들에 올라가요" aria-label="학습용으로 보낼 때 쓸 이름, 선택" maxlength="40">
-      <span class="count" id="teachCount"></span>
-      <div class="mine" id="myPages" hidden></div>
-      <div class="trainbar" id="trainbar" hidden>
-        <p id="trainHint">모든 행을 확인한 뒤 보내 주세요. <b>고치지 않은 행도 맞는 것으로 학습</b>합니다. 읽을 수 없는 글자는 □, 반복 부호는 〃로 적어 주세요.</p>
-        <button class="primary" id="sendTrain">검수 끝, 학습용으로 보내기</button>
-      </div>
-    </div>
-  </section>
 
 
   <section class="about">
@@ -2680,7 +2684,12 @@ $('randomBook').onclick=async()=>{ if (state.running) return; if (!COUNTS) await
   const v=$('bookPick').value, e=v && [...EXAMPLES, ...PILSA, ...LOCAL_BOOKS].find(x=>x[0]===v);
   const [t,n]= e ? [e[0],e[1]] : pickTarget($('randomKind').value); await openCommonsBook(t,n); };
 if (CFG.github && CFG.inbox) loadCounts();
-if (CFG.github && CFG.inbox){ $('teach').hidden=false; $('teachLink').hidden=false; }
+if (CFG.github && CFG.inbox){ $('teach').hidden=false;
+  // 참여하기: 처음에는 한 줄로 접어 두고, 한 번 펼친 사람(또는 이름을 적어 둔 사람)에게는 펼쳐 둔다
+  const setT=o=>{ $('teachBody').hidden=!o; $('teachToggle').setAttribute('aria-expanded',o); $('teachToggle').textContent=o?'접기 ▴':'참여하기 ▾'; $('teach').classList.toggle('open',o); };
+  let o0=false; try { o0 = localStorage.getItem('bk-teach-open')==='1' || !!localStorage.getItem('trainBy'); } catch(e){}
+  setT(o0); $('teachToggle').onclick=()=>{ const o=$('teachBody').hidden; setT(o); try { localStorage.setItem('bk-teach-open', o?'1':'0'); } catch(e){} };
+}
 // 주소로 특정 면 열기: ?f=File:...pdf&p=쪽&n=이름
 (()=>{ if (!CFG.github) return; const q=new URLSearchParams(location.search), f=q.get('f'), pg=+q.get('p');
   if (f && /^File:[^\/]+\.pdf$/i.test(f) && pg>0) setTimeout(()=>openCommons(f, (q.get('n')||f.replace(/^File:|\.pdf$/gi,'')).slice(0,40), pg), 300); })();

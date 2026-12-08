@@ -46,8 +46,8 @@
 ## 판독 방식
 
 ```mermaid
-flowchart LR
-  A[면 사진·PDF] --> B[행 나누기]
+flowchart TB
+  A[면 사진·PDF] --> B[행 나누기<br/>경판본·완판본: 규칙<br/>필사본: NDLOCR-Lite]
   B --> C[글자 읽기<br/>SVTRv2]
   C --> D[언어 모델 보정<br/>자모 7-gram]
   D --> E[판독문]
@@ -56,6 +56,7 @@ flowchart LR
   G --> H[한자 자동 병기<br/>사전 또는 LLM]
   H --> I[한자 병기한 글]
   E -.->|고쳐 보낸 면| J[다음 모델 학습]
+  J -.-> C
 ```
 
 1. **행 나누기**: 경판본·완판본은 테두리선을 지우고 열 방향 먹 분포로 세로 행을 찾습니다. 필사본은 일본 국립국회도서관 [NDLOCR-Lite](https://github.com/ndl-lab/ndlocr-lite)의 행 찾기 모델을 씁니다. 두 면이 나란히 찍힌 사진은 면을 나눠 오른쪽부터 읽습니다.

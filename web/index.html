@@ -2605,9 +2605,9 @@ async function toHanja(sel){
   try {
     setMsg('띄어쓴 글을 넘기는 중…');
     const pages=[];
-    for (const P of (sel || state.pages.filter(hjOK))){ if (!hjOK(P)) continue; if (!P.spDone) await spaceRun(P); const t=spacedOf(P); if (t.trim()) pages.push({label:plab(P), text:t}); }
+    for (const P of (sel || state.pages.filter(hjOK))){ if (!hjOK(P)) continue; if (!P.spDone) await spaceRun(P); const t=spacedOf(P); if (t.trim()) pages.push({label:plab(P), no:P.no, side:P.side||'', text:t}); }
     if (!pages.length){ if (w) w.close(); setMsg('넘길 띄어쓴 글이 없어요.', true); return; }
-    localStorage.setItem('bangakbon-reader:hanja-in', JSON.stringify({name:state.name||'', made:Date.now(), pages}));
+    localStorage.setItem('bangakbon-reader:hanja-in', JSON.stringify({name:state.name||'', made:Date.now(), pages, src:state.commons||'', kind:state.runKind||state.kind, model:runLabel(), inbox:CFG.inbox||'', from:location.host}));
     if (w) w.location.href='hanja.html'; else location.href='hanja.html';
     setMsg(`${pages.length}면의 띄어쓴 글을 새 창으로 넘겼어요.`);
   } catch(e){ if (w) w.close(); setMsg('넘기지 못했어요: '+(e.message||e), true); }
@@ -3327,7 +3327,7 @@ if (CFG.github && CFG.inbox){ $('teach').hidden=false;
 $('trySample').onclick=async()=>{ if (state.running) return; try { const b=await (await fetch('sample.jpg')).blob(); state.imp=null; setKind('pilsa'); const sf=new File([b],'뉴효공션ᄒᆡᆼ녹 권3 3쪽.jpg',{type:'image/jpeg'});   /* 예시 면은 필사본 */ sf.isSample=true; pick(sf); run(); } catch(e){ setMsg('예시 면을 불러오지 못했습니다.', true); } }; $('stop').onclick=()=>{ state.stop=true; $('stop').disabled=true; setMsg('멈추는 중입니다. 지금 읽던 행까지만 마치고 멈춥니다…'); };
 
 // ---------- 예시 면 ----------
-state.name = SAMPLE.name; state.useLM = !!CFG.lm;
+state.name = SAMPLE.name; state.useLM = !!CFG.lm; state.runKind = 'pilsa';   // 예시 면은 필사본
 state.pages = [{sample:true, no:SAMPLE.no, W:SAMPLE.W, H:SAMPLE.H, t:SAMPLE.t, bt:SAMPLE.bt, cols:SAMPLE.cols, status:'ok', url:'sample.jpg', lines:SAMPLE.lines.map((s,i)=>SAMPLE.sp ? {text:s,orig:s,sp:SAMPLE.sp[i][0],brk:!!SAMPLE.sp[i][1],spT:s} : {text:s,orig:s}), spDone:!!SAMPLE.sp}];
 renderAll();
 $('facsTitle').textContent='예시 · '+SAMPLE.title;

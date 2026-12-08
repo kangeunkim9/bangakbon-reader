@@ -40,6 +40,7 @@ button,.btn{font:inherit;font-size:.9rem;padding:7px 14px;min-height:36px;border
 button.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 button:disabled{opacity:.5;cursor:default}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#hjBy{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:.9rem;width:11em;max-width:100%} #sendBar{margin-top:8px}
 .stat{color:var(--muted);font-size:.86rem}
 textarea{width:100%;min-height:160px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:1.05rem/1.9 var(--f-old)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.84rem;color:var(--muted)}
@@ -207,6 +208,7 @@ a{color:var(--accent)}
   <div id="docs" style="display:grid;gap:12px"></div>
   <div class="card" style="margin-top:12px;display:grid;gap:8px">
     <div class="bar"><button class="pri" id="save">병기한 글 저장(.txt)</button><button id="copy">복사</button><span class="stat" id="copied"></span></div>
+    <div class="bar" id="sendBar" hidden><input id="hjBy" placeholder="내 이름 (선택)" aria-label="학습용으로 보낼 때 쓸 이름, 선택" title="적으면 함께 고친 사람들에 올라가요"><button id="sendHj" title="검수를 마친 병기를 연구실로 보내 한자 병기 학습에 써요">검수 끝, 학습용으로 보내기</button><span class="stat" id="sendStat">병기를 다 확인한 뒤 보내 주세요. 보낸 글은 한자 병기 학습에 쓰여요.</span></div>
     <textarea id="out" readonly aria-label="병기한 글"></textarea>
   </div>
   </div>
@@ -303,16 +305,18 @@ function render(){
     const d=document.createElement('div'); d.className='doc'; d.dataset.pi=pi; d.append(annotate(pg.text, pi)); box.append(d); docs.append(box);
   }
   S.forEach((_,k)=>paint(k)); refresh(); renderHist(); $('work').hidden=false;
+  if (IN.inbox){ $('sendBar').hidden=false; try { $('hjBy').value=localStorage.getItem('trainBy')||''; } catch(e){} }
 }
 function paint(k){ const s=S[k], el=document.querySelector(`.s[data-k="${k}"]`), sup=el.querySelector('sup');
   if (!s.on && (s.kind==='user' || (s.no && s.kind!=='auto'))){ el.className='s'; sup.textContent=''; return; }   // 지시로 새로 만든 자리이거나, 후보인데 사람이 '병기 안 함'을 고른 자리: 표시 없이 본문만
   el.className='s '+(s.on ? (s.kind==='auto'&&s.val===s.opts[0]?'auto':'pick') : (s.kind==='auto'?'auto off':'cand'));
   sup.textContent = s.on ? `(${s.val})` : s.kind==='auto' ? `(${s.opts[0]})` : s.opts.join('·'); }
+// 면마다 병기한 글
+function pageTexts(){ return [...document.querySelectorAll('#docs .page')].map(box=>{ let t=''; for (const n of box.querySelector('.doc').childNodes){ if (n.nodeType===3) t+=n.textContent; else { const s=S[+n.dataset.k]; t+=s.form+(s.on?`(${s.val})`:''); } } return t; }); }
 function outText(){
-  const parts=[];
-  document.querySelectorAll('#docs .page').forEach(box=>{
-    let t=''; for (const n of box.querySelector('.doc').childNodes){ if (n.nodeType===3) t+=n.textContent; else { const s=S[+n.dataset.k]; t+=s.form+(s.on?`(${s.val})`:''); } }
-    const h=box.querySelector('h3'); parts.push((h?`## ${h.textContent}\n`:'')+t);
+  const parts=[], T=pageTexts();
+  document.querySelectorAll('#docs .page').forEach((box,i)=>{
+    const h=box.querySelector('h3'); parts.push((h?`## ${h.textContent}\n`:'')+T[i]);
   });
   return (IN.name?`# ${IN.name} 한자 병기 (자동 제안, 사람이 확인할 것)\n\n`:'')+parts.join('\n\n')+'\n';
 }
@@ -689,6 +693,20 @@ $('llmBack').onclick=()=>{ LLMSP=null; $('llmBack').hidden=true; render(); rende
 $('cmdForm').onsubmit=e=>{ e.preventDefault(); if ($('cmd').value.trim()) preview($('cmd').value, false, true); };   // 확인(또는 Enter): 규칙으로 알아들은 지시는 바로 적용, LLM이 풀이한 지시는 보여 주고 적용을 받는다
 document.querySelectorAll('.ex code').forEach(c=>c.onclick=()=>{ $('cmd').value=c.textContent; $('cmd').focus(); });
 $('copy').onclick=async()=>{ try{ await navigator.clipboard.writeText($('out').value); $('copied').textContent='복사했어요.'; }catch(e){ $('out').focus(); $('out').select(); $('copied').textContent='선택해 두었어요. Ctrl+C로 복사하세요.'; } };
+// 검수한 병기를 학습용으로 보내기(판독기가 넘겨준 학습 자료 창구로). 글만 보낸다
+async function sendHanja(){
+  const b=$('sendHj'), st=$('sendStat'); b.disabled=true; st.textContent='보내는 중…';
+  try {
+    const T=pageTexts(), by=$('hjBy').value.trim().slice(0,40); try { localStorage.setItem('trainBy', by); } catch(e){}
+    const d={type:'hanja', name:IN.name||'', src:IN.src||'', kind:IN.kind||'', model:IN.model||'', llm:!!LLMSP, cmds:CMDS.map(c=>c.text||''), manual:MAN.size, by,
+      pages:IN.pages.map((pg,i)=>({label:pg.label||'', no:pg.no||0, side:pg.side||'', spaced:pg.text, hanja:T[i]||''})), at:new Date().toISOString(), from:IN.from||location.host};
+    const r=await fetch(IN.inbox,{method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(d)}); const j=await r.json();
+    if (!j.ok) throw new Error(j.error||'');
+    st.textContent=`보냈어요(${d.pages.length}면). 고맙습니다.`;
+  } catch(e){ st.textContent='보내지 못했어요. 잠시 뒤 다시 눌러 주세요.'; }
+  finally { b.disabled=false; }
+}
+$('sendHj').onclick=sendHanja;
 $('save').onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([$('out').value],{type:'text/plain;charset=utf-8'})); a.download=`${IN.name||'판독'}_한자병기.txt`; document.body.appendChild(a); a.click(); a.remove(); $('copied').textContent='저장했어요.'; };
 $('goPaste').onclick=()=>{ const t=$('inp').value.trim(); if (!t) return; IN={name:'', pages:[{label:'', text:t}]}; render(); };
 // ---- 시작 ----

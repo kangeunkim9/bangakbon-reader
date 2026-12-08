@@ -1,4 +1,4 @@
-// 고소설 판독기 학습 자료 받는 창구 (Google Apps Script 웹 앱)
+// 한글 고소설 자동 판독기 학습 자료 받는 창구 (Google Apps Script 웹 앱)
 // 판독기에서 '학습용으로 보내기'를 누르면 면 사진(JPEG)과 고친 판독문(JSON)이
 // 내 드라이브 방각본_판독기/7_보내준_면/받은날짜 폴더에 쌓인다.
 // 배포: 배포 → 새 배포 → 웹 앱, 실행 사용자 '나', 액세스 '모든 사용자'
@@ -48,7 +48,7 @@ function doGet() {
     var shown = nm && hide.indexOf(nm) < 0 ? nm : '';
     list.push({name: shown, pages: w[nm].p, lines: w[nm].l, first: w[nm].f, last: w[nm].t});
   }
-  return out_({ok: true, service: '고소설 판독기 학습 자료 창구', total: total, counts: c, contributors: list});
+  return out_({ok: true, service: '한글 고소설 자동 판독기 학습 자료 창구', total: total, counts: c, contributors: list});
 }
 
 function doPost(e) {

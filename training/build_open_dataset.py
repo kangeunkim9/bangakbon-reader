@@ -85,7 +85,7 @@ print('작품', len({nfc(d.get('src')) for d in pages}), '종')
 
 # 4) 열 설명서(README.md). Zenodo에 올릴 때 함께 올린다
 n_works = len({nfc(d.get('src')) for d in pages})
-readme = f"""# 고소설 판독기 고쳐 보낸 면 자료집 (Corrected Pages from the Korean Old Novel Reader)
+readme = f"""# 한글 고소설 자동 판독기 고쳐 보낸 면 자료집 (Corrected Pages from the Korean Old Novel Reader)
 
 한글 고소설 자동 판독기(https://kangeunkim9.github.io/bangakbon-reader/)가 읽은 판독문을
 연구자가 원문 사진과 대조해 고친 결과입니다. 면 사진, 판독기가 처음 읽은 글, 사람이 고친 글을
@@ -136,7 +136,7 @@ readme = f"""# 고소설 판독기 고쳐 보낸 면 자료집 (Corrected Pages 
 | edit_types | 고친 곳마다 사람이 고른 오류 종류(JSON, 고르지 않았으면 빈칸) |
 
 ## 인용
-김강은 외, 고소설 판독기 고쳐 보낸 면 자료집, 성균관대학교 국어국문학과 고전소설 연구실. (DOI는 Zenodo 게시 뒤 적습니다)
+김강은 외, 한글 고소설 자동 판독기 고쳐 보낸 면 자료집, 성균관대학교 국어국문학과 고전소설 연구실. (DOI는 Zenodo 게시 뒤 적습니다)
 """
 open(OUT + '/README.md', 'w', encoding='utf-8').write(readme)
 print('저장', OUT)

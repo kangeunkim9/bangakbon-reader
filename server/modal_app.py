@@ -23,6 +23,7 @@ parts = ' '.join(f'{REPO_RAW}model_vsvtr{MODEL_TAG}_{i}.wasm' for i in range(N_P
 image = (modal.Image.from_registry('nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04', add_python='3.11')
          .apt_install('curl')
          .pip_install('onnxruntime-gpu==1.20.2', 'numpy<2', 'fastapi[standard]==0.115.6')
+         .env({'BK_GPU': GPU})   # 서버 안에서도 같은 설정을 보게
          .run_commands(f'mkdir -p /model && cd /model && for u in {parts}; do curl -sfL "$u" >> svtr.onnx; done && ls -la /model'))
 
 app = modal.App('bangakbon-reader', image=image)

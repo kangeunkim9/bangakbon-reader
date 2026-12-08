@@ -558,11 +558,28 @@ function makeServerEngine(cs){
       const j = await r.json();
       j.out.forEach((o,i)=>{ const raw=atob(o.y), u8=new Uint8Array(raw.length); for (let k=0;k<raw.length;k++) u8[k]=raw.charCodeAt(k);
         batch[i].res({y:f16(new Uint16Array(u8.buffer)), T:o.T, C:o.C}); });
-    } catch(e){ batch.forEach(b=>b.rej(e)); }
+    } catch(e){   // 서버가 중간에 안 되면 내 컴퓨터 엔진으로 이어 읽는다(처음이면 엔진을 받는다)
+      console.warn('판독 서버 실패, 내 컴퓨터에서 이어 읽습니다:', e);
+      try { if (!eng.fb) eng.fb = loadLocalEngine(kindCfg()); const L=await eng.fb; eng.broken=true; eng.label='판독 서버가 안 돼서 내 컴퓨터('+L.label+')';
+        batch.forEach(b=>L.run(b.full, b.shape).then(b.res, b.rej)); }
+      catch(e2){ batch.forEach(b=>b.rej(e)); }
+    }
   };
   // 한꺼번에 들어온 행들을 모아 한 번에 보낸다(행마다 따로 보내면 왕복이 많아 느리다)
-  eng.run = (data, shape)=>new Promise((res,rej)=>{ q.push({data:data.slice(0,48*shape[3]), shape, res, rej}); if (q.length>=32) flush(); else if (!timer) timer=setTimeout(flush, 25); });
+  eng.run = (data, shape)=>{ if (eng.broken && eng.fb) return eng.fb.then(L=>L.run(data, shape));   // 한 번 실패하면 이번 판독은 끝까지 내 컴퓨터로
+    return new Promise((res,rej)=>{ q.push({data:data.slice(0,48*shape[3]), full:data.slice(), shape, res, rej}); if (q.length>=32) flush(); else if (!timer) timer=setTimeout(flush, 25); }); };
   return eng;
+}
+// 내 컴퓨터에서 읽는 엔진(판독 모델을 받아 워커에 띄운다). 서버가 중간에 안 될 때도 이것으로 이어 읽는다
+async function loadLocalEngine(K){
+  const key=K.model.join(','); if (state.engs[key]) return state.engs[key];
+  let got=0; const tick=(n)=>{ got+=n; setMsg(`판독 엔진 내려받는 중 ${(got/1e6).toFixed(0)} / 약 ${K.approxMB}MB (처음 한 번만)`); setBar(got/(K.approxMB*1e6)); };
+  ort.env.wasm.wasmPaths='./'; ort.env.wasm.numThreads=1; ort.env.wasm.proxy=false;
+  const parts = await Promise.all(K.model.map(u=>fetchBytes(u,tick)));
+  const buf = new Uint8Array(parts.reduce((a,b)=>a+b.length,0)); let o=0; for (const p of parts){ buf.set(p,o); o+=p.length; }
+  const cs = (await (await fetchCached(K.charset)).json()).chars;
+  setMsg('판독 엔진 준비 중…');
+  return state.engs[key] = await makeRunners(buf, cs);
 }
 async function loadEngine(needLM){
   const K=kindCfg(); KP.FMT = K.fmt||'crnn';
@@ -570,16 +587,9 @@ async function loadEngine(needLM){
   if (srv){ setMsg('판독 서버 깨우는 중… (오래 쉬었으면 처음 한 번 10~20초)'); srv = await pingServer(); if (!srv) console.warn('판독 서버에 닿지 않아 내 컴퓨터에서 읽습니다'); }
   const key = (srv?'server:':'')+K.model.join(',');
   state.eng = state.engs[key] || null;
+  if (state.eng && state.eng.broken){ state.eng.broken=false; state.eng.label='판독 서버'; }   // 지난번에 서버가 안 됐어도 이번에 다시 깨어 있으면 서버로
   if (!state.eng && srv){ const cs=(await (await fetchCached(K.charset)).json()).chars; state.eng = state.engs[key] = makeServerEngine(cs); }
-  if (!state.eng){
-    let got=0; const tick=(n)=>{ got+=n; setMsg(`판독 엔진 내려받는 중 ${(got/1e6).toFixed(0)} / 약 ${K.approxMB}MB (처음 한 번만)`); setBar(got/(K.approxMB*1e6)); };
-    ort.env.wasm.wasmPaths='./'; ort.env.wasm.numThreads=1; ort.env.wasm.proxy=false;
-    const parts = await Promise.all(K.model.map(u=>fetchBytes(u,tick)));
-    const buf = new Uint8Array(parts.reduce((a,b)=>a+b.length,0)); let o=0; for (const p of parts){ buf.set(p,o); o+=p.length; }
-    const cs = (await (await fetchCached(K.charset)).json()).chars;
-    setMsg('판독 엔진 준비 중…');
-    state.eng = state.engs[key] = await makeRunners(buf, cs);
-  }
+  if (!state.eng) state.eng = state.engs[key] = await loadLocalEngine(K);
   // 필사본은 필사본 정답으로 만든 빈도표, 경판본·완판본은 방각본 빈도표를 쓴다. 한 번 받은 것은 다시 받지 않는다
   const lmUrl = (state.runKind==='pilsa' && CFG.lmPilsa) || CFG.lm;
   if (needLM){

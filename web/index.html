@@ -292,6 +292,8 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 .hjrow small{color:var(--muted);font-size:.8rem;flex-basis:100%}
 .hjrow .hjlab{font-size:.88rem;font-weight:600}
 .stepbar .hjrow{justify-content:flex-end}
+.foot>.hjrow{flex-basis:auto;margin-left:auto;border-top:0;padding-top:0;justify-content:flex-end} .foot>.hjrow small{text-align:right}   /* 저장 단추 줄 오른쪽 끝 */
+.foot>.br{flex-basis:100%;height:0}
 .stepbar .hjrow small{display:none}
 .stepbar .hjrow .seg label{padding:4px 10px}
 /* 넓은 화면: '한 면씩 읽기' 막대를 두 줄로 얇게. 왼쪽 안내·단축키 | 가운데 두 선택 칸 | 오른쪽 단추·한자 병기 */
@@ -428,6 +430,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
     <button id="copyAll">전체 복사</button>
     <button id="spaceBtn" title="면마다 띄어쓴 글을 모아 한 파일로 만듭니다">띄어쓴 전사문 모으기</button>
     <div class="hjrow" id="hjFoot" hidden><span class="hjlab">한자 병기</span><span class="seg hjScope" role="radiogroup" aria-label="한자 병기에 넘길 면"></span><button type="button" class="hjGo" title="고른 면의 띄어쓴 글을 새 창으로 넘겨 한자 병기를 제안받습니다">한자 자동 병기</button><small class="hjNote"></small></div>
+    <span class="br" aria-hidden="true"></span>
     <small id="editInfo"></small>
     <small id="saveInfo" title="고친 내용은 몇 초마다 이 브라우저에 저장돼요. 컴퓨터가 꺼져도 같은 브라우저로 다시 열면 위의 '최근 작업'에서 이어서 할 수 있어요. 브라우저 기록을 지우면 함께 지워지니, 오래 걸리는 작업은 결과 파일(.json)도 저장해 두세요."></small>
     <small id="trainCount"></small>

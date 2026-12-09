@@ -112,7 +112,18 @@ def clean_boxes(bs, W, H):
             if ov>0.5*mw and (yo>0.3*(b[3]-b[1]) or -yo<0.02*H):
                 o[:]=[min(o[0],b[0]),min(o[1],b[1]),max(o[2],b[2]),max(o[3],b[3])]; break
         else: out.append(b)
-    return sorted(out,key=lambda b:-b[0])
+    return order_tiers(out)
+def order_tiers(bs):
+    """행 차례: 보통은 오른쪽 행부터. 위아래 두 단(이상)으로 나뉜 면(목록 면 등)은 위 단을 오른쪽부터 다 읽고 아래 단으로 간다(engine.js의 KP.orderTiers와 같다)."""
+    rl=lambda a:sorted(a,key=lambda b:-b[0])
+    if len(bs)<6: return rl(bs)
+    gs=[]; y1=-1
+    for b in sorted(bs,key=lambda b:b[1]):
+        if not gs or b[1]>y1: gs.append([]); y1=b[3]
+        else: y1=max(y1,b[3])
+        gs[-1].append(b)
+    if len(gs)<2 or any(len(g)<3 for g in gs): return rl(bs)
+    return [b for g in gs for b in rl(g)]
 def _fit(ys, xs, w):
     sw=w.sum()
     if sw<=0: return None

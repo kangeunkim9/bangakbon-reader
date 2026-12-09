@@ -234,7 +234,17 @@ KP.cleanBoxes = function(bs, W, H){
     }
     if (!merged) out.push(b.slice());
   }
-  return out.sort((p,q)=>q[0]-p[0]);
+  return KP.orderTiers(out);
+};
+// 행 차례: 보통은 오른쪽 행부터. 목록 면처럼 위아래 두 단(이상)으로 나뉜 면은 위 단을 오른쪽부터 다 읽고 아래 단으로 간다.
+// 단은 세로로 겹치는 상자끼리 묶어 찾고(어느 상자도 걸치지 않는 가로 틈이 있으면 단이 나뉨), 단마다 행이 3개 이상일 때만 단으로 본다.
+KP.orderTiers = function(bs){
+  const rl=a=>a.slice().sort((p,q)=>q[0]-p[0]);
+  if (bs.length<6) return rl(bs);
+  const by=bs.slice().sort((p,q)=>p[1]-q[1]), gs=[]; let g=null, y1=-1;
+  for (const b of by){ if (!g || b[1]>y1){ g=[]; gs.push(g); y1=b[3]; } else y1=Math.max(y1,b[3]); g.push(b); }
+  if (gs.length<2 || gs.some(g=>g.length<3)) return rl(bs);
+  return gs.flatMap(rl);
 };
 function pctl(arr, q){ // numpy percentile(linear)
   const a=Float64Array.from(arr).sort(), n=a.length; if (!n) return 0;

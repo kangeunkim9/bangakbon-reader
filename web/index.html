@@ -707,7 +707,17 @@ KP.cleanBoxes = function(bs, W, H){
     }
     if (!merged) out.push(b.slice());
   }
-  return out.sort((p,q)=>q[0]-p[0]);
+  return KP.orderTiers(out);
+};
+// 행 차례: 보통은 오른쪽 행부터. 목록 면처럼 위아래 두 단(이상)으로 나뉜 면은 위 단을 오른쪽부터 다 읽고 아래 단으로 간다.
+// 단은 세로로 겹치는 상자끼리 묶어 찾고(어느 상자도 걸치지 않는 가로 틈이 있으면 단이 나뉨), 단마다 행이 3개 이상일 때만 단으로 본다.
+KP.orderTiers = function(bs){
+  const rl=a=>a.slice().sort((p,q)=>q[0]-p[0]);
+  if (bs.length<6) return rl(bs);
+  const by=bs.slice().sort((p,q)=>p[1]-q[1]), gs=[]; let g=null, y1=-1;
+  for (const b of by){ if (!g || b[1]>y1){ g=[]; gs.push(g); y1=b[3]; } else y1=Math.max(y1,b[3]); g.push(b); }
+  if (gs.length<2 || gs.some(g=>g.length<3)) return rl(bs);
+  return gs.flatMap(rl);
 };
 function pctl(arr, q){ // numpy percentile(linear)
   const a=Float64Array.from(arr).sort(), n=a.length; if (!n) return 0;
@@ -1502,7 +1512,7 @@ async function run(only, opt){ if (typeof only!=='number') only=0; opt=opt||{}; 
     let eng = state.imp ? null : await loadEngine(useLM);   // 미리 판독한 결과만 띄울 때는 엔진을 받지 않는다
     if (state.stop){ setMsg('판독을 멈췄습니다. 파일을 다시 고르고 판독 시작을 누르세요.'); return false; }   // 엔진을 받는 동안 멈추기를 눌렀으면 읽지 않고 끝낸다
     if (only){ ins = state.pages.findIndex(p=>p.no===only); if (ins<0) ins=state.pages.length; state.pages = state.pages.filter(p=>p.no!==only); }
-    else if (!app){ state.pages=[]; state.name=state.file.srcName||state.file.name.replace(/\.[^.]+$/,''); state.fileKey=fnv(state.file.name+'|'+state.file.size); unGone(state.fileKey); state.cur=0; state.useLM=useLM; }
+    else if (!app){ state.pages=[]; state.name=state.file.srcName||state.file.name.replace(/\.[^.]+$/,''); state.fileKey=fnv(state.file.name+'|'+state.file.size); unGone(state.fileKey); state.cur=0; state.pinCur=false; state.useLM=useLM; }
     renderPages();
     nBefore = state.pages.length;
     // 이 책에서 확인한(다음 면으로 넘긴) 면의 고친 글로 언어 모델을 이 책에 맞춘다
@@ -1519,6 +1529,7 @@ async function run(only, opt){ if (typeof only!=='number') only=0; opt=opt||{}; 
           lines:(iq.lines||[]).map(t=>typeof t==='string' ? {text:t, orig:t} : {...t}), conf:iq.conf||[], status:iq.status||'ok', note:iq.note||'', reveal:!!iq.reveal, flipped:!!iq.flipped, spDone:!!iq.spDone, ...(iq.spAuto?{spAuto:iq.spAuto}:{}), ...(iq.spChecked===false?{spChecked:false}:{}), ...(iq.lost?{lost:iq.lost}:{}), ...(iq.checked?{checked:true}:{}), url: await previewURL(g), full: await fullJPEG(g)};
           if (!(iq.lines||[]).some(t=>typeof t==='object' && t.removed)) markEdgeJunk(P);
         state.pages.push(P); if (state.pages.length===1) state.cur=0;
+        resumeJump(P, iq);
         done++; setMsg(`${lab} 불러옴 (${state.imp.resumed?'저장해 둔 결과':'미리 판독한 결과'})`); setBar(done/(state.total||1)); renderPages(); if (state.cur===state.pages.length-1) renderCurrent(); await idle(); continue;
       }
       if (!eng){ eng = await loadEngine(useLM); if (useLM) eng.LMx = bookLM(eng, []); }
@@ -1538,7 +1549,7 @@ async function run(only, opt){ if (typeof only!=='number') only=0; opt=opt||{}; 
       state.pages.push(P); const idx=state.pages.length-1; if (app) P._bg=true;
       if (seg.cols.length<6){ P.status='empty'; P.cols=[]; }
       else {
-        if (idx===0 || (!opt.step && !app && state.cur===idx-1)){ state.cur=idx; }
+        if (idx===0 || (!opt.step && !app && !state.pinCur && state.cur===idx-1)){ state.cur=idx; }
         // 행 그림을 만들어 여러 판독기(워커)에 나눠 맡긴다. 처음 6행을 먼저 읽어 표지·빈 면이면 그만 읽는다
         let n=seg.cols.length, res=new Array(n); let got=0;
         if (seg.rows && state.runKind==='pilsa'){ try { g=await prepNotes(g,seg,eng,useLM,(CFG.lmAB||{})[state.runKind]||[]); } catch(e){ console.warn('협주 훑기 실패', e); } }
@@ -1769,6 +1780,15 @@ function setMsg(t,err){ const m=$('msg'); m.textContent=(state.bgPrefix&&!err?st
 function setBar(f){ $('barI').style.width=(Math.max(0,Math.min(1,f))*100).toFixed(1)+'%'; }
 
 // ---------- 화면 ----------
+// 저장해 둔 결과를 이어서 열 때: 저장할 때 보던 면(없으면 처음으로 확인 안 한 면)으로 바로 가서 그 면이 보이게 둔다. 저장소 주인 요청, 12월 9일
+function resumeJump(P, iq){
+  const I=state.imp; if (!I || I._jumped) return;   // 결과 파일(.json)을 넣었을 때도, 최근 작업·이어서 하기로 열 때도
+  const c=I.cur, hit = c ? (P.no===c.no && (P.side||'')===(c.side||'')) : (!iq.checked && P.status==='ok' && state.pages.some(q=>q!==P && q.checked));
+  if (!hit) return;
+  I._jumped=true; state.pinCur=true; state.cur=state.pages.length-1; renderAll();
+  requestAnimationFrame(()=>{ const b=$('bench'); if (b) b.scrollIntoView({block:'start'}); });
+}
+function curKey(){ const P=state.pages[state.cur]; return P && !P.sample ? P.no+'|'+(P.side||'') : ''; }
 function renderAll(){ renderPages(); renderCurrent(); renderEditInfo(); renderTrain(); }
 function renderPages(){
   const nav=$('pages'); nav.innerHTML='';
@@ -1781,6 +1801,8 @@ function renderPages(){
     b.onclick=()=>{ state.cur=i; renderPages(); renderCurrent(); };
     nav.appendChild(b);
   });
+  const cb=nav.querySelector('[aria-current="true"]');   // 지금 면 단추가 쪽 목록 가운데쯤 보이게(가로로만 옮긴다)
+  if (cb){ const nr=nav.getBoundingClientRect(), br=cb.getBoundingClientRect(); if (br.left<nr.left || br.right>nr.right) nav.scrollLeft += (br.left+br.width/2)-(nr.left+nr.width/2); }
 }
 let active=-1;
 // 상자(P.cols)는 판독기가 찾은 행에만 있다. 직접 넣은 행은 건너뛰고 세어 상자 번호와 행 번호를 잇는다
@@ -2710,7 +2732,7 @@ async function startRun(){
   const ok=await run(0,{step:true, a, b:end});
   if (state.step!==S) return;
   if (!ok){ renderStep(); return; }
-  if (end>a){ const i=state.pages.findIndex(p=>!p.checked && p.status==='ok'); if (i>=0 && i!==state.cur){ state.cur=i; renderAll(); } }
+  if (end>a && !state.pinCur){ const i=state.pages.findIndex(p=>!p.checked && p.status==='ok'); if (i>=0 && i!==state.cur){ state.cur=i; renderAll(); } }
   renderStep(); stepPrefetch();
 }
 async function stepPrefetch(){
@@ -2909,7 +2931,8 @@ function snapshot(){
   // 아직 읽는 중인 면(행 일부만 읽음)은 저장하지 않는다. 이어서 할 때 그 면부터 다시 읽음
   const pages=state.pages.filter(P=>!P.sample && !P._bg && !(state.running && P.status==='ok' && P.lines.length<(P.cols||[]).length)).map(P=>({no:P.no, side:P.side||'', split:P.split||null, srcW:P.srcW||P.W, W:P.W, H:P.H, t:P.t, bt:P.bt, cols:P.cols,
     lines:P.lines.map(l=>{ const o={text:l.text, orig:l.orig}; if (l.removed) o.removed=true; if (l.added) o.added=true; if (memoRanges(l).length){ o.memoTo=l.memoTo; o.memoAt=l.memoAt; } if (lowRanges(l).length){ o.lowOf=l.lowOf; o.lowAt=l.lowAt; } tyPrune(l); if (l.ty) o.ty=l.ty; if (P.spDone){ spEnsure(l); o.sp=l.sp; if (l.brk) o.brk=true; } return o; }), conf:P.conf||[], status:P.status, note:P.note||'', reveal:!!P.reveal, flipped:!!P.flipped, spDone:!!P.spDone, ...(P.spAuto?{spAuto:P.spAuto}:{}), ...(P.spChecked===false?{spChecked:false}:{}), ...(P.lost&&P.lost.length?{lost:P.lost}:{}), ...(P.checked?{checked:true}:{})}));
-  return {format:'bangakbon-ocr', version:1, src:state.name, model:runLabel(), made:new Date().toISOString(), fileKey:state.fileKey, size:state.file&&state.file.size||0, pages};
+  const P=state.pages[state.cur], cur = P && !P.sample ? {no:P.no, side:P.side||''} : null;
+  return {format:'bangakbon-ocr', version:1, src:state.name, model:runLabel(), made:new Date().toISOString(), fileKey:state.fileKey, size:state.file&&state.file.size||0, ...(cur?{cur}:{}), pages};
 }
 const IDB={ db:null,
   open(){ return this.db || (this.db=new Promise((res,rej)=>{ try { const r=indexedDB.open('bangakbon',1); r.onupgradeneeded=()=>r.result.createObjectStore('books'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); } catch(e){ rej(e); } })); },
@@ -2919,8 +2942,9 @@ const IDB={ db:null,
   async set(k,v){ try { const db=await this.open(); await new Promise((res,rej)=>{ const t=db.transaction('books','readwrite'); t.objectStore('books').put(v,k); t.oncomplete=res; t.onerror=()=>rej(t.error); }); return true; } catch(e){ return false; } } };
 // 고친 내용은 2초마다(바뀐 게 있을 때만), 그리고 창을 가리거나 닫을 때 바로 저장한다. 저장한 시각을 아래 막대에 보여 준다
 async function saveNow(){
+  if (!state.dirty && state.pages.length && !state.running && curKey() && curKey()!==state.curSaved) state.dirty=true;   // 보던 면만 바뀌어도 저장(다시 열 때 그 면으로)
   if (saveNow.busy || !state.dirty || !state.fileKey || GONE.has(state.fileKey) || !state.pages.some(P=>!P.sample)) return;
-  saveNow.busy=true; state.dirty=false;
+  saveNow.busy=true; state.dirty=false; state.curSaved=curKey();
   let ok=false; try { ok=await IDB.set(state.fileKey, snapshot()); } catch(e){ ok=false; }
   saveNow.busy=false;
   const si=$('saveInfo');

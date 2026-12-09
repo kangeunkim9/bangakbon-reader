@@ -244,7 +244,7 @@ KP.orderTiers = function(bs){
   const by=bs.slice().sort((p,q)=>p[1]-q[1]), gs=[]; let g=null, y1=-1;
   for (const b of by){ if (!g || b[1]>y1){ g=[]; gs.push(g); y1=b[3]; } else y1=Math.max(y1,b[3]); g.push(b); }
   if (gs.length<2 || gs.some(g=>g.length<3)) return rl(bs);
-  return gs.flatMap(rl);
+  const r=gs.flatMap(rl); r.tiers=gs.length; return r;   // 단 수를 붙여 둔다(목록 면 띄어쓰기에 씀)
 };
 function pctl(arr, q){ // numpy percentile(linear)
   const a=Float64Array.from(arr).sort(), n=a.length; if (!n) return 0;

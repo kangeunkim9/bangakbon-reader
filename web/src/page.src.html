@@ -901,7 +901,7 @@ async function run(only, opt){ if (typeof only!=='number') only=0; opt=opt||{}; 
         if (iq.flipped) g = KP.flipH(g);
         const sc=g.w/(iq.W||g.w);
         const P = {no: state.file.srcPage||no, side, ...meta, W:g.w, H:g.h, t:Math.round(iq.t*sc), bt:Math.round(iq.bt*sc), cols:(iq.cols||[]).map(([x0,x1])=>[Math.round(x0*sc),Math.round(x1*sc)]),
-          lines:(iq.lines||[]).map(t=>typeof t==='string' ? {text:t, orig:t} : {...t}), conf:iq.conf||[], status:iq.status||'ok', note:iq.note||'', reveal:!!iq.reveal, flipped:!!iq.flipped, spDone:!!iq.spDone, ...(iq.spAuto?{spAuto:iq.spAuto}:{}), ...(iq.spChecked===false?{spChecked:false}:{}), ...(iq.lost?{lost:iq.lost}:{}), ...(iq.checked?{checked:true}:{}), url: await previewURL(g), full: await fullJPEG(g)};
+          lines:(iq.lines||[]).map(t=>typeof t==='string' ? {text:t, orig:t} : {...t}), conf:iq.conf||[], status:iq.status||'ok', note:iq.note||'', reveal:!!iq.reveal, flipped:!!iq.flipped, spDone:!!iq.spDone, ...(iq.spAuto?{spAuto:iq.spAuto}:{}), ...(iq.spChecked===false?{spChecked:false}:{}), ...(iq.lost?{lost:iq.lost}:{}), ...(iq.checked?{checked:true}:{}), ...(iq.tiers?{tiers:iq.tiers}:{}), url: await previewURL(g), full: await fullJPEG(g)};
           if (!(iq.lines||[]).some(t=>typeof t==='object' && t.removed)) markEdgeJunk(P);
         state.pages.push(P); if (state.pages.length===1) state.cur=0;
         resumeJump(P, iq);
@@ -919,7 +919,7 @@ async function run(only, opt){ if (typeof only!=='number') only=0; opt=opt||{}; 
       if (skipped) seg = {t:0, bt:g.h, cols:[]};
       else if (meta && meta.lboxes && meta.lboxes.length>=6){ const sc=g.w/ow; seg=segFromBoxes(meta.lboxes.map(b=>b.map(v=>Math.round(v*sc))), g); }
       else { try { seg = KP.segment(g); } catch(e){ seg = {t:0,bt:g.h,cols:[]}; } }
-      const P = {no: state.file.srcPage||no, side, ...meta, W:g.w, H:g.h, t:seg.t, bt:seg.bt, cols:seg.cols, lines:[], status:'ok', small: ow<700, url: await previewURL(g), full: await fullJPEG(g)};
+      const P = {no: state.file.srcPage||no, side, ...meta, W:g.w, H:g.h, t:seg.t, bt:seg.bt, cols:seg.cols, lines:[], status:'ok', ...(seg.tiers?{tiers:seg.tiers}:{}), small: ow<700, url: await previewURL(g), full: await fullJPEG(g)};
       delete P.lboxes; if (seg.rows) P.rows=seg.rows; if (skipped) P.skipped=skipped;
       state.pages.push(P); const idx=state.pages.length-1; if (app) P._bg=true;
       if (seg.cols.length<6){ P.status='empty'; P.cols=[]; }
@@ -984,7 +984,7 @@ async function run(only, opt){ if (typeof only!=='number') only=0; opt=opt||{}; 
         markEdgeJunk(P);
         const old=oldOf(P); if (old){ const r=carryEdits(old,P); carried+=r.moved; carryLost+=r.lost.length; }
         const avgConf = P.conf && P.conf.length ? P.conf.reduce((u,v)=>u+v,0)/P.conf.length : 1;
-        if (P.lines.length && (median(P.lines.map(l=>KP.graphemes(l.text)))<8 || avgConf<0.55)) P.status='nomatch';
+        if (P.lines.length && ((!P.tiers && median(P.lines.map(l=>KP.graphemes(l.text)))<8) || avgConf<0.55)) P.status='nomatch';   // 두 단 목록 면은 행이 짧아도 본문
         delete P._bg; done++; state.dirty=true; renderPages(); if (state.cur===idx) renderCurrent();
         };
         pend.push(rest.all.then(fin));
@@ -1127,11 +1127,12 @@ async function layoutBoxes(g){
   return res;
 }
 function segFromBoxes(bs, g){
-  bs=KP.cleanBoxes(bs, g.w, g.h);   // 겹친 상자 합치기, 로고·덧쓴 글자 같은 작은 상자 빼기. 오른쪽 행부터
+  bs=KP.cleanBoxes(bs, g.w, g.h);   // 겹친 상자 합치기, 로고·덧쓴 글자 같은 작은 상자 빼기. 오른쪽 행부터(두 단 면은 위 단부터)
+  const tiers=bs.tiers||0;
   bs=KP.dropInner(bs);               // 협주 한 줄만 따로 잡은 상자(본문 행 상자 안에 든 것)는 뺀다. 협주는 행 안에서 따로 읽는다
   if (!bs.length) return {t:0, bt:g.h, cols:[]};
   const cols=bs.map(b=>[Math.max(0,b[0]),Math.min(g.w-1,b[2])]), rows=bs.map(b=>[Math.max(0,b[1]),Math.min(g.h,b[3])]);
-  return {t:Math.min(...rows.map(r=>r[0])), bt:Math.max(...rows.map(r=>r[1])), cols, rows, w0:0.85*median(bs.map(b=>b[2]-b[0]))};
+  return {t:Math.min(...rows.map(r=>r[0])), bt:Math.max(...rows.map(r=>r[1])), cols, rows, w0:0.85*median(bs.map(b=>b[2]-b[0])), ...(tiers>1?{tiers}:{})};
 }
 async function* halves(gen){ for await (const [no,g] of gen){
   const ip = state.imp ? state.imp.pages.filter(q=>q.no===no) : [];
@@ -1505,7 +1506,13 @@ function kbdKeydown(e){
     const k=e.key.toLowerCase();
     if (k==='a'){ e.preventDefault(); imeCommit(); ED.anc=0; ED.pos=t.length; paint(tx); }
     else if (k==='z'){ e.preventDefault(); imeCommit(); const key=tx.closest('li').dataset.k+'/'+state.cur, st=ED.undo.get(key)||[]; if (st.length){ const L=lineOf(tx); L.text=st.pop(); ED.pos=ED.anc=Math.min(ED.pos,L.text.length); paint(tx); lineChanged(tx); } }
-    return;   // 복사·잘라내기·붙여넣기는 copy/cut/paste 이벤트로
+    else if ((k==='c' || k==='x') && ED.pos!==ED.anc){   // 입력 칸이 비밀번호 칸이라 브라우저가 copy 이벤트를 막는 경우가 있어 직접 클립보드에 넣는다
+      e.preventDefault(); imeCommit(); const sel=selText();
+      const done=()=>{ if (k==='x'){ delSel(); } setMsg(k==='x'?'고른 글을 잘라 냈어요.':'고른 글을 복사했어요.'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(sel).then(done, ()=>setMsg('복사하지 못했어요. 브라우저가 클립보드 쓰기를 막았어요.', true));
+      else setMsg('이 브라우저에서는 복사할 수 없어요.', true);
+    }
+    return;   // 붙여넣기는 paste 이벤트로
   }
   if (e.altKey) return;
   if (e.key!=='ArrowUp' && e.key!=='ArrowDown') ED.vx=null;   // 위아래로 옮길 때 처음 가로 자리를 기억해 둔다
@@ -1898,12 +1905,15 @@ async function spFlags(all){
 async function spaceRun(P){
   const ls=spLive(P), snap=ls.map(({L})=>L.text), all=[];
   snap.forEach(t=>all.push(...toksOf(t)));
-  const f=await spFlags(all);
+  let f;
+  if (P.tiers){   // 두 단 목록 면(회목 등): 한 행이 한 항목이라 행 안은 붙이고 행 끝마다 띄운다. 저장소 주인이 정한 방식, 12월 9일
+    f=new Array(all.length).fill(0); let e=0; snap.forEach((t,li)=>{ e+=toksOf(t).length; if (li<snap.length-1 && e) f[e-1]=1; });
+  } else f=await spFlags(all);
   let s=0;
   ls.forEach(({L},li)=>{ const n=toksOf(snap[li]).length;   // 띄어 쓰는 동안 고친 행은 spEnsure가 다시 맞춘다
     L.sp=f.slice(s,s+Math.max(0,n-1)).map(x=>x?'1':'0').join(''); if (n) L.brk=!!f[s+n-1]; L.spT=snap[li]; s+=n; });
   P.spDone=true; P.spAuto=spacedOf(P); state.dirty=true;
-  if (spAdapt(P)) P.spAuto=spacedOf(P);   // 앞 면에서 고친 띄어쓰기를 반영한 것까지를 자동 결과로 본다(사람이 고친 수에 넣지 않음)
+  if (!P.tiers && spAdapt(P)) P.spAuto=spacedOf(P);   // 앞 면에서 고친 띄어쓰기를 반영한 것까지를 자동 결과로 본다(사람이 고친 수에 넣지 않음)
   if (P.spCarry){ spApplyCarry(P, P.spCarry); delete P.spCarry; }
 }
 // 다시 읽은 면에, 전에 사람이 고친 띄어쓰기(자동 결과와 다른 경계)만 옮겨 놓는다. 글자가 맞는 경계에서만
@@ -2305,7 +2315,7 @@ $('copyAll').onclick=()=>copyText(allText(), '전체 판독문을 복사했습�
 function snapshot(){
   // 아직 읽는 중인 면(행 일부만 읽음)은 저장하지 않는다. 이어서 할 때 그 면부터 다시 읽음
   const pages=state.pages.filter(P=>!P.sample && !P._bg && !(state.running && P.status==='ok' && P.lines.length<(P.cols||[]).length)).map(P=>({no:P.no, side:P.side||'', split:P.split||null, srcW:P.srcW||P.W, W:P.W, H:P.H, t:P.t, bt:P.bt, cols:P.cols,
-    lines:P.lines.map(l=>{ const o={text:l.text, orig:l.orig}; if (l.removed) o.removed=true; if (l.added) o.added=true; if (memoRanges(l).length){ o.memoTo=l.memoTo; o.memoAt=l.memoAt; } if (lowRanges(l).length){ o.lowOf=l.lowOf; o.lowAt=l.lowAt; } tyPrune(l); if (l.ty) o.ty=l.ty; if (P.spDone){ spEnsure(l); o.sp=l.sp; if (l.brk) o.brk=true; } return o; }), conf:P.conf||[], status:P.status, note:P.note||'', reveal:!!P.reveal, flipped:!!P.flipped, spDone:!!P.spDone, ...(P.spAuto?{spAuto:P.spAuto}:{}), ...(P.spChecked===false?{spChecked:false}:{}), ...(P.lost&&P.lost.length?{lost:P.lost}:{}), ...(P.checked?{checked:true}:{})}));
+    lines:P.lines.map(l=>{ const o={text:l.text, orig:l.orig}; if (l.removed) o.removed=true; if (l.added) o.added=true; if (memoRanges(l).length){ o.memoTo=l.memoTo; o.memoAt=l.memoAt; } if (lowRanges(l).length){ o.lowOf=l.lowOf; o.lowAt=l.lowAt; } tyPrune(l); if (l.ty) o.ty=l.ty; if (P.spDone){ spEnsure(l); o.sp=l.sp; if (l.brk) o.brk=true; } return o; }), conf:P.conf||[], status:P.status, note:P.note||'', reveal:!!P.reveal, flipped:!!P.flipped, spDone:!!P.spDone, ...(P.spAuto?{spAuto:P.spAuto}:{}), ...(P.spChecked===false?{spChecked:false}:{}), ...(P.lost&&P.lost.length?{lost:P.lost}:{}), ...(P.checked?{checked:true}:{}), ...(P.tiers?{tiers:P.tiers}:{})}));
   const P=state.pages[state.cur], cur = P && !P.sample ? {no:P.no, side:P.side||''} : null;
   return {format:'bangakbon-ocr', version:1, src:state.name, model:runLabel(), made:new Date().toISOString(), fileKey:state.fileKey, size:state.file&&state.file.size||0, ...(cur?{cur}:{}), pages};
 }

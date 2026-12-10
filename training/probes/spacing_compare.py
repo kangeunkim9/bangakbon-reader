@@ -11,7 +11,7 @@
 #   그래서 byt5의 뉴시삼대록 값은 부풀 수 있고, 금향졍긔(검증 작품이라 말뭉치에서 뺌) 값을 기준으로 본다.
 # PyKoSpacing은 GPL-3.0이다. 이 시험은 재기만 하고, 판독기에 넣으려면 사용 조건을 먼저 따져야 한다.
 #
-# 쓰는 법(Colab, GPU A100 또는 L4)
+# 쓰는 법(Colab, GPU A100 또는 L4. T4면 float32로 돌아 ByT5 학습이 1시간 넘게 걸릴 수 있음)
 #   !pip -q install "pykospacing[v2] @ git+https://github.com/haven-jeon/PyKoSpacing.git" onnxruntime
 #   from google.colab import drive; drive.mount('/content/drive')
 #   import requests; SPC_RUN = ['site', 'v2', 'v2_mod', 'byt5']        # v1ft는 TensorFlow가 있어야 함
@@ -130,8 +130,10 @@ if 'site' in SPC_RUN:
 
 # ---- PyKoSpacing v2 ----
 if 'v2' in SPC_RUN or 'v2_mod' in SPC_RUN:
+    import torch
     from pykospacing import Spacing
-    V2 = Spacing(backend='v2', device='cuda')._v2
+    # T4처럼 bf16을 못 하는 GPU(계산 능력 8 미만)에서는 float32로
+    V2 = Spacing(backend='v2', device='cuda', dtype=None if torch.cuda.get_device_capability()[0] >= 8 else 'float32')._v2
     def v2_all(d, mod):
         T = [[modern(g) for g in t] if mod else t for t, _ in d]
         outs = V2.space([''.join(t) for t in T]); P = []
@@ -173,6 +175,7 @@ if 'byt5' in SPC_RUN:
     import torch, torch.nn as nn
     from transformers import T5EncoderModel
     dev = 'cuda'; MAXB = 512
+    BF16 = torch.cuda.get_device_capability()[0] >= 8   # T4면 float32로(느림)
     enc5 = T5EncoderModel.from_pretrained(BYT5_BASE).to(dev)
     head = nn.Linear(enc5.config.d_model, 1).to(dev)
     def to_bytes(toks):
@@ -198,7 +201,7 @@ if 'byt5' in SPC_RUN:
         for i, (toks, labs) in enumerate(batch):
             b, last = to_bytes(toks); ids[i, :len(b)] = torch.tensor(b); att[i, :len(b)] = 1
             for j, yy in zip(last, labs): y[i, j] = yy; w[i, j] = 1
-        with torch.autocast('cuda', dtype=torch.bfloat16):
+        with torch.autocast('cuda', dtype=torch.bfloat16, enabled=BF16):
             h = enc5(input_ids=ids.to(dev), attention_mask=att.to(dev)).last_hidden_state
             z = head(h.float()).squeeze(-1)
         loss = (lossf(z, y.to(dev)) * w.to(dev)).sum() / w.sum()
@@ -215,7 +218,7 @@ if 'byt5' in SPC_RUN:
                 if nb > MAXB - 1: break
                 part.append(g)
             b, last = to_bytes(part)
-            with torch.autocast('cuda', dtype=torch.bfloat16):
+            with torch.autocast('cuda', dtype=torch.bfloat16, enabled=BF16):
                 z = head(enc5(input_ids=torch.tensor([b], device=dev)).last_hidden_state.float()).squeeze(-1)[0]
             out += [int(z[j] > 0) for j in last]; s += len(part)
         out[-1] = 1; return out, 0

@@ -192,10 +192,15 @@ if 'byt5' in SPC_RUN:
             toks.append(g); labs.append(y)
         return toks, labs
     params = list(enc5.parameters()) + list(head.parameters())
-    opt = torch.optim.AdamW(params, 1e-4, weight_decay=0.01); BS = 24
+    opt = torch.optim.AdamW(params, 1e-4, weight_decay=0.01)
+    # 한 걸음에 24조각. bf16이 안 되는 GPU(T4)는 8조각씩 3번 모아서(메모리 절약, 배우는 양은 같음)
+    ACC = globals().get('BYT5_ACC', 1 if BF16 else 3); BS = 24 // ACC
+    if not BF16: enc5.gradient_checkpointing_enable()
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, 1e-4, total_steps=BYT5_STEPS, pct_start=0.05)
     lossf = nn.BCEWithLogitsLoss(reduction='none'); t0 = time.time(); enc5.train()
     for st in range(1, BYT5_STEPS + 1):
+      opt.zero_grad()
+      for _a in range(ACC):
         batch = [sample() for _ in range(BS)]; ids = torch.zeros(BS, MAXB, dtype=torch.long); att = torch.zeros(BS, MAXB, dtype=torch.long)
         y = torch.zeros(BS, MAXB); w = torch.zeros(BS, MAXB)
         for i, (toks, labs) in enumerate(batch):
@@ -205,8 +210,9 @@ if 'byt5' in SPC_RUN:
             h = enc5(input_ids=ids.to(dev), attention_mask=att.to(dev)).last_hidden_state
             z = head(h.float()).squeeze(-1)
         loss = (lossf(z, y.to(dev)) * w.to(dev)).sum() / w.sum()
-        opt.zero_grad(); loss.backward(); torch.nn.utils.clip_grad_norm_(params, 1.0); opt.step(); sched.step()
-        if st % 500 == 0: print('ByT5 띄어쓰기 학습', st, round(loss.item(), 4), int(time.time() - t0), '초', flush=True)
+        (loss / ACC).backward()
+      torch.nn.utils.clip_grad_norm_(params, 1.0); opt.step(); sched.step()
+      if st % 500 == 0: print('ByT5 띄어쓰기 학습', st, round(loss.item(), 4), int(time.time() - t0), '초', flush=True)
     enc5.eval()
     @torch.no_grad()
     def byt5_line(t):

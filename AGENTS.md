@@ -23,7 +23,7 @@
     - 한자 병기: 문맥 보고 병기하기 시험(ByT5-small) `train_byt5_hanja.py`(자료는 드라이브 `4_말뭉치_비공개/byt5_hanja/`, 저장소에 넣지 않음), 뜻풀이 만들기 `build_hj_gloss.py`
     - 검증 작품의 원문이 정답을 다 덮는지 확인: `cover_check.py`, `cover_pending.py`
   - `training/probes/`: 한 가지를 재 보는 시험·분석 (결과는 드라이브 `기록/`)
-    - 앞 면에서 고친 글로 판독 모델의 마지막 층만 책에 맞추기 `adapt_head_probe.py`, 필사본 오류 짝·종류 `confusion_pilsa.py`, 세 판본(경판본·완판본·필사본) 판독 오류 종류·표기 차이·보정 효과 `ocr_errors.py`, 학습 곡선 `learning_curve_pilsa.py`, 표기(디/지 등) 비교 `orth_check_pilsa.py`, 보정 문턱 `gate_lm_probe.py`, ByT5 문맥 읽기 `t5_context_probe.py`, LLM 한자 병기 `llm_hanja_probe.py`(DeepSeek·Claude·Gemini, 키는 Colab 보안 비밀), 띄어쓰기 오류 종류 `sp_errors.py`, 띄어쓰기 모델 비교(지금 모델·PyKoSpacing v1/v2·ByT5, 자료는 드라이브 `4_말뭉치_비공개/띄어쓰기/`) `spacing_compare.py`, 보낸 면의 띄어쓰기로 시험·학습 자료 만들고 실제 판독문 점수 재기 `inbox_spacing.py`, 그 밖의 진단
+    - 앞 면에서 고친 글로 판독 모델의 마지막 층만 책에 맞추기 `adapt_head_probe.py`, 필사본 오류 짝·종류 `confusion_pilsa.py`, 세 판본(경판본·완판본·필사본) 판독 오류 종류·표기 차이·보정 효과 `ocr_errors.py`, 오류율 높은 작품의 면을 행마다 들여다보기 `page_probe.py`, 학습 곡선 `learning_curve_pilsa.py`, 표기(디/지 등) 비교 `orth_check_pilsa.py`, 보정 문턱 `gate_lm_probe.py`, ByT5 문맥 읽기 `t5_context_probe.py`, LLM 한자 병기 `llm_hanja_probe.py`(DeepSeek·Claude·Gemini, 키는 Colab 보안 비밀), 띄어쓰기 오류 종류 `sp_errors.py`, 띄어쓰기 모델 비교(지금 모델·PyKoSpacing v1/v2·ByT5, 자료는 드라이브 `4_말뭉치_비공개/띄어쓰기/`) `spacing_compare.py`, 보낸 면의 띄어쓰기로 시험·학습 자료 만들고 실제 판독문 점수 재기 `inbox_spacing.py`, 그 밖의 진단
   - `training/old/`: 예전 판 모델 학습(`train_v8`~`v12`, PARSeq, PP-OCRv5)과 한 번 쓰고 끝난 정리·자료 엿보기 코드. 기록용이라 고치지 않는다
 
 ## 판독기 구성 (바꿀 때 알아 둘 것)

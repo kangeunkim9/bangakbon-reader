@@ -13,6 +13,8 @@ _es = requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-read
 exec(_es[:_es.index('if True:   # 셀에서 exec로 바로 돈다')])
 CF_PAGES = globals().get('OE_PAGES', 8); CF_TOP = globals().get('OE_TOP', 30)
 GE = EA['G']
+# 정답 판본이 원문과 어긋나 오류율이 비정상인 작품(43. 쌍주기연: 정답은 16장본, 원문은 33장본)은 빼고 센다
+OE_SKIP = globals().get('OE_SKIP', [43])
 
 def parts(s):
     d = unicodedata.normalize('NFD', s); L = re.match('[ᄀ-ᅟꥠ-ꥼ]+', d); r = d[L.end():] if L else d
@@ -67,6 +69,7 @@ for grp in EV_GROUPS:
     S = {v: dict(KIND=collections.Counter(), C=collections.Counter(), PAIR=collections.Counter(), JAMO=collections.Counter(), LINE=[0, 0], N=0) for v in ('보정 없음', '보정')}
     FIX = collections.Counter(); W = []
     for n in WORKS[grp]:
+        if n in OE_SKIP: continue
         work = find_work(n)
         if not work: continue
         name = nfc(os.path.basename(work)); t0 = time.time()

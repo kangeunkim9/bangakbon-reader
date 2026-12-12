@@ -33,8 +33,8 @@
   .okbar button { padding:6px 10px; font-size:14px; }
   .okbar button.on { background:#333; color:#fff; border-color:#333; }
   #kb { display:none; max-width:720px; margin:0 auto 6px; }
-  body.kbon #kb { display:block; }
-  body.kbon main { padding-bottom:330px; }
+  body.kbshow #kb { display:block; }
+  body.kbshow main { padding-bottom:330px; }
   #kb .r { display:flex; gap:4px; margin-bottom:4px; justify-content:center; }
   #kb button { flex:1; padding:9px 0; font-size:19px; font-family:inherit; min-width:0; }
   #kb button.w { flex:1.6; font-size:15px; }
@@ -142,8 +142,8 @@ function show() {
     <div class="hint">붉은 테두리 행을 지금 읽으면: ${esc(x['다시 읽음'])}</div>
     ${txt}
     <div class="okbar"><button id="okbtn" class="${OK.on ? 'on' : ''}" onclick="okToggle()">옛한글 자판 ${OK.on ? '켬' : '끔'}</button>
-      <span>${OK.on ? '두벌식으로 칩니다. Shift(⇧)+ㅁ ㅇ ㅎ ㅏ = ㅿ ㆁ ㆆ ㆍ, ㅏ 두 번 = ㆍ' : ''}</span></div>
-    <textarea id="fix" ${OK.on ? 'inputmode="none"' : ''}>${esc(d && d.fix ? d.fix : x['판독'])}</textarea>
+      <span>${OK.on ? (TOUCH ? '글 칸을 누르면 자판이 나와요. ⇧+ㅁ ㅇ ㅎ ㅏ = ㅿ ㆁ ㆆ ㆍ' : '영문 상태로 두벌식처럼 치세요. Shift+ㅁ ㅇ ㅎ ㅏ = ㅿ ㆁ ㆆ ㆍ, ㅏ 두 번 = ㆍ') : ''}</span></div>
+    <textarea id="fix" ${OK.on && TOUCH ? 'inputmode="none"' : ''}>${esc(d && d.fix ? d.fix : x['판독'])}</textarea>
     ${d ? `<div class="done">이미 고름: ${esc(d.c)}</div>` : ''}`;
   img(x, src => { const b = $('ib'); if (b) b.innerHTML = src ? `<img src="${src}" alt="행 그림">` : '그림이 없어요'; });
   const nx = LIST[pos + 1]; if (nx) img(nx, () => {});   // 다음 그림 미리 받기
@@ -228,16 +228,17 @@ function okBack() {
 function okToggle() {
   okCommit(); OK.on = !OK.on; try { localStorage.setItem('okOn', OK.on ? '1' : '0'); } catch (e) {}
   const keep = $('fix') ? $('fix').value : null; show(); if (keep !== null && $('fix')) $('fix').value = keep;
-  document.body.classList.toggle('kbon', OK.on); kbDraw(); if ($('fix')) $('fix').focus();
+  kbDraw(); kbShow(OK.on); if ($('fix')) $('fix').focus();
 }
 function kbDraw() {
   const rows = [['KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','KeyP'], ['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL'], ['SH','KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','BS']];
   const k = c => c === 'SH' ? `<button class="w sh ${OK.shift ? 'on' : ''}" data-k="SH">⇧</button>` : c === 'BS' ? '<button class="w" data-k="BS">⌫</button>'
     : `<button data-k="${c}">${KM[c][OK.shift ? 1 : 0]}</button>`;
-  $('kb').innerHTML = rows.map(r => `<div class="r">${r.map(k).join('')}</div>`).join('') + '<div class="r"><button class="sp" data-k="SP">띄어쓰기</button></div>';
+  $('kb').innerHTML = rows.map(r => `<div class="r">${r.map(k).join('')}</div>`).join('') + '<div class="r"><button class="sp" data-k="SP">띄어쓰기</button><button class="w" data-k="HIDE">숨기기</button></div>';
 }
 $('kb').addEventListener('pointerdown', e => {   // 화면 자판: 글 칸의 커서를 잃지 않게 기본 동작을 막는다
   const b = e.target.closest('button'); if (!b) return; e.preventDefault(); const k = b.dataset.k, t = $('fix'); if (!t) return;
+  if (k === 'HIDE') { kbShow(false); return; }
   if (k === 'SH') { OK.shift = !OK.shift; kbDraw(); return; }
   if (k === 'BS') { okBack(); return; }
   if (k === 'SP') { okCommit(); const s = t.selectionStart; t.value = t.value.slice(0, s) + ' ' + t.value.slice(t.selectionEnd); t.setSelectionRange(s + 1, s + 1); return; }
@@ -252,8 +253,14 @@ document.addEventListener('keydown', e => {   // 실제 자판(컴퓨터)
   if (e.key === 'Backspace') { e.preventDefault(); okBack(); return; }
   okCommit();
 });
-document.addEventListener('pointerdown', e => { if (e.target && e.target.id === 'fix') okCommit(); });
-document.body.classList.toggle('kbon', OK.on); kbDraw();
+// 화면 자판은 손가락으로 쓰는 기기에서, 옛한글 자판을 켜고 글 칸을 눌렀을 때만 보인다. 다른 곳을 누르면 숨는다
+const TOUCH = matchMedia('(pointer:coarse)').matches;
+function kbShow(on) { document.body.classList.toggle('kbshow', !!on && OK.on && TOUCH); }
+document.addEventListener('pointerdown', e => {
+  if (e.target && e.target.id === 'fix') { okCommit(); kbShow(true); return; }
+  if (!e.target.closest || !e.target.closest('#kb')) kbShow(false);
+});
+kbDraw();
 $('kind').onchange = works; $('work').onchange = build; $('todo').onchange = build;
 google.script.run.withSuccessHandler(r => { ALL = r.items; DONE = r.done; filters(); })
   .withFailureHandler(e => { $('prog').textContent = '불러오지 못했어요: ' + e.message; }).getData();

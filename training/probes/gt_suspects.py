@@ -91,8 +91,15 @@ for n, grp in works:
     GT, SRC = gt_index(gt_files(work)); vocab = {}; Gi = np.array([vocab.setdefault(x, len(vocab)) for x in GT], np.int64)
     P = EA['pages'](work); inner = P[1:-1] if len(P) > 4 else P
     pick = range(len(inner)) if not GS_PAGES or len(inner) <= GS_PAGES else sorted({round(i * (len(inner) - 1) / max(1, GS_PAGES - 1)) for i in range(GS_PAGES)})
-    cnt = collections.Counter()
-    for i in pick:
+    cnt = collections.Counter(); start = 0; pt = f'{PART}/{n}_중간.json'
+    # 큰 작품(옥루몽 등)은 몇 시간 걸려 런타임이 끊기기도 해서, 면 30개마다 중간 결과를 저장하고 이어서 한다
+    if GS_RESUME and GS_PAGES == 0 and os.path.exists(pt):
+        D = json.load(open(pt)); ROWS += D['rows']; FACEBAD += D['facebad']; cnt.update(D['cnt']); start = D['next']
+        print(f'  {name}: 면 {start}/{len(pick)}까지 해 둔 것을 이어서 함', flush=True)
+    for pi, i in enumerate(pick):
+        if pi < start: continue
+        if GS_PAGES == 0 and pi and pi % 30 == 0:
+            save_retry(pt, lambda f: json.dump({'rows': ROWS[r0:], 'facebad': FACEBAD[f0:], 'cnt': dict(cnt), 'next': pi}, open(f, 'w'), ensure_ascii=False))
         pname, opener = inner[i]
         try: g = opener()
         except Exception as ex: print('  못 읽은 면', pname, ex); continue

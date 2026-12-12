@@ -1,5 +1,5 @@
 # 검증 작품 정답 검토 창(Colab). gt_suspects.py가 만든 '정답_의심_자리_*.xlsx'의 자리를 하나씩 행 그림과 함께 보여 주고,
-# 사람이 '정답 틀림 / 판독 틀림 / 모르겠음'을 고르게 한다. 고른 것은 드라이브에 바로 저장되고, 다시 열면 이어서 한다.
+# 사람이 '판독 맞음(정답을 고쳐야 함) / 정답 맞음 / 모르겠음'을 고르게 한다. 고른 것은 드라이브에 바로 저장되고, 다시 열면 이어서 한다.
 # 쓰는 법(셀): GR_KIND='정답에 빠진 행'; exec(requests.get(RAW + 'training/probes/gt_review.py').text)
 #   GR_KIND: '정답에 빠진 행'(기본), '정답 글자 다름', '정답에 글자 없음', '정답에 글자 더 있음', 또는 None(모두)
 #   GR_WORKS=['6.', '149.']처럼 작품 번호 앞부분으로 고를 수 있다. GR_XLSX로 목록 파일을 정할 수 있다(기본은 가장 최근 것).
@@ -80,8 +80,8 @@ def mark(a, b):
 pos = [0]
 img = W.Image(format='png'); head = W.HTML(); body = W.HTML()
 fix = W.Textarea(layout=W.Layout(width='95%', height='60px'), description='고칠 글')
-bt = {k: W.Button(description=k, layout=W.Layout(width='130px')) for k in ('정답 틀림', '판독 틀림', '모르겠음', '건너뛰기', '이전')}
-bt['정답 틀림'].button_style = 'danger'; bt['판독 틀림'].button_style = 'info'
+bt = {k: W.Button(description=k, layout=W.Layout(width='130px')) for k in ('판독 맞음', '정답 맞음', '모르겠음', '건너뛰기', '이전')}
+bt['판독 맞음'].button_style = 'danger'; bt['정답 맞음'].button_style = 'info'
 note = W.HTML()
 
 def show():
@@ -106,12 +106,12 @@ def show():
     if r['종류'] == '정답에 빠진 행':
         body.value = (f"<div style='font-size:18px;line-height:1.8'>판독(이 행): {r['판독']}<br>정답에서 이 자리: {r['정답(그 자리)'] or '(없음)'}<br>"
                       f"<small>정답 앞뒤: …{r['앞 행 정답']} ‖ {r['정답(앞뒤 포함)']}</small></div>"
-                      "<small>정답에 이 행이 빠졌으면 아래 '고칠 글'을 원문대로 다듬고 '정답 틀림'을 눌러 주세요.</small>")
+                      "<small>원문에 이 행이 있는데 정답에 빠졌으면 아래 '고칠 글'을 원문대로 다듬고 '판독 맞음'을 눌러 주세요.</small>")
         fix.value = r['판독']
     else:
         a, b = mark(r['판독'], r['정답(그 자리)'])
         body.value = (f"<div style='font-size:18px;line-height:1.8'>판독: <b>{a or '(없음)'}</b> &nbsp; 정답: <b>{b or '(없음)'}</b><br>"
-                      f"정답 앞뒤: {r['정답(앞뒤 포함)']}</div><small>원문이 판독과 같으면 '정답 틀림', 정답과 같으면 '판독 틀림'.</small>")
+                      f"정답 앞뒤: {r['정답(앞뒤 포함)']}</div><small>원문을 보고 판독이 맞으면 '판독 맞음', 정답이 맞으면 '정답 맞음'.</small>")
         fix.value = r['판독']
 
 def save():
@@ -122,15 +122,15 @@ def pick(choice):
         if pos[0] >= len(todo): return
         r = ITEMS[todo[pos[0]]]
         if choice != '건너뛰기':
-            RES[rid(r)] = {'고른 것': choice, '고칠 글': fix.value if choice == '정답 틀림' else '', **{k: str(v) for k, v in r.items()}}
+            RES[rid(r)] = {'고른 것': choice, '고칠 글': fix.value if choice == '판독 맞음' else '', **{k: str(v) for k, v in r.items()}}
             save()
         pos[0] += 1; show()
     return f
-for k in ('정답 틀림', '판독 틀림', '모르겠음', '건너뛰기'): bt[k].on_click(pick(k))
+for k in ('판독 맞음', '정답 맞음', '모르겠음', '건너뛰기'): bt[k].on_click(pick(k))
 def back(_):
     if pos[0] > 0:
         pos[0] -= 1; RES.pop(rid(ITEMS[todo[pos[0]]]), None); save(); show()
 bt['이전'].on_click(back)
 if not globals().get('GR_NOUI'):   # gt_review_export.py가 그림만 뽑을 때는 창을 띄우지 않는다
-    display(W.VBox([head, img, note, body, fix, W.HBox([bt[k] for k in ('정답 틀림', '판독 틀림', '모르겠음', '건너뛰기', '이전')])]))
+    display(W.VBox([head, img, note, body, fix, W.HBox([bt[k] for k in ('판독 맞음', '정답 맞음', '모르겠음', '건너뛰기', '이전')])]))
     show()

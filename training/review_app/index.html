@@ -4,9 +4,10 @@
 <base target="_top">
 <meta charset="utf-8">
 <style>
+  @font-face{font-family:"고소설 옛한글";src:url(https://kangeunkim9.github.io/bangakbon-reader/oldhangul.woff2) format("woff2");font-display:swap;unicode-range:U+1100-11FF,U+3130-318F,U+A960-A97F,U+D7B0-D7FF,U+AC00-D7A3,U+302E-302F,U+3014-3015,U+3003,U+25A1}
   :root { --bg:#fbfaf7; --fg:#222; --muted:#666; --line:#e2ded6; --red:#c62828; --blue:#1565c0; --gt:#90caf9; --ocr:#ffd54f; }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 "고소설 옛한글","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
   header { position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line); padding:8px 14px; z-index:5; }
   header .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   select, label { font-size:14px; }
@@ -20,7 +21,7 @@
   .txt { font-size:19px; line-height:1.9; word-break:break-all; }
   .txt b { color:var(--muted); font-weight:500; font-size:14px; margin-right:4px; }
   .hl-o { background:var(--ocr); } .hl-g { background:var(--gt); }
-  textarea { width:100%; font-size:18px; padding:8px; border:1px solid var(--line); border-radius:6px; min-height:70px; }
+  textarea { width:100%; font-family:inherit; font-size:18px; padding:8px; border:1px solid var(--line); border-radius:6px; min-height:70px; }
   .hint { font-size:13px; color:var(--muted); }
   .done { font-size:13px; padding:4px 8px; border-radius:4px; background:#eee; display:inline-block; }
   footer { position:fixed; left:0; right:0; bottom:0; background:var(--bg); border-top:1px solid var(--line); padding:8px 10px calc(8px + env(safe-area-inset-bottom)); }
@@ -28,6 +29,17 @@
   button { font-size:16px; padding:12px 4px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--fg); }
   button.gt { background:var(--red); color:#fff; border-color:var(--red); }
   button.ocr { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .okbar { display:flex; gap:8px; align-items:center; margin:6px 0; font-size:13px; color:var(--muted); }
+  .okbar button { padding:6px 10px; font-size:14px; }
+  .okbar button.on { background:#333; color:#fff; border-color:#333; }
+  #kb { display:none; max-width:720px; margin:0 auto 6px; }
+  body.kbon #kb { display:block; }
+  body.kbon main { padding-bottom:330px; }
+  #kb .r { display:flex; gap:4px; margin-bottom:4px; justify-content:center; }
+  #kb button { flex:1; padding:9px 0; font-size:19px; font-family:inherit; min-width:0; }
+  #kb button.w { flex:1.6; font-size:15px; }
+  #kb button.sp { flex:5; font-size:15px; }
+  #kb button.sh.on { background:#333; color:#fff; }
   #msg { text-align:center; font-size:13px; color:var(--muted); min-height:18px; }
 </style>
 </head>
@@ -42,6 +54,7 @@
 </header>
 <main id="main"></main>
 <footer>
+  <div id="kb"></div>
   <div id="msg"></div>
   <div class="btns">
     <button class="gt" onclick="pick('판독 맞음')">판독 맞음</button>
@@ -106,7 +119,7 @@ function img(x, cb) {
   google.script.run.withSuccessHandler(d => { IMG[x.img] = d; cb(d); }).withFailureHandler(() => cb('')).getImage(x.img);
 }
 function show() {
-  prog();
+  okCommit(); prog();
   const x = LIST[pos];
   if (!x) { $('main').innerHTML = '<p>이 목록은 다 봤어요.</p>'; return; }
   const d = DONE[x.rid];
@@ -128,7 +141,9 @@ function show() {
     <div class="imgbox" id="ib">그림 불러오는 중…</div>
     <div class="hint">붉은 테두리 행을 지금 읽으면: ${esc(x['다시 읽음'])}</div>
     ${txt}
-    <textarea id="fix">${esc(d && d.fix ? d.fix : x['판독'])}</textarea>
+    <div class="okbar"><button id="okbtn" class="${OK.on ? 'on' : ''}" onclick="okToggle()">옛한글 자판 ${OK.on ? '켬' : '끔'}</button>
+      <span>${OK.on ? '두벌식으로 칩니다. Shift(⇧)+ㅁ ㅇ ㅎ ㅏ = ㅿ ㆁ ㆆ ㆍ, ㅏ 두 번 = ㆍ' : ''}</span></div>
+    <textarea id="fix" ${OK.on ? 'inputmode="none"' : ''}>${esc(d && d.fix ? d.fix : x['판독'])}</textarea>
     ${d ? `<div class="done">이미 고름: ${esc(d.c)}</div>` : ''}`;
   img(x, src => { const b = $('ib'); if (b) b.innerHTML = src ? `<img src="${src}" alt="행 그림">` : '그림이 없어요'; });
   const nx = LIST[pos + 1]; if (nx) img(nx, () => {});   // 다음 그림 미리 받기
@@ -152,6 +167,93 @@ function undo() {
   google.script.run.withSuccessHandler(() => { $('msg').textContent = '지웠어요'; }).save(x, '', '');
   show();
 }
+// ---------- 옛한글 자판(두벌식 + 옛글자). 판독기의 자판(web/src/ime.js)과 같은 규칙 ----------
+const KM={KeyQ:['ㅂ','ㅃ'],KeyW:['ㅈ','ㅉ'],KeyE:['ㄷ','ㄸ'],KeyR:['ㄱ','ㄲ'],KeyT:['ㅅ','ㅆ'],KeyY:['ㅛ','ㅛ'],KeyU:['ㅕ','ㅕ'],KeyI:['ㅑ','ㅑ'],KeyO:['ㅐ','ㅒ'],KeyP:['ㅔ','ㅖ'],
+  KeyA:['ㅁ','ㅿ'],KeyS:['ㄴ','ㄴ'],KeyD:['ㅇ','ㆁ'],KeyF:['ㄹ','ㄹ'],KeyG:['ㅎ','ㆆ'],KeyH:['ㅗ','ㅗ'],KeyJ:['ㅓ','ㅓ'],KeyK:['ㅏ','ㆍ'],KeyL:['ㅣ','ㅣ'],
+  KeyZ:['ㅋ','ㅋ'],KeyX:['ㅌ','ㅌ'],KeyC:['ㅊ','ㅊ'],KeyV:['ㅍ','ㅍ'],KeyB:['ㅠ','ㅠ'],KeyN:['ㅜ','ㅜ'],KeyM:['ㅡ','ㅡ']};
+const CONS='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎㅿㆁㆆ';
+const LOF={'ㄱ':'ᄀ','ㄲ':'ᄁ','ㄴ':'ᄂ','ㄷ':'ᄃ','ㄸ':'ᄄ','ㄹ':'ᄅ','ㅁ':'ᄆ','ㅂ':'ᄇ','ㅃ':'ᄈ','ㅅ':'ᄉ','ㅆ':'ᄊ','ㅇ':'ᄋ','ㅈ':'ᄌ','ㅉ':'ᄍ','ㅊ':'ᄎ','ㅋ':'ᄏ','ㅌ':'ᄐ','ㅍ':'ᄑ','ㅎ':'ᄒ','ㅿ':'ᅀ','ㆁ':'ᅌ','ㆆ':'ᅙ',
+  'ㅂㅇ':'ᄫ','ㅁㅇ':'ᄝ','ㅃㅇ':'ᄬ','ㅍㅇ':'ᅗ','ㅅㄱ':'ᄭ','ㅅㄷ':'ᄯ','ㅅㅂ':'ᄲ','ㅅㅈ':'ᄶ','ㅂㅅ':'ᄡ','ㅂㄷ':'ᄠ','ㅂㅈ':'ᄧ','ㅂㅌ':'ᄩ','ㅂㄱ':'ᄞ','ㅂㅅㄱ':'ᄢ','ㅂㅅㄷ':'ᄣ'};
+const TOF={'ㄱ':'ᆨ','ㄲ':'ᆩ','ㄴ':'ᆫ','ㄷ':'ᆮ','ㄹ':'ᆯ','ㅁ':'ᆷ','ㅂ':'ᆸ','ㅅ':'ᆺ','ㅆ':'ᆻ','ㅇ':'ᆼ','ㅈ':'ᆽ','ㅊ':'ᆾ','ㅋ':'ᆿ','ㅌ':'ᇀ','ㅍ':'ᇁ','ㅎ':'ᇂ','ㅿ':'ᇫ','ㆁ':'ᇰ','ㆆ':'ᇹ',
+  'ㄱㅅ':'ᆪ','ㄴㅈ':'ᆬ','ㄴㅎ':'ᆭ','ㄹㄱ':'ᆰ','ㄹㅁ':'ᆱ','ㄹㅂ':'ᆲ','ㄹㅅ':'ᆳ','ㄹㅌ':'ᆴ','ㄹㅍ':'ᆵ','ㄹㅎ':'ᆶ','ㅂㅅ':'ᆹ','ㄹㆆ':'ᇙ','ㄹㅿ':'ᇗ'};
+const VOF={'ㅏ':'ᅡ','ㅐ':'ᅢ','ㅑ':'ᅣ','ㅒ':'ᅤ','ㅓ':'ᅥ','ㅔ':'ᅦ','ㅕ':'ᅧ','ㅖ':'ᅨ','ㅗ':'ᅩ','ㅛ':'ᅭ','ㅜ':'ᅮ','ㅠ':'ᅲ','ㅡ':'ᅳ','ㅣ':'ᅵ','ㆍ':'ᆞ'};
+const VCOMB={'ᅩᅡ':'ᅪ','ᅩᅢ':'ᅫ','ᅩᅵ':'ᅬ','ᅮᅥ':'ᅯ','ᅮᅦ':'ᅰ','ᅮᅵ':'ᅱ','ᅳᅵ':'ᅴ','ᅡᅡ':'ᆞ','ᆞᅡ':'ᆢ','ᆞᆞ':'ᆢ','ᆞᅵ':'ᆡ'};
+const VDISP={'ᅡ':'ㅏ','ᅢ':'ㅐ','ᅣ':'ㅑ','ᅤ':'ㅒ','ᅥ':'ㅓ','ᅦ':'ㅔ','ᅧ':'ㅕ','ᅨ':'ㅖ','ᅩ':'ㅗ','ᅪ':'ㅘ','ᅫ':'ㅙ','ᅬ':'ㅚ','ᅭ':'ㅛ','ᅮ':'ㅜ','ᅯ':'ㅝ','ᅰ':'ㅞ','ᅱ':'ㅟ','ᅲ':'ㅠ','ᅳ':'ㅡ','ᅴ':'ㅢ','ᅵ':'ㅣ','ᆞ':'ㆍ','ᆡ':'ㆎ'};
+const OK = { on:false, comp:null, hist:[], pos0:0, len:0, shift:false };
+try { OK.on = localStorage.getItem('okOn') === '1'; } catch (e) {}
+function okRender(c) {
+  if (!c) return '';
+  const L = c.L ? LOF[c.L] : '', T = c.T ? TOF[c.T] : '';
+  if (c.L && c.V) return (L + c.V + T).normalize('NFC');
+  if (c.L) return c.L.length === 1 ? c.L : L + '\u1160';
+  return VDISP[c.V] || ('\u115F' + c.V);
+}
+function okDraw() {
+  const t = $('fix'); if (!t) return; const r = okRender(OK.comp), v = t.value;
+  t.value = v.slice(0, OK.pos0) + r + v.slice(OK.pos0 + OK.len); OK.len = r.length;
+  const p = OK.pos0 + r.length; t.setSelectionRange(p, p);
+}
+function okCommit() { OK.comp = null; OK.hist = []; OK.len = 0; }
+function okStart(c) {
+  okCommit(); const t = $('fix'); const s = t.selectionStart, e = t.selectionEnd;
+  if (e > s) t.value = t.value.slice(0, s) + t.value.slice(e);
+  OK.pos0 = s; OK.comp = c; okDraw();
+}
+function okPush(c) { OK.hist.push(OK.comp); OK.comp = c; okDraw(); }
+function okNext(c) { OK.pos0 += OK.len; OK.len = 0; OK.comp = c; OK.hist = []; okDraw(); }
+function okKey(s) {
+  const c = OK.comp, isC = CONS.includes(s);
+  if (!c) { okStart(isC ? {L:s} : {V:VOF[s]}); return; }
+  if (isC) {
+    if (!c.V) { if (c.L && LOF[c.L + s]) okPush({L:c.L + s}); else okNext({L:s}); return; }
+    if (!c.T) { if (c.L && TOF[s]) okPush({...c, T:s}); else okNext({L:s}); return; }
+    if (c.T.length === 1 && TOF[c.T + s]) okPush({...c, T:c.T + s}); else okNext({L:s});
+    return;
+  }
+  const v = VOF[s];
+  if (!c.V) { okPush({...c, V:v}); return; }
+  if (!c.T) { if (VCOMB[c.V + v]) okPush({...c, V:VCOMB[c.V + v]}); else okNext({V:v}); return; }
+  const last = c.T.slice(-1), keep = c.T.slice(0, -1);   // 받침 뒤에 모음: 마지막 자음을 다음 글자 첫소리로
+  OK.hist.push(OK.comp); OK.comp = keep ? {...c, T:keep} : {L:c.L, V:c.V}; okDraw(); okNext({L:last, V:v});
+}
+const isVT = ch => /[\u1160-\u11FF\uD7B0-\uD7FF]/.test(ch);
+function okBack() {
+  const t = $('fix'); if (!t) return;
+  if (OK.comp) { if (OK.hist.length) { OK.comp = OK.hist.pop(); okDraw(); } else { OK.comp = null; okDraw(); okCommit(); } return; }
+  let s = t.selectionStart, e = t.selectionEnd;
+  if (e > s) { t.value = t.value.slice(0, s) + t.value.slice(e); t.setSelectionRange(s, s); return; }
+  if (s <= 0) return; let q = s - 1; while (q > 0 && isVT(t.value[q])) q--;   // 옛한글도 한 글자(음절)씩 지운다
+  t.value = t.value.slice(0, q) + t.value.slice(s); t.setSelectionRange(q, q);
+}
+function okToggle() {
+  okCommit(); OK.on = !OK.on; try { localStorage.setItem('okOn', OK.on ? '1' : '0'); } catch (e) {}
+  const keep = $('fix') ? $('fix').value : null; show(); if (keep !== null && $('fix')) $('fix').value = keep;
+  document.body.classList.toggle('kbon', OK.on); kbDraw(); if ($('fix')) $('fix').focus();
+}
+function kbDraw() {
+  const rows = [['KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','KeyP'], ['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL'], ['SH','KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','BS']];
+  const k = c => c === 'SH' ? `<button class="w sh ${OK.shift ? 'on' : ''}" data-k="SH">⇧</button>` : c === 'BS' ? '<button class="w" data-k="BS">⌫</button>'
+    : `<button data-k="${c}">${KM[c][OK.shift ? 1 : 0]}</button>`;
+  $('kb').innerHTML = rows.map(r => `<div class="r">${r.map(k).join('')}</div>`).join('') + '<div class="r"><button class="sp" data-k="SP">띄어쓰기</button></div>';
+}
+$('kb').addEventListener('pointerdown', e => {   // 화면 자판: 글 칸의 커서를 잃지 않게 기본 동작을 막는다
+  const b = e.target.closest('button'); if (!b) return; e.preventDefault(); const k = b.dataset.k, t = $('fix'); if (!t) return;
+  if (k === 'SH') { OK.shift = !OK.shift; kbDraw(); return; }
+  if (k === 'BS') { okBack(); return; }
+  if (k === 'SP') { okCommit(); const s = t.selectionStart; t.value = t.value.slice(0, s) + ' ' + t.value.slice(t.selectionEnd); t.setSelectionRange(s + 1, s + 1); return; }
+  okKey(KM[k][OK.shift ? 1 : 0]); if (OK.shift) { OK.shift = false; kbDraw(); }
+});
+document.addEventListener('keydown', e => {   // 실제 자판(컴퓨터)
+  if (!OK.on || !e.target || e.target.id !== 'fix') return;
+  if (e.isComposing || e.keyCode === 229) { $('msg').textContent = '옛한글 자판을 쓰려면 한/영 키로 영문 상태로 바꿔 주세요'; return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const m = KM[e.code];
+  if (m) { e.preventDefault(); okKey(m[e.shiftKey ? 1 : 0]); return; }
+  if (e.key === 'Backspace') { e.preventDefault(); okBack(); return; }
+  okCommit();
+});
+document.addEventListener('pointerdown', e => { if (e.target && e.target.id === 'fix') okCommit(); });
+document.body.classList.toggle('kbon', OK.on); kbDraw();
 $('kind').onchange = works; $('work').onchange = build; $('todo').onchange = build;
 google.script.run.withSuccessHandler(r => { ALL = r.items; DONE = r.done; filters(); })
   .withFailureHandler(e => { $('prog').textContent = '불러오지 못했어요: ' + e.message; }).getData();

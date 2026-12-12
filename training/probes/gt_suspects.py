@@ -56,6 +56,22 @@ def read_face(crops, AB):
     keep = [k for k in range(nn_) if k not in rm]
     return keep, [toks(txt[k]) for k in keep], [toks(GE['beam'](out[k][2], *AB)) for k in keep], [conf[k] for k in keep]
 
+def save_retry(fn_, write):
+    """드라이브 연결이 몇 시간 만에 끊기는 일이 있어서, 저장이 안 되면 다시 연결하고 한 번 더 해 본다"""
+    try: return write(fn_)
+    except OSError as ex:
+        print('  저장 실패, 드라이브를 다시 연결함:', ex, flush=True)
+        from google.colab import drive; drive.mount('/content/drive', force_remount=True); os.makedirs(os.path.dirname(fn_), exist_ok=True)
+        return write(fn_)
+
+def local_copy(work):
+    """작품 폴더를 런타임 디스크에 복사해 두고 읽는다(긴 작품을 읽는 도중 드라이브 연결이 끊겨 면을 못 읽는 일을 막음)"""
+    import shutil
+    dst = '/content/gs_cache/' + os.path.basename(work)
+    if not os.path.exists(dst + '/.done'):
+        shutil.rmtree(dst, ignore_errors=True); shutil.copytree(work, dst); open(dst + '/.done', 'w').close()
+    return dst
+
 def grams(t, n=3): return {tuple(t[i:i + n]) for i in range(len(t) - n + 1)}
 
 ROWS, FACEBAD, SUM = [], [], []
@@ -71,6 +87,7 @@ for n, grp in works:
     if GS_RESUME and os.path.exists(pf) and GS_PAGES == 0:
         D = json.load(open(pf)); ROWS += D['rows']; FACEBAD += D['facebad']; SUM.append(D['sum']); print('이미 끝남:', D['sum'], flush=True); continue
     r0, f0 = len(ROWS), len(FACEBAD)
+    if globals().get('GS_LOCAL', True): work = local_copy(work)
     GT, SRC = gt_index(gt_files(work)); vocab = {}; Gi = np.array([vocab.setdefault(x, len(vocab)) for x in GT], np.int64)
     P = EA['pages'](work); inner = P[1:-1] if len(P) > 4 else P
     pick = range(len(inner)) if not GS_PAGES or len(inner) <= GS_PAGES else sorted({round(i * (len(inner) - 1) / max(1, GS_PAGES - 1)) for i in range(GS_PAGES)})
@@ -131,12 +148,14 @@ for n, grp in works:
                              '확인': '', '고침': ''}); cnt['글자 의심'] += 1
     SUM.append({'작품': name, '묶음': grp, '본 면': cnt['면'], '맞지 않는 면': cnt['맞지 않는 면'], '빠진 행': cnt['빠진 행'], '글자 의심': cnt['글자 의심'], '걸린 초': round(time.time() - t0)})
     print(SUM[-1], flush=True)
-    if GS_PAGES == 0: json.dump({'sum': SUM[-1], 'rows': ROWS[r0:], 'facebad': FACEBAD[f0:]}, open(pf, 'w'), ensure_ascii=False)
+    if GS_PAGES == 0: save_retry(pf, lambda f: json.dump({'sum': SUM[-1], 'rows': ROWS[r0:], 'facebad': FACEBAD[f0:]}, open(f, 'w'), ensure_ascii=False))
 stamp = datetime.datetime.now().strftime('%Y-%m-%d_%H%M')
 fn = glob.glob(ROOT + '/8_*')[0] + f'/정답_의심_자리_{stamp}.xlsx'
-with pd.ExcelWriter(fn) as w:
-    pd.DataFrame(SUM).to_excel(w, sheet_name='작품별', index=False)
-    pd.DataFrame(ROWS).to_excel(w, sheet_name='의심 자리', index=False)
-    pd.DataFrame(FACEBAD).to_excel(w, sheet_name='맞지 않는 면', index=False)
+def _xl(f):
+    with pd.ExcelWriter(f) as w:
+        pd.DataFrame(SUM).to_excel(w, sheet_name='작품별', index=False)
+        pd.DataFrame(ROWS).to_excel(w, sheet_name='의심 자리', index=False)
+        pd.DataFrame(FACEBAD).to_excel(w, sheet_name='맞지 않는 면', index=False)
+save_retry(fn, _xl)
 print('\n빠진 행', sum(s['빠진 행'] for s in SUM), ' 글자 의심', sum(s['글자 의심'] for s in SUM), ' 맞지 않는 면', len(FACEBAD))
 print('저장', fn)

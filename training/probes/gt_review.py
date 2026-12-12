@@ -57,7 +57,7 @@ def png(im):
 def strip(crops, k):
     """찾은 행(붉은 테두리)과 그 양옆 두 행씩을 오른쪽부터 이어 붙인 그림"""
     idx = [j for j in range(k - 2, k + 3) if 0 <= j < len(crops)]
-    cs = [crops[j].convert('RGB') for j in idx]; H = max(c.size[1] for c in cs); sc = min(1.0, 640 / H)
+    cs = [crops[j].convert('RGB') for j in idx]; H = max(c.size[1] for c in cs); sc = min(1.0, 520 / H)
     cs = [c.resize((max(1, round(c.size[0] * sc)), max(1, round(c.size[1] * sc)))) for c in cs]
     Wd = sum(c.size[0] + 8 for c in cs) + 8; M = Image.new('RGB', (Wd, max(c.size[1] for c in cs) + 28), 'white'); d = ImageDraw.Draw(M); x = Wd - 8
     for j, c in zip(idx, cs):
@@ -90,9 +90,15 @@ def show():
     r = ITEMS[todo[pos[0]]]; k = int(r['행(오른쪽부터)']) - 1
     try:
         im, crops = face_crops(nfc(r['작품']), r['묶음'], nfc(r['면']))
-        img.value = png(strip(crops, k)) if 0 <= k < len(crops) else b''
-        if not crops: note.value = '<span style="color:#c00">이 면을 다시 나누지 못했어요. 원문을 직접 열어 확인해 주세요.</span>'
-        else: note.value = ''
+        if 0 <= k < len(crops):
+            M = strip(crops, k); img.value = png(M); img.width = str(M.size[0]); img.height = str(M.size[1])
+            # 붉은 테두리 행을 지금 다시 읽어 보여 준다(행 번호가 어긋났는지 바로 알 수 있게)
+            with torch.no_grad():
+                pr = EA['svm'](torch.from_numpy(EA['prep_s'](crops[k]))[None].to(DEV)).float()[0]
+            now = EA['greedy'](torch.log(pr.clamp_min(1e-9)).cpu().numpy())
+            note.value = f"<small>붉은 테두리 행을 지금 읽으면: {now}</small>"
+        else:
+            img.value = b''; note.value = '<span style="color:#c00">이 면을 다시 나누지 못했어요. 원문을 직접 열어 확인해 주세요.</span>'
     except Exception as ex:
         img.value = b''; note.value = f'<span style="color:#c00">면을 열지 못함: {ex}</span>'
     head.value = (f"<b>{pos[0] + 1} / {len(todo)}</b> &nbsp; {r['작품']} · {r['면']} · 오른쪽부터 {k + 1}행 · <b>{r['종류']}</b> · 행 확신도 {r['행 확신도']}"

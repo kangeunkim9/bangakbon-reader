@@ -1,0 +1,83 @@
+// 검증 작품 정답 검토 웹 앱(Google Apps Script). 폰에서 정답 의심 자리를 행 그림과 함께 보고 고른다.
+// 읽는 것: 드라이브 '방각본_판독기/8_검증용_작품/정답_검토_목록.json'과 '정답_검토_그림/' (Colab의 gt_review_export.py가 만듦)
+// 쓰는 것: 같은 폴더의 '정답_검토_결과.json' (Colab 검토 창 gt_review.py와 같은 파일, 같은 꼴)
+// 배포: 실행 계정 '나', 액세스 '나만'으로 배포한다. 원문 그림과 정답은 저장소 주인 드라이브 밖으로 나가지 않는다.
+
+const ROOT_NAME = '방각본_판독기';
+const nfc = s => String(s).normalize('NFC');
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('index')
+    .setTitle('정답 검토')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+function folder_() {
+  const roots = DriveApp.getFoldersByName(ROOT_NAME);
+  while (roots.hasNext()) {
+    const subs = roots.next().getFolders();
+    while (subs.hasNext()) {
+      const f = subs.next();
+      if (nfc(f.getName()).startsWith('8_')) return f;
+    }
+  }
+  throw new Error('드라이브에서 방각본_판독기/8_검증용_작품 폴더를 찾지 못했어요');
+}
+
+function sub_(parent, name) {
+  const it = parent.getFolders();
+  while (it.hasNext()) { const f = it.next(); if (nfc(f.getName()) === name) return f; }
+  return null;
+}
+
+function file_(parent, name) {
+  const it = parent.getFiles();
+  while (it.hasNext()) { const f = it.next(); if (nfc(f.getName()) === name) return f; }
+  return null;
+}
+
+// 목록과 지금까지 고른 것
+function getData() {
+  const vd = folder_();
+  const lf = file_(vd, '정답_검토_목록.json');
+  if (!lf) throw new Error('정답_검토_목록.json이 없어요. Colab에서 gt_review_export.py를 먼저 돌려 주세요.');
+  const items = JSON.parse(lf.getBlob().getDataAsString('UTF-8'));
+  const rf = file_(vd, '정답_검토_결과.json');
+  const res = rf ? JSON.parse(rf.getBlob().getDataAsString('UTF-8')) : {};
+  const done = {};
+  Object.keys(res).forEach(k => { done[k] = { c: res[k]['고른 것'], fix: res[k]['고칠 글'] || '' }; });
+  return { items: items, done: done };
+}
+
+// 행 그림 하나(data URL)
+function getImage(name) {
+  if (!name) return '';
+  const d = sub_(folder_(), '정답_검토_그림');
+  const f = d && file_(d, name);
+  if (!f) return '';
+  return 'data:image/jpeg;base64,' + Utilities.base64Encode(f.getBlob().getBytes());
+}
+
+// 고른 것 저장. choice가 빈 값이면 지운다(되돌리기)
+function save(item, choice, fix) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const vd = folder_();
+    let rf = file_(vd, '정답_검토_결과.json');
+    const res = rf ? JSON.parse(rf.getBlob().getDataAsString('UTF-8')) : {};
+    if (!choice) delete res[item.rid];
+    else {
+      const rec = {};
+      Object.keys(item).forEach(k => { if (!['id', 'rid', 'img', '다시 읽음'].includes(k)) rec[k] = item[k]; });
+      rec['고른 것'] = choice;
+      rec['고칠 글'] = choice === '정답 틀림' ? (fix || '') : '';
+      res[item.rid] = rec;
+    }
+    const txt = JSON.stringify(res, null, 0);
+    if (rf) rf.setContent(txt); else vd.createFile('정답_검토_결과.json', txt, 'application/json');
+    return Object.keys(res).length;
+  } finally {
+    lock.releaseLock();
+  }
+}

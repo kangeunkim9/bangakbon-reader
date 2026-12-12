@@ -131,5 +131,6 @@ def back(_):
     if pos[0] > 0:
         pos[0] -= 1; RES.pop(rid(ITEMS[todo[pos[0]]]), None); save(); show()
 bt['이전'].on_click(back)
-display(W.VBox([head, img, note, body, fix, W.HBox([bt[k] for k in ('정답 틀림', '판독 틀림', '모르겠음', '건너뛰기', '이전')])]))
-show()
+if not globals().get('GR_NOUI'):   # gt_review_export.py가 그림만 뽑을 때는 창을 띄우지 않는다
+    display(W.VBox([head, img, note, body, fix, W.HBox([bt[k] for k in ('정답 틀림', '판독 틀림', '모르겠음', '건너뛰기', '이전')])]))
+    show()

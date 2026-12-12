@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root { --bg:#fbfaf7; --fg:#222; --muted:#666; --line:#e2ded6; --red:#c62828; --blue:#1565c0; --gt:#90caf9; --ocr:#ffd54f; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+  header { position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line); padding:8px 14px; z-index:5; }
+  header .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  select, label { font-size:14px; }
+  select { padding:4px; max-width:100%; }
+  #prog { font-size:13px; color:var(--muted); }
+  main { padding:12px 14px 140px; max-width:720px; margin:0 auto; }
+  .meta { font-size:13px; color:var(--muted); }
+  .kind { font-weight:700; }
+  .imgbox { overflow-x:auto; margin:10px 0; text-align:center; background:#fff; border:1px solid var(--line); min-height:120px; }
+  .imgbox img { max-height:60vh; height:auto; }
+  .txt { font-size:19px; line-height:1.9; word-break:break-all; }
+  .txt b { color:var(--muted); font-weight:500; font-size:14px; margin-right:4px; }
+  .hl-o { background:var(--ocr); } .hl-g { background:var(--gt); }
+  textarea { width:100%; font-size:18px; padding:8px; border:1px solid var(--line); border-radius:6px; min-height:70px; }
+  .hint { font-size:13px; color:var(--muted); }
+  .done { font-size:13px; padding:4px 8px; border-radius:4px; background:#eee; display:inline-block; }
+  footer { position:fixed; left:0; right:0; bottom:0; background:var(--bg); border-top:1px solid var(--line); padding:8px 10px calc(8px + env(safe-area-inset-bottom)); }
+  .btns { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; max-width:720px; margin:0 auto; }
+  button { font-size:16px; padding:12px 4px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--fg); }
+  button.gt { background:var(--red); color:#fff; border-color:var(--red); }
+  button.ocr { background:var(--blue); color:#fff; border-color:var(--blue); }
+  #msg { text-align:center; font-size:13px; color:var(--muted); min-height:18px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <select id="kind"></select>
+    <select id="work"></select>
+    <label><input type="checkbox" id="todo" checked> 안 본 것만</label>
+  </div>
+  <div id="prog">불러오는 중…</div>
+</header>
+<main id="main"></main>
+<footer>
+  <div id="msg"></div>
+  <div class="btns">
+    <button class="gt" onclick="pick('정답 틀림')">정답 틀림</button>
+    <button class="ocr" onclick="pick('판독 틀림')">판독 틀림</button>
+    <button onclick="pick('모르겠음')">모르겠음</button>
+    <button onclick="move(-1)">이전</button>
+    <button onclick="move(1)">건너뛰기</button>
+    <button onclick="undo()">고른 것 지우기</button>
+  </div>
+</footer>
+<script>
+let ALL = [], DONE = {}, LIST = [], pos = 0, IMG = {};
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// 옛한글 음절(자모 묶음) 단위로 자른다
+const toks = s => String(s || '').normalize('NFC').match(/[ᄀ-ᅟꥠ-꥿]+[ᅠ-ᆧힰ-ퟆ]+[ᆨ-ᇿퟋ-ퟻ]*|[가-힣]|./g) || [];
+
+function mark(a, b) {   // 두 글을 맞춰 다른 글자에 색을 칠한다(간단한 편집 거리 정렬)
+  const A = toks(a), B = toks(b), n = A.length, m = B.length;
+  const D = Array.from({length: n + 1}, (_, i) => { const r = new Array(m + 1).fill(0); r[0] = i; return r; });
+  for (let j = 0; j <= m; j++) D[0][j] = j;
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++)
+    D[i][j] = Math.min(D[i-1][j] + 1, D[i][j-1] + 1, D[i-1][j-1] + (A[i-1] === B[j-1] ? 0 : 1));
+  let i = n, j = m; const ha = [], hb = [];
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && D[i][j] === D[i-1][j-1] + (A[i-1] === B[j-1] ? 0 : 1)) {
+      const same = A[i-1] === B[j-1];
+      ha.unshift(same ? esc(A[i-1]) : `<span class="hl-o">${esc(A[i-1])}</span>`);
+      hb.unshift(same ? esc(B[j-1]) : `<span class="hl-g">${esc(B[j-1])}</span>`); i--; j--;
+    } else if (i > 0 && D[i][j] === D[i-1][j] + 1) { ha.unshift(`<span class="hl-o">${esc(A[i-1])}</span>`); i--; }
+    else { hb.unshift(`<span class="hl-g">${esc(B[j-1])}</span>`); j--; }
+  }
+  return [ha.join(''), hb.join('')];
+}
+
+function filters() {
+  const kinds = [...new Set(ALL.map(x => x['종류']))];
+  $('kind').innerHTML = kinds.map(k => `<option>${esc(k)}</option>`).join('');
+  if (kinds.includes('정답에 빠진 행')) $('kind').value = '정답에 빠진 행';
+  works();
+}
+function works() {
+  const k = $('kind').value;
+  const ws = [...new Set(ALL.filter(x => x['종류'] === k).map(x => x['작품']))];
+  $('work').innerHTML = '<option value="">모든 작품</option>' + ws.map(w => `<option value="${esc(w)}">${esc(w)}</option>`).join('');
+  build();
+}
+function build() {
+  const k = $('kind').value, w = $('work').value, only = $('todo').checked;
+  LIST = ALL.filter(x => x['종류'] === k && (!w || x['작품'] === w) && (!only || !DONE[x.rid]));
+  pos = 0; show();
+}
+function prog() {
+  const k = $('kind').value, w = $('work').value;
+  const sub = ALL.filter(x => x['종류'] === k && (!w || x['작품'] === w));
+  const seen = sub.filter(x => DONE[x.rid]).length;
+  $('prog').textContent = `${k}: ${sub.length}곳 중 ${seen}곳 봄` + (LIST.length ? ` · 지금 ${pos + 1} / ${LIST.length}` : '');
+}
+function img(x, cb) {
+  if (!x.img) return cb('');
+  if (IMG[x.img] !== undefined) return cb(IMG[x.img]);
+  google.script.run.withSuccessHandler(d => { IMG[x.img] = d; cb(d); }).withFailureHandler(() => cb('')).getImage(x.img);
+}
+function show() {
+  prog();
+  const x = LIST[pos];
+  if (!x) { $('main').innerHTML = '<p>이 목록은 다 봤어요.</p>'; return; }
+  const d = DONE[x.rid];
+  const missing = x['종류'] === '정답에 빠진 행';
+  let txt;
+  if (missing) {
+    txt = `<div class="txt"><b>판독</b>${esc(x['판독'])}<br><b>정답의 이 자리</b>${esc(x['정답(그 자리)']) || '(없음)'}</div>
+           <div class="hint">정답 앞뒤: …${esc(x['앞 행 정답'])} ‖ ${esc(x['정답(앞뒤 포함)'])}</div>
+           <div class="hint">정답에 이 행이 빠졌으면 아래 글을 원문대로 다듬고 '정답 틀림'을 눌러 주세요.</div>`;
+  } else {
+    const [a, b] = mark(x['판독'], x['정답(그 자리)']);
+    txt = `<div class="txt"><b>판독</b>${a || '(없음)'} &nbsp; <b>정답</b>${b || '(없음)'}</div>
+           <div class="hint">정답 앞뒤: ${esc(x['정답(앞뒤 포함)'])}</div>
+           <div class="hint">원문이 판독과 같으면 '정답 틀림', 정답과 같으면 '판독 틀림'.</div>`;
+  }
+  $('main').innerHTML = `
+    <div class="meta">${esc(x['작품'])} · ${esc(x['면'])} · 오른쪽부터 ${esc(x['행(오른쪽부터)'])}행 · <span class="kind">${esc(x['종류'])}</span>
+      · 확신도 ${esc(x['행 확신도'])}${x['표기 차이'] === 'O' ? ' · 옛/새 표기 차이' : ''}<br>정답 파일 ${esc(x['정답 파일'])} ${esc(x['줄'])}줄</div>
+    <div class="imgbox" id="ib">그림 불러오는 중…</div>
+    <div class="hint">붉은 테두리 행을 지금 읽으면: ${esc(x['다시 읽음'])}</div>
+    ${txt}
+    <textarea id="fix">${esc(d && d.fix ? d.fix : x['판독'])}</textarea>
+    ${d ? `<div class="done">이미 고름: ${esc(d.c)}</div>` : ''}`;
+  img(x, src => { const b = $('ib'); if (b) b.innerHTML = src ? `<img src="${src}" alt="행 그림">` : '그림이 없어요'; });
+  const nx = LIST[pos + 1]; if (nx) img(nx, () => {});   // 다음 그림 미리 받기
+}
+function pick(c) {
+  const x = LIST[pos]; if (!x) return;
+  const fix = $('fix') ? $('fix').value : '';
+  DONE[x.rid] = { c: c, fix: c === '정답 틀림' ? fix : '' };
+  $('msg').textContent = '저장하는 중…';
+  google.script.run.withSuccessHandler(() => { $('msg').textContent = '저장했어요'; })
+    .withFailureHandler(e => { $('msg').textContent = '저장 못 함: ' + e.message; delete DONE[x.rid]; })
+    .save(x, c, fix);
+  if ($('todo').checked) { LIST.splice(pos, 1); if (pos >= LIST.length) pos = Math.max(0, LIST.length - 1); }
+  else pos = Math.min(pos + 1, LIST.length - 1);
+  show();
+}
+function move(d) { pos = Math.max(0, Math.min(LIST.length - 1, pos + d)); show(); }
+function undo() {
+  const x = LIST[pos]; if (!x || !DONE[x.rid]) return;
+  delete DONE[x.rid];
+  google.script.run.withSuccessHandler(() => { $('msg').textContent = '지웠어요'; }).save(x, '', '');
+  show();
+}
+$('kind').onchange = works; $('work').onchange = build; $('todo').onchange = build;
+google.script.run.withSuccessHandler(r => { ALL = r.items; DONE = r.done; filters(); })
+  .withFailureHandler(e => { $('prog').textContent = '불러오지 못했어요: ' + e.message; }).getData();
+</script>
+</body>
+</html>

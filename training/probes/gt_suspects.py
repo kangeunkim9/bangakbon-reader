@@ -59,12 +59,18 @@ def read_face(crops, AB):
 def grams(t, n=3): return {tuple(t[i:i + n]) for i in range(len(t) - n + 1)}
 
 ROWS, FACEBAD, SUM = [], [], []
+# 작품 하나가 끝날 때마다 드라이브에 따로 저장해 두고, 다시 돌리면 끝난 작품은 건너뛴다(런타임이 끊겨도 이어서 할 수 있게)
+PART = ROOT + f'/기록/정답의심_부분_{EV_A}'; os.makedirs(PART, exist_ok=True)
+GS_RESUME = globals().get('GS_RESUME', True)
 works = [(n, g) for g in EV_GROUPS for n in WORKS[g] if n not in GS_SKIP and (GS_ONLY is None or n in GS_ONLY)]
 for n, grp in works:
     AB = SITE_AB.get(grp, (0.3, 1.0)); pilsa = grp == '필사본'
     work = find_work(n)
     if not work: print(n, '폴더를 못 찾음'); continue
-    name = nfc(os.path.basename(work)); t0 = time.time()
+    name = nfc(os.path.basename(work)); t0 = time.time(); pf = f'{PART}/{n}.json'
+    if GS_RESUME and os.path.exists(pf) and GS_PAGES == 0:
+        D = json.load(open(pf)); ROWS += D['rows']; FACEBAD += D['facebad']; SUM.append(D['sum']); print('이미 끝남:', D['sum'], flush=True); continue
+    r0, f0 = len(ROWS), len(FACEBAD)
     GT, SRC = gt_index(gt_files(work)); vocab = {}; Gi = np.array([vocab.setdefault(x, len(vocab)) for x in GT], np.int64)
     P = EA['pages'](work); inner = P[1:-1] if len(P) > 4 else P
     pick = range(len(inner)) if not GS_PAGES or len(inner) <= GS_PAGES else sorted({round(i * (len(inner) - 1) / max(1, GS_PAGES - 1)) for i in range(GS_PAGES)})
@@ -125,6 +131,7 @@ for n, grp in works:
                              '확인': '', '고침': ''}); cnt['글자 의심'] += 1
     SUM.append({'작품': name, '묶음': grp, '본 면': cnt['면'], '맞지 않는 면': cnt['맞지 않는 면'], '빠진 행': cnt['빠진 행'], '글자 의심': cnt['글자 의심'], '걸린 초': round(time.time() - t0)})
     print(SUM[-1], flush=True)
+    if GS_PAGES == 0: json.dump({'sum': SUM[-1], 'rows': ROWS[r0:], 'facebad': FACEBAD[f0:]}, open(pf, 'w'), ensure_ascii=False)
 stamp = datetime.datetime.now().strftime('%Y-%m-%d_%H%M')
 fn = glob.glob(ROOT + '/8_*')[0] + f'/정답_의심_자리_{stamp}.xlsx'
 with pd.ExcelWriter(fn) as w:

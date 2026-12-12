@@ -15,7 +15,9 @@ from IPython.display import display, clear_output
 from PIL import Image, ImageDraw
 
 VD = glob.glob(ROOT + '/8_*')[0]
-XL = globals().get('GR_XLSX') or sorted(f for f in glob.glob(VD + '/정답_의심_자리_*.xlsx') if not re.search(r'2026-12-11_(1658|1701)', f))[-1]
+# 드라이브의 한글 파일 이름은 NFD로 올 때가 있어서 glob 대신 이름을 NFC로 맞춰 고른다
+XL = globals().get('GR_XLSX') or sorted(os.path.join(VD, f) for f in os.listdir(VD)
+                                        if re.match(r'정답_의심_자리_.*\.xlsx$', nfc(f)) and not re.search(r'2026-12-11_(1658|1701)', nfc(f)))[-1]
 OUT = VD + '/정답_검토_결과.json'
 print('목록:', os.path.basename(XL))
 DF = pd.read_excel(XL, sheet_name='의심 자리').fillna('')

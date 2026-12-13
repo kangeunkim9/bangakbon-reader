@@ -99,7 +99,9 @@ for r in todo:
         for d, _, fs in os.walk(work):
             for f in fs:
                 if nfc(f) == gname: path = os.path.join(d, f)
-    if not path: why = '정답 파일을 못 찾음'
+    if any(nfc(k) in fix for k in globals().get('GA_SKIP', [])) or re.match(r'(\d+)\.', nfc(r['작품'])).group(1) in globals().get('GA_SKIP_WORKS', []):
+        why = '이번에는 건너뜀(GA_SKIP)'
+    elif not path: why = '정답 파일을 못 찾음'
     elif not OKCH.match(fix.replace(' ', '') if r['종류'] != '정답에 빠진 행' else fix): why = '고칠 글이 메모로 보임(손으로 고칠 것)'
     if not why:
         if path not in FILES:

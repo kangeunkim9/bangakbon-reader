@@ -66,6 +66,7 @@ todo = [dict(r, _rid=k) for k, r in R.items() if r.get('고른 것') in ('판독
 print(f'검토한 자리 {len(R)}곳 중 정답을 고칠 자리 {len(todo)}곳', '(미리 보기)' if DRY else '')
 stamp = datetime.datetime.now().strftime('%Y-%m-%d_%H%M'); BK = VD + f'/_정답_원본_{stamp[:10]}'
 FILES, DONE, MANUAL = {}, [], []
+GA_BEFORE = {nfc(k): v for k, v in globals().get('GA_BEFORE', {}).items()}
 for r in todo:
     why = None; fix = nfc(str(r.get('고칠 글') or r.get('판독') or '')).strip().replace('"', '〃')   # 반복 부호를 " 로 친 것은 〃로
     work = find_work(nfc(r['작품'])); gname = nfc(r['정답 파일'])
@@ -95,6 +96,10 @@ for r in todo:
             hits = find_seq(ts, before, line, text); after = []
             if not before:   # 면의 첫 행(권 첫머리 제목 등)이라 앞 글이 없으면, 뒤에 오는 글 앞에 끼운다
                 after = ctx[:10]; hits = find_seq(ts, after, line, text)
+            mk = [k for k in GA_BEFORE if k in nfc(r['면'])]
+            if len(hits) != 1 and mk:   # 손으로 정한 자리: 이 글 바로 앞에 끼운다(GA_BEFORE={'면 이름 일부': ('뒤에 오는 정답 글', '끼울 글')})
+                after = toks(GA_BEFORE[mk[0]][0]); hits = find_seq(ts, after, line, text)
+                if GA_BEFORE[mk[0]][1]: fix = nfc(GA_BEFORE[mk[0]][1]); ins = pua_encode(fix) if F['pua'] else fix
             if len(hits) != 1: why = f'끼울 자리를 하나로 못 찾음({len(hits)}곳)'
             elif after:
                 at = ts[hits[0]][1]

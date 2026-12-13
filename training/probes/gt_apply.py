@@ -4,10 +4,9 @@
 # 읽는 것: '8_검증용_작품/정답_검토_결과.json'에서 '판독 맞음'(예전 이름 '정답 틀림')으로 고른 자리
 #   - 정답에 빠진 행: 그 자리(앞 정답 글자 뒤)에 '고칠 글'을 끼워 넣는다
 #   - 정답 글자 다름/없음/더 있음: 앞뒤 정답 글자로 자리를 찾아 그 글자를 '고칠 글'(또는 판독)로 바꾼다
-#   - '고칠 글'이 한글이 아닌 메모(띄어쓰기·문장부호가 섞인 글)이거나, 자리를 하나로 못 찾거나, 옛 한컴 코드(PUA)로 된
-#     파일이면 고치지 않고 '손으로 고칠 것' 목록에 남긴다
+#   - '고칠 글'이 한글이 아닌 메모(띄어쓰기·문장부호가 섞인 글)이거나 자리를 하나로 못 찾으면 고치지 않고 '손으로 고칠 것' 목록에 남긴다
 # 고치기 전 원본은 '8_검증용_작품/_정답_원본_<날짜>/'에 같은 폴더 구조로 복사해 둔다.
-# 고친 파일은 한글을 NFC로 맞춰 저장한다(뜻은 같고, 현대 음절만 한 글자로 합쳐짐).
+# 고친 파일은 한글을 NFC로 맞춰 저장한다(뜻은 같고, 현대 음절만 한 글자로 합쳐짐). 옛 한컴 코드(PUA) 파일은 그 코드를 그대로 두고, 넣는 글도 같은 코드로 바꿔 넣는다.
 # 기록: '기록/정답_반영_<시각>.json' (고친 것, 손으로 고칠 것)
 import os, re, json, glob, shutil, datetime, unicodedata
 nfc = lambda s: unicodedata.normalize('NFC', s)
@@ -31,7 +30,25 @@ def read_raw(path):
     except UnicodeDecodeError: return b.decode('cp949'), 'cp949'
 
 def tok_spans(text):
-    return [(m.group(), m.start(), m.end()) for m in HG.finditer(text)]
+    return [(nfc(m.group()), m.start(), m.end()) for m in HG.finditer(text)]
+
+# 옛 한컴 코드(PUA)로 된 정답 파일도 고칠 수 있게: 글자마다 풀어서 자리를 찾고, 넣는 글은 다시 같은 코드로 바꿔 넣는다
+try: import hypua2jamo
+except ImportError:
+    import subprocess, sys; subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'hypua2jamo'], check=False); import hypua2jamo
+REV = {}
+for cp in range(0xE000, 0xF900):
+    d = hypua2jamo.translate(chr(cp), composed=True)
+    if d != chr(cp): REV.setdefault(nfc(d), chr(cp))
+def pua_view(raw):
+    """PUA 글을 풀어 쓴 글과, 풀어 쓴 글의 각 위치가 원래 글 어디인지(시작 위치) 목록"""
+    out, pos = [], []
+    for i, ch in enumerate(raw):
+        d = hypua2jamo.translate(ch, composed=True) if '\ue000' <= ch <= '\uf8ff' else ch
+        out.append(d); pos += [i] * len(d)
+    pos.append(len(raw)); return ''.join(out), pos
+def pua_encode(s):
+    return ''.join(REV.get(t, t) for t in re.findall(HG.pattern + '|.', nfc(s)))
 
 def find_seq(ts, seq, line_hint, text):
     """ts(글자, 시작, 끝) 안에서 seq가 이어 나오는 곳들. 여러 곳이면 줄 번호가 가까운 것 하나"""
@@ -50,7 +67,7 @@ print(f'검토한 자리 {len(R)}곳 중 정답을 고칠 자리 {len(todo)}곳'
 stamp = datetime.datetime.now().strftime('%Y-%m-%d_%H%M'); BK = VD + f'/_정답_원본_{stamp[:10]}'
 FILES, DONE, MANUAL = {}, [], []
 for r in todo:
-    why = None; fix = nfc(str(r.get('고칠 글') or r.get('판독') or '')).strip()
+    why = None; fix = nfc(str(r.get('고칠 글') or r.get('판독') or '')).strip().replace('"', '〃')   # 반복 부호를 " 로 친 것은 〃로
     work = find_work(nfc(r['작품'])); gname = nfc(r['정답 파일'])
     path = None
     if work:
@@ -62,12 +79,16 @@ for r in todo:
     if not why:
         if path not in FILES:
             raw, enc = read_raw(path)
-            if re.search('[-]', raw): FILES[path] = None
-            else: FILES[path] = {'text': nfc(raw), 'enc': 'utf-8-sig' if enc == 'cp949' else enc, 'n': 0}
+            pua = bool(re.search('[\ue000-\uf8ff]', raw))
+            FILES[path] = {'text': raw if pua else nfc(raw), 'pua': pua, 'enc': 'utf-8-sig' if enc == 'cp949' else enc, 'n': 0}
         F = FILES[path]
-        if F is None: why = '옛 한컴 코드(PUA)로 된 파일이라 자동으로 못 고침'
     if not why:
-        text = F['text']; ts = tok_spans(text); line = int(float(r.get('줄') or 0))
+        text = F['text']; line = int(float(r.get('줄') or 0))
+        if F['pua']:   # 풀어 쓴 글에서 찾고, 위치는 원래 글로 되돌린다
+            view, pmap = pua_view(text); ts = [(t, pmap[a], pmap[b] if b < len(pmap) else len(text)) for t, a, b in tok_spans(view)]
+            ins = pua_encode(fix)
+        else:
+            ts = tok_spans(text); ins = fix
         if r['종류'] == '정답에 빠진 행':
             ctx = toks(r['정답(앞뒤 포함)']); seg = toks(r['정답(그 자리)'])
             before = ctx[:10] if len(ctx) >= 10 + len(seg) else toks(r.get('앞 행 정답', ''))[-10:]
@@ -75,7 +96,7 @@ for r in todo:
             if len(hits) != 1: why = f'끼울 자리를 하나로 못 찾음({len(hits)}곳)'
             else:
                 at = ts[hits[0] + len(before) - 1][2]
-                F['text'] = text[:at] + fix + text[at:]; F['n'] += 1; DONE.append({**r, '파일': path, '한 일': f'끼워 넣음: …{"".join(before[-5:])}[{fix}]'})
+                F['text'] = text[:at] + ins + text[at:]; F['n'] += 1; DONE.append({**r, '파일': path, '한 일': f'끼워 넣음: …{"".join(before[-5:])}[{fix}]'})
         else:
             m = re.match(r'^(.*)\[(.*)\](.*)$', nfc(r['정답(앞뒤 포함)']))
             if not m: why = '정답 앞뒤 글을 못 읽음'
@@ -87,7 +108,7 @@ for r in todo:
                     i = hits[0] + len(pre)
                     if g: a, b = ts[i][1], ts[i + len(g) - 1][2]
                     else: a = b = ts[i - 1][2]
-                    F['text'] = text[:a] + fix + text[b:]; F['n'] += 1
+                    F['text'] = text[:a] + ins + text[b:]; F['n'] += 1
                     DONE.append({**r, '파일': path, '한 일': f'{"".join(pre)}[{"".join(g)}→{fix}]{"".join(post)}'})
     if why: MANUAL.append({**r, '못 고친 까닭': why})
 

@@ -92,8 +92,13 @@ for r in todo:
         if r['종류'] == '정답에 빠진 행':
             ctx = toks(r['정답(앞뒤 포함)']); seg = toks(r['정답(그 자리)'])
             before = ctx[:10] if len(ctx) >= 10 + len(seg) else toks(r.get('앞 행 정답', ''))[-10:]
-            hits = find_seq(ts, before, line, text)
+            hits = find_seq(ts, before, line, text); after = []
+            if not before:   # 면의 첫 행(권 첫머리 제목 등)이라 앞 글이 없으면, 뒤에 오는 글 앞에 끼운다
+                after = ctx[:10]; hits = find_seq(ts, after, line, text)
             if len(hits) != 1: why = f'끼울 자리를 하나로 못 찾음({len(hits)}곳)'
+            elif after:
+                at = ts[hits[0]][1]
+                F['text'] = text[:at] + ins + text[at:]; F['n'] += 1; DONE.append({**r, '파일': path, '한 일': f'끼워 넣음: [{fix}]{"".join(after[:5])}…'})
             else:
                 at = ts[hits[0] + len(before) - 1][2]
                 F['text'] = text[:at] + ins + text[at:]; F['n'] += 1; DONE.append({**r, '파일': path, '한 일': f'끼워 넣음: …{"".join(before[-5:])}[{fix}]'})

@@ -86,7 +86,7 @@ if globals().get('GA_RESTORE'):
 R = json.load(open(VD + '/정답_검토_결과.json'))
 # 이미 반영한 자리는 다시 고치지 않는다(같은 행을 두 번 끼워 넣지 않게)
 APL = VD + '/정답_반영_완료.json'; APPLIED = set(json.load(open(APL))) if os.path.exists(APL) else set()
-todo = [dict(r, _rid=k) for k, r in R.items() if r.get('고른 것') in ('판독 맞음', '정답 틀림') and k not in APPLIED]
+todo = [dict(r, _rid=k) for k, r in R.items() if r.get('고른 것') in ('판독 맞음', '정답 틀림', '둘 다 틀림') and k not in APPLIED]
 print(f'검토한 자리 {len(R)}곳 중 정답을 고칠 자리 {len(todo)}곳', '(미리 보기)' if DRY else '')
 stamp = datetime.datetime.now().strftime('%Y-%m-%d_%H%M'); BK = VD + f'/_정답_원본_{stamp[:10]}'
 FILES, DONE, MANUAL = {}, [], []

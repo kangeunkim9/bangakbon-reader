@@ -71,7 +71,7 @@ function save(item, choice, fix) {
       const rec = {};
       Object.keys(item).forEach(k => { if (!['id', 'rid', 'img', '다시 읽음'].includes(k)) rec[k] = item[k]; });
       rec['고른 것'] = choice;
-      rec['고칠 글'] = choice === '판독 맞음' ? (fix || '') : '';   // 판독 맞음 = 정답을 고쳐야 함
+      rec['고칠 글'] = (choice === '판독 맞음' || choice === '둘 다 틀림') ? (fix || '') : '';   // 판독 맞음·둘 다 틀림 = 정답을 고쳐야 함(둘 다 틀림은 손으로 쓴 글로)
       res[item.rid] = rec;
     }
     const txt = JSON.stringify(res, null, 0);

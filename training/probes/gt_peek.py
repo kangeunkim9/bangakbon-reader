@@ -4,7 +4,7 @@
 import requests
 _src = requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/probes/gt_apply.py').text
 exec(_src[:_src.index('R = json.load')])
-LOG = sorted(glob.glob(ROOT + '/기록/정답_반영_*.json'))[-1]; J = json.load(open(LOG))
+LOG = ROOT + '/기록/' + sorted(f for f in os.listdir(ROOT + '/기록') if nfc(f).startswith('정답_반영_') and f.endswith('.json'))[-1]   # 드라이브 이름이 NFD일 수 있어 glob 대신; J = json.load(open(LOG))
 BKD = J['원본']; print('기록:', LOG)
 PK_W = globals().get('PK_W', 160)
 for r in J['고친 것'] + J['손으로 고칠 것']:

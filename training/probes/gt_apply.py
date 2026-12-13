@@ -127,14 +127,19 @@ for r in todo:
                     fk = [loose(t) for t in toks(fix)]; win = [loose(t[0]) for t in ts[max(0, h0[0] - 60):h0[0] + 60]]
                     b0 = max((difflib.SequenceMatcher(None, fk, win[k:k + len(fk)]).ratio() for k in range(max(1, len(win) - len(fk) + 1))), default=0)
                     if b0 >= 0.75: why = f'이미 정답에 있음(비슷한 정도 {b0:.2f})'
+            if not prev and not why:   # 면 첫 행(권 첫머리 제목·회목 등): 이야기가 시작되는 말(화셜·각셜·ᄎᆞ셜 등)이나 머리말(…교정자) 바로 뒤 본문 앞에 끼운다
+                cs = nfc(r['정답(앞뒤 포함)']); op = [cs.find(w) for w in ('화셜', '각셜', 'ᄎᆞ셜', '챠셜', 'ᄌᆡ셜', '차셜') if cs.find(w) >= 0]
+                if op: after = toks(cs[min(op):])[:8]
+                elif '교정자' in cs: after = toks(cs[cs.rfind('교정자') + 3:])[:8]
+                if after: hits = find_seq(ts, after, line, text)
             mk = [k for k in GA_BEFORE if k in fix]
             if mk:   # GA_BEFORE={'끼울 글 일부': ('바로 뒤에 오는 정답 글', '끼울 글(비우면 그대로)')}
                 why = None; before, after = [], toks(GA_BEFORE[mk[0]][0]); hits = find_seq(ts, after, line, text)
                 if GA_BEFORE[mk[0]][1]: fix = nfc(GA_BEFORE[mk[0]][1]); ins = pua_encode(fix) if F['pua'] else fix
             if why: pass
-            elif len(hits) != 1: why = '면 첫 행이라 끼울 자리를 손으로 정해야 함' if not prev and not mk else f'끼울 자리를 하나로 못 찾음({len(hits)}곳)'
+            elif len(hits) != 1: why = '면 첫 행이라 끼울 자리를 손으로 정해야 함' if not prev and not mk and not after else f'끼울 자리를 하나로 못 찾음({len(hits)}곳)'
             else:
-                at_tok = hits[0] + (len(before) if before else 0)
+                at_tok = hits[0] + (len(before) if before and not after else 0)
                 # 이미 정답에 있는지(표기만 조금 다른 것 포함): 그 자리 앞뒤 60글자 안에서 비슷한 줄을 찾는다
                 fk = [loose(t) for t in toks(fix)]; win = [loose(t[0]) for t in ts[max(0, at_tok - 60):at_tok + 60]]
                 best = max((difflib.SequenceMatcher(None, fk, win[k:k + len(fk)]).ratio() for k in range(max(1, len(win) - len(fk) + 1))), default=0)

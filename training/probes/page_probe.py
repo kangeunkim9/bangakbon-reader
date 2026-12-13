@@ -91,10 +91,12 @@ for n, grp in PP_WORKS:
                  '평균 확신도': round(float(np.mean(R['확신도'])), 3), '정답에 없음': d_ / max(1, len(ref)) > 0.4}
             # 행마다 오류 수와 그 행에 맞는 정답 조각
             m = a2r_map(A, ref); lines = []; off = 0
+            mw = float(np.median([crops[q].size[0] for q in keep])) or 1.0   # 행 폭 비(좁은 잔글씨 행 찾기용)
             for k, l in enumerate(LT['보정']):
                 if not l: lines.append({'판독': '', '정답': '', '오류': 0, '확신도': R['확신도'][k]}); continue
                 r0, r1 = m[off], m[off + len(l) - 1] + 1; seg = ref[r0:r1]; e = Lv.distance(l, seg)
-                lines.append({'판독': ''.join(l), '보정 없음': R['보정 없음'][k], '정답': ''.join(seg), '오류': e, '확신도': round(R['확신도'][k], 3), '길이': len(l)})
+                lines.append({'판독': ''.join(l), '보정 없음': R['보정 없음'][k], '정답': ''.join(seg), '오류': e, '확신도': round(R['확신도'][k], 3), '길이': len(l),
+                              '폭비': round(crops[keep[k]].size[0] / mw, 2), '높이비': round(crops[keep[k]].size[1] / max(c.size[1] for c in crops), 2)})
                 if not F['정답에 없음']: LN.append((len(l), R['확신도'][k], e))
                 off += len(l)
             F['행별'] = lines; F['_im'] = im; F['_crops'] = crops; F['_keep'] = keep

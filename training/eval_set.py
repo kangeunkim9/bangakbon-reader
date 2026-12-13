@@ -126,6 +126,56 @@ def run_model(E, crops):
             out.append((E['greedy'](lp), float(np.exp(m[k > 0]).mean()) if (k > 0).any() else 0.0, lp))
     return out
 
+# ---- 협주(두 줄 잔글씨): 판독기 readNotes(page.src.html)와 같게 행 안에서 협주 구간을 찾아 오른쪽 줄·왼쪽 줄을 따로 읽는다 ----
+# 갈라 읽은 확신도가 통째로 읽은 것보다 높고 두 줄 다 2글자 넘게 읽힐 때만 협주로 본다. 판독기와 같이 협주 앞뒤 본문이 0.4 w0보다 짧으면 버린다.
+# 다른 점: 판독기는 협주가 세 번째 줄로 넘쳐 왼쪽 행에 끼어 든 것(noteStrip)도 떼어 붙이는데 여기서는 아직 하지 않는다.
+# 갈라 읽을지는 첫 모델(EV_A)로 정하고, 두 모델 다 같은 조각을 읽는다. EV_NOTES=False면 예전처럼 행을 통째로 읽는다.
+EV_NOTES = globals().get('EV_NOTES', True)
+def _read1(E, cr):
+    with torch.no_grad():
+        pr = E['svm'](torch.from_numpy(E['prep_s'](cr))[None].to(DEV)).float()[0]
+    lp = torch.log(pr.clamp_min(1e-9)).cpu().numpy(); k = lp.argmax(-1); n = int((k > 0).sum())
+    return E['greedy'](lp), (float(np.exp(lp.max(-1)[k > 0]).mean()) if n else 0.0), n, lp
+
+def note_parts(im, box, w0, top):
+    """행 상자 하나 → 협주로 갈라 읽을 조각 그림들(본문, 협주 오른쪽 줄, 왼쪽 줄 …) 또는 None, 그리고 찾은 구간(다음 행 topNote 판정용)"""
+    try: spans = B['note_spans'](im, box, w0)
+    except Exception: return None, []
+    if top and not (spans and spans[0][0] < 0.5 * w0):   # 앞 행에서 넘어온 협주
+        try:
+            t = B['note_spans'](im, box, w0, True)
+            if t and not any(q[0] < t[0][1] for q in spans): spans = [t[0]] + spans
+        except Exception: pass
+    if not spans: return None, spans
+    x0, y0, x1, y1 = box; cr = lambda a, c, t, b: im.crop((max(0, a), t, max(a + 2, c), b))
+    keep = []
+    for s_, e_, xv in spans:
+        R = _read1(EA, cr(x0 + xv + 3, x1, y0 + s_, y0 + e_)); L = _read1(EA, cr(x0, x0 + xv - 3, y0 + s_, y0 + e_)); W = _read1(EA, cr(x0, x1, y0 + s_, y0 + e_))
+        split = (R[1] * R[2] + L[1] * L[2]) / max(1, R[2] + L[2])
+        if R[0] and L[0] and R[2] >= 2 and L[2] >= 2 and split > W[1]: keep.append((s_, e_, xv))
+    if not keep: return None, spans
+    parts, yy = [], 0
+    for s_, e_, xv in keep:
+        if s_ - yy > 0.4 * w0: parts.append(cr(x0, x1, y0 + yy, y0 + s_))
+        parts += [cr(x0 + xv + 3, x1, y0 + s_, y0 + e_), cr(x0, x0 + xv - 3, y0 + s_, y0 + e_)]; yy = e_
+    if (y1 - y0) - yy > 0.4 * w0: parts.append(cr(x0, x1, y0 + yy, y1))
+    return parts, spans
+
+def read_lines_notes(E, crops, plans):
+    """plans[k]가 있으면 그 조각들을 읽어 이어 붙인다. 돌려주는 것: 행마다 (글, 확신도, lp). lp는 조각들의 확률을 빈칸 한 칸을 사이에 두고 이어 붙인 것(보정 빔이 그대로 씀)"""
+    out = []
+    for k, cr in enumerate(crops):
+        if plans and plans[k]:
+            rs = [_read1(E, p) for p in plans[k]]; n = sum(r[2] for r in rs)
+            out.append((''.join(r[0] for r in rs), sum(r[1] * r[2] for r in rs) / max(1, n), cat_lp([r[3] for r in rs])))
+        else:
+            g, c, _, lp = _read1(E, cr); out.append((g, c, lp))
+    return out
+def cat_lp(lps):
+    sep = np.full((1, lps[0].shape[1]), -30.0, lps[0].dtype); sep[0, 0] = 0.0   # 빈칸(0번)만 확실한 한 칸: 앞 조각 끝 글자와 뒤 조각 첫 글자가 같아도 합쳐지지 않게
+    return np.concatenate(sum(([lp, sep] for lp in lps), [])[:-1], 0)
+NOTE_N = [0, 0]   # (협주로 갈라 읽은 행 수, 본 행 수)
+
 def face_texts(im, crops=None):
     """면 하나 → (A 판독 행들, B 판독 행들) 또는 None(표지·빈 면). 거르는 규칙은 eval_book.read_book과 같다.
     crops를 주면(필사본: 판독기와 같은 행 찾기 모델로 자른 행) 그것을 쓰고, 아니면 규칙으로 나눈다."""
@@ -134,7 +184,18 @@ def face_texts(im, crops=None):
         except Exception: return None
         crops = [im.crop((max(0, a - 3), t, c + 3, bt)) for a, c in cols]
     if len(crops) < 6: return None
-    ra = run_model(EA, crops); txt = [x[0] for x in ra]; conf = [x[1] for x in ra]
+    plans = None
+    if EV_NOTES and getattr(crops, 'boxes', None):
+        plans, top = [], False
+        for k, bx in enumerate(crops.boxes):
+            pp, sp = note_parts(im, bx, crops.w0, top); plans.append(pp)
+            top = any((bx[3] - bx[1]) - e_ < 0.5 * crops.w0 for _, e_, _ in sp)
+        NOTE_N[0] += sum(1 for p in plans if p); NOTE_N[1] += len(plans)
+    if plans and any(plans):
+        ra = read_lines_notes(EA, crops, plans)
+    else:
+        ra = run_model(EA, crops)
+    txt = [x[0] for x in ra]; conf = [x[1] for x in ra]
     nn, rm = len(txt), set()
     for k in range(min(2, nn)):
         if not junk(txt[k], conf[k]): break
@@ -145,7 +206,7 @@ def face_texts(im, crops=None):
     keep = [k for k in range(nn) if k not in rm]
     lens = [len(B['G'](txt[k])) for k in keep]
     if not keep or all(x < 3 for x in lens[:6]) or float(np.median(lens)) < 8 or np.mean(conf) < 0.55: return None
-    rb = run_model(EB, [crops[k] for k in keep])
+    rb = read_lines_notes(EB, [crops[k] for k in keep], [plans[k] for k in keep] if plans else None) if EB is not EA else [ra[k] for k in keep]
     out = {EV_A: [txt[k] for k in keep], EV_B: [x[0] for x in rb]}
     if EV_T5:   # 사이트 보정(묶음별 세기) 후보 10개 → ByT5 점수를 더해 고르기
         al, be = CUR_AB[0]; base = []; picks = {k: [] for k in T5K}; left = ''
@@ -233,6 +294,7 @@ if True:   # 셀에서 exec로 바로 돈다
                 if r: R.append(r)
             except Exception as ex:
                 print(f'[{n}] 실패: {ex}', flush=True)
+    if EV_NOTES and NOTE_N[1]: print(f'\n협주로 갈라 읽은 행: {NOTE_N[0]} / 필사본 행 {NOTE_N[1]} (판독기와 같은 협주 찾기. EV_NOTES=False면 끔)')
     print('\n[묶음별 글자 오류율] 글자 가중 / 작품 평균 / 작품별로 첫 모델보다 나은 작품 수')
     SUM = {}
     for grp in WORKS:

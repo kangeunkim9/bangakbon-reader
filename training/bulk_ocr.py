@@ -141,6 +141,10 @@ def box_crop(im, b):
     except Exception: r = None
     return Image.fromarray(r[0]) if r is not None else im.crop((max(0, x0 - 3), y0, x1 + 3, y1))
 
+class Crops(list):
+    """행 그림 목록. 행 찾기 모델로 잘랐으면 .boxes(면 안 상자)와 .w0(행 폭 기준)이 붙는다"""
+    boxes = None; w0 = None
+
 def pilsa_faces(g):
     """필사본 펼친 사진 → [(면 그림(너비 맞춤), 쪽 이름, 행 그림들)] (판독기와 같은 방식).
     행 찾기 모델이 면에서 6행 넘게 찾으면 그 상자로 자르고, 아니면 규칙(segment)으로 나눈다."""
@@ -152,7 +156,8 @@ def pilsa_faces(g):
         mb = [[round((b[0] - x0) * sc), round(b[1] * sc), round((b[2] - x0) * sc), round(b[3] * sc)] for b in lb
               if sp is None or sp[0] <= (b[0] + b[2]) / 2 < sp[1]]
         bs = drop_inner(clean_boxes(mb, im.size[0], im.size[1])) if len(mb) >= 6 else []
-        if len(bs) >= 6: crops = [box_crop(im, b) for b in bs]
+        if len(bs) >= 6:   # 행 상자와 행 폭 기준(w0, 판독기 segFromBoxes와 같음)도 함께 넘긴다(협주 찾기에 씀)
+            crops = Crops(box_crop(im, b) for b in bs); crops.boxes = bs; crops.w0 = 0.85 * float(np.median([b[2] - b[0] for b in bs]))
         else:
             try: t, bt, cols = segment(im)[:3]; crops = [im.crop((max(0, a - 3), t, c + 3, bt)) for a, c in cols]
             except Exception: crops = []

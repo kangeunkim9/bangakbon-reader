@@ -60,7 +60,7 @@ def find_seq(ts, seq, line_hint, text):
     return hits
 
 # 표기만 다른 글자(ᄃᆡ/대 등)를 같게 보려고: 자모로 풀고 아래아를 ㅏ로
-loose = lambda t: unicodedata.normalize('NFD', t).replace('\u119e', '\u1161').replace('\u11a2', '\u1161')
+loose = lambda t: unicodedata.normalize('NFD', t).replace('\u119e', '\u1161').replace('\u11a1', '\u1162').replace('\u11a2', '\u1161')
 
 # GA_RESTORE=True: 가장 최근 반영을 되돌린다(백업 원본을 제자리로 복사하고, 그때 고친 자리를 '반영 완료'에서 뺀다)
 if globals().get('GA_RESTORE'):
@@ -111,12 +111,22 @@ for r in todo:
         if r['종류'] == '정답에 빠진 행':
             # 끼울 자리: 앞 행의 정답 끝 바로 뒤. 앞 행 정답이 없으면(면 첫 행) 자리를 믿을 수 없어 손으로 정한다(GA_BEFORE)
             prev = toks(r.get('앞 행 정답', ''))[-10:]; before, after = prev, []
+            ctx = toks(r['정답(앞뒤 포함)']); seg = toks(r['정답(그 자리)'])
+            si = next((k for k in range(len(ctx) - len(seg) + 1) if ctx[k:k + len(seg)] == seg), 0)
+            if not prev and si >= 10: before = prev = ctx[si - 10:si]   # 앞 행 정답이 없어도 그 자리 앞 정답 글 10자가 있으면 그 뒤에
             hits = find_seq(ts, before, line, text) if before else []
+            if not prev:   # 자리는 못 정해도, 이미 정답에 있는지는 본다
+                h0 = find_seq(ts, ctx[:8], line, text)
+                if len(h0) == 1:
+                    fk = [loose(t) for t in toks(fix)]; win = [loose(t[0]) for t in ts[max(0, h0[0] - 60):h0[0] + 60]]
+                    b0 = max((difflib.SequenceMatcher(None, fk, win[k:k + len(fk)]).ratio() for k in range(max(1, len(win) - len(fk) + 1))), default=0)
+                    if b0 >= 0.75: why = f'이미 정답에 있음(비슷한 정도 {b0:.2f})'
             mk = [k for k in GA_BEFORE if k in fix]
             if mk:   # GA_BEFORE={'끼울 글 일부': ('바로 뒤에 오는 정답 글', '끼울 글(비우면 그대로)')}
-                before, after = [], toks(GA_BEFORE[mk[0]][0]); hits = find_seq(ts, after, line, text)
+                why = None; before, after = [], toks(GA_BEFORE[mk[0]][0]); hits = find_seq(ts, after, line, text)
                 if GA_BEFORE[mk[0]][1]: fix = nfc(GA_BEFORE[mk[0]][1]); ins = pua_encode(fix) if F['pua'] else fix
-            if len(hits) != 1: why = '면 첫 행이라 끼울 자리를 손으로 정해야 함' if not prev and not mk else f'끼울 자리를 하나로 못 찾음({len(hits)}곳)'
+            if why: pass
+            elif len(hits) != 1: why = '면 첫 행이라 끼울 자리를 손으로 정해야 함' if not prev and not mk else f'끼울 자리를 하나로 못 찾음({len(hits)}곳)'
             else:
                 at_tok = hits[0] + (len(before) if before else 0)
                 # 이미 정답에 있는지(표기만 조금 다른 것 포함): 그 자리 앞뒤 60글자 안에서 비슷한 줄을 찾는다

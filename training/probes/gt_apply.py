@@ -30,7 +30,13 @@ def read_raw(path):
     except UnicodeDecodeError: return b.decode('cp949'), 'cp949'
 
 def tok_spans(text):
-    return [(nfc(m.group()), m.start(), m.end()) for m in HG.finditer(text)]
+    # 채점(read_gt)처럼 <...> 꼬리표 안의 글(<pb n='진대방, 1a'> 등)은 빼고 센다
+    tags = [(m.start(), m.end()) for m in re.finditer(r'<[^>]*>', text)]; out, k = [], 0
+    for m in HG.finditer(text):
+        while k < len(tags) and tags[k][1] <= m.start(): k += 1
+        if k < len(tags) and tags[k][0] <= m.start() < tags[k][1]: continue
+        out.append((nfc(m.group()), m.start(), m.end()))
+    return out
 
 # 옛 한컴 코드(PUA)로 된 정답 파일도 고칠 수 있게: 글자마다 풀어서 자리를 찾고, 넣는 글은 다시 같은 코드로 바꿔 넣는다
 try: import hypua2jamo

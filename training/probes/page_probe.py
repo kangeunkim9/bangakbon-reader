@@ -1,5 +1,6 @@
 # 오류율이 유난히 높은 작품의 면을 하나씩 들여다보기(Colab, 학습 없음).
 # 쓰는 법(셀): PP_A='p7'; PP_WORKS=[(6,'경판'),(149,'필사본')]; PP_PAGES=16; exec(requests.get(RAW + 'training/probes/page_probe.py').text)
+#   PP_FACES=['0002_004a']: 그 면만 골라 행마다 본다
 # 작품마다 면을 고르게 뽑아(PP_PAGES) 사이트와 같은 행 나누기·보정 세기로 읽고
 #   1) 면별 오류율(보정 없음/보정), 행 수, 평균 확신도, 정답에 맞춰지지 않아 뺀 면
 #   2) 가장 나쁜 면(PP_SHOW, 기본 3)은 행마다 판독과 정답을 나란히 찍고, 판독 모델이 본 행 그림을 오른쪽부터 이어 붙인 그림과
@@ -64,6 +65,8 @@ for n, grp in PP_WORKS:
     GT = toks(EA['read_gt'](gt_files(work))); vocab = {}; Gi = np.array([vocab.setdefault(x, len(vocab)) for x in GT], np.int64)
     P = EA['pages'](work); inner = P[1:-1] if len(P) > 4 else P
     pick = sorted({round(i * (len(inner) - 1) / max(1, PP_PAGES - 1)) for i in range(PP_PAGES)}) if len(inner) > PP_PAGES else range(len(inner))
+    if globals().get('PP_FACES'):   # PP_FACES=['0002_004a']처럼 면 이름 일부를 주면 그 면만 본다(그 면들은 다 '나쁜 면'으로 찍음)
+        pick = [i for i in range(len(inner)) if any(k in inner[i][0] for k in PP_FACES)]; PP_SHOW = max(PP_SHOW, len(pick) * 2)
     FACES = []; LN = []   # LN: (행 길이, 확신도, 오류 수)
     for i in pick:
         pname, opener = inner[i]

@@ -37,7 +37,11 @@ greedy, beam = G['greedy'], G['beam']
 def pages(path):
     """(면 이름, 회색 이미지를 여는 함수) 목록. 폴더면 안의 파일을 이름 순서(숫자는 크기 순)대로."""
     if os.path.isdir(path):
-        fs = sorted((os.path.join(d, f) for d, _, fn in os.walk(path) for f in fn), key=lambda p: natkey(os.path.relpath(p, path)))
+        fs = []
+        for d, ds, fn in os.walk(path):
+            ds[:] = [x for x in ds if not x.startswith('_')]   # '_'로 시작하는 폴더(예: 원문/_정답없음)는 채점에 넣지 않는다
+            fs += [os.path.join(d, f) for f in fn]
+        fs = sorted(fs, key=lambda p: natkey(os.path.relpath(p, path)))
         base = path
     else:
         fs, base = [path], os.path.dirname(path)

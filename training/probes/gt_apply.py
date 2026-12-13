@@ -8,7 +8,7 @@
 # 고치기 전 원본은 '8_검증용_작품/_정답_원본_<날짜>/'에 같은 폴더 구조로 복사해 둔다.
 # 고친 파일은 한글을 NFC로 맞춰 저장한다(뜻은 같고, 현대 음절만 한 글자로 합쳐짐). 옛 한컴 코드(PUA) 파일은 그 코드를 그대로 두고, 넣는 글도 같은 코드로 바꿔 넣는다.
 # 기록: '기록/정답_반영_<시각>.json' (고친 것, 손으로 고칠 것)
-import os, re, json, glob, shutil, datetime, unicodedata
+import os, re, json, glob, shutil, datetime, unicodedata, difflib
 nfc = lambda s: unicodedata.normalize('NFC', s)
 ROOT = '/content/drive/MyDrive/방각본_판독기'
 VD = glob.glob(ROOT + '/8_*')[0]
@@ -59,6 +59,24 @@ def find_seq(ts, seq, line_hint, text):
         best = min(abs(ln(i) - line_hint) for i in hits); hits = [i for i in hits if abs(ln(i) - line_hint) == best]
     return hits
 
+# 표기만 다른 글자(ᄃᆡ/대 등)를 같게 보려고: 자모로 풀고 아래아를 ㅏ로
+loose = lambda t: unicodedata.normalize('NFD', t).replace('\u119e', '\u1161').replace('\u11a2', '\u1161')
+
+# GA_RESTORE=True: 가장 최근 반영을 되돌린다(백업 원본을 제자리로 복사하고, 그때 고친 자리를 '반영 완료'에서 뺀다)
+if globals().get('GA_RESTORE'):
+    _lg = ROOT + '/기록/' + sorted(f for f in os.listdir(ROOT + '/기록') if nfc(f).startswith('정답_반영_') and f.endswith('.json'))[-1]
+    _J = json.load(open(_lg)); _n = 0
+    for d, _, fs in os.walk(_J['원본']):
+        for f in fs:
+            src = os.path.join(d, f); dst = os.path.join(VD, os.path.relpath(src, _J['원본']))
+            if not DRY: shutil.copy2(src, dst)
+            _n += 1
+    _apl = VD + '/정답_반영_완료.json'
+    if os.path.exists(_apl) and not DRY:
+        json.dump(sorted(set(json.load(open(_apl))) - {x['_rid'] for x in _J['고친 것']}), open(_apl, 'w'), ensure_ascii=False)
+    if not DRY: os.rename(_lg, _lg.replace('.json', '_되돌림.json'))
+    print('되돌린 파일', _n, '개', '(미리 보기)' if DRY else '', _lg); raise SystemExit
+
 R = json.load(open(VD + '/정답_검토_결과.json'))
 # 이미 반영한 자리는 다시 고치지 않는다(같은 행을 두 번 끼워 넣지 않게)
 APL = VD + '/정답_반영_완료.json'; APPLIED = set(json.load(open(APL))) if os.path.exists(APL) else set()
@@ -91,22 +109,26 @@ for r in todo:
         else:
             ts = tok_spans(text); ins = fix
         if r['종류'] == '정답에 빠진 행':
-            ctx = toks(r['정답(앞뒤 포함)']); seg = toks(r['정답(그 자리)'])
-            before = ctx[:10] if len(ctx) >= 10 + len(seg) else toks(r.get('앞 행 정답', ''))[-10:]
-            hits = find_seq(ts, before, line, text); after = []
-            if not before:   # 면의 첫 행(권 첫머리 제목 등)이라 앞 글이 없으면, 뒤에 오는 글 앞에 끼운다
-                after = ctx[:10]; hits = find_seq(ts, after, line, text)
-            mk = [k for k in GA_BEFORE if k in nfc(r['면'])]
-            if len(hits) != 1 and mk:   # 손으로 정한 자리: 이 글 바로 앞에 끼운다(GA_BEFORE={'면 이름 일부': ('뒤에 오는 정답 글', '끼울 글')})
-                after = toks(GA_BEFORE[mk[0]][0]); hits = find_seq(ts, after, line, text)
+            # 끼울 자리: 앞 행의 정답 끝 바로 뒤. 앞 행 정답이 없으면(면 첫 행) 자리를 믿을 수 없어 손으로 정한다(GA_BEFORE)
+            prev = toks(r.get('앞 행 정답', ''))[-10:]; before, after = prev, []
+            hits = find_seq(ts, before, line, text) if before else []
+            mk = [k for k in GA_BEFORE if k in fix]
+            if mk:   # GA_BEFORE={'끼울 글 일부': ('바로 뒤에 오는 정답 글', '끼울 글(비우면 그대로)')}
+                before, after = [], toks(GA_BEFORE[mk[0]][0]); hits = find_seq(ts, after, line, text)
                 if GA_BEFORE[mk[0]][1]: fix = nfc(GA_BEFORE[mk[0]][1]); ins = pua_encode(fix) if F['pua'] else fix
-            if len(hits) != 1: why = f'끼울 자리를 하나로 못 찾음({len(hits)}곳)'
-            elif after:
-                at = ts[hits[0]][1]
-                F['text'] = text[:at] + ins + text[at:]; F['n'] += 1; DONE.append({**r, '파일': path, '한 일': f'끼워 넣음: [{fix}]{"".join(after[:5])}…'})
+            if len(hits) != 1: why = '면 첫 행이라 끼울 자리를 손으로 정해야 함' if not prev and not mk else f'끼울 자리를 하나로 못 찾음({len(hits)}곳)'
             else:
-                at = ts[hits[0] + len(before) - 1][2]
-                F['text'] = text[:at] + ins + text[at:]; F['n'] += 1; DONE.append({**r, '파일': path, '한 일': f'끼워 넣음: …{"".join(before[-5:])}[{fix}]'})
+                at_tok = hits[0] + (len(before) if before else 0)
+                # 이미 정답에 있는지(표기만 조금 다른 것 포함): 그 자리 앞뒤 60글자 안에서 비슷한 줄을 찾는다
+                fk = [loose(t) for t in toks(fix)]; win = [loose(t[0]) for t in ts[max(0, at_tok - 60):at_tok + 60]]
+                best = max((difflib.SequenceMatcher(None, fk, win[k:k + len(fk)]).ratio() for k in range(max(1, len(win) - len(fk) + 1))), default=0)
+                if best >= 0.75: why = f'이미 정답에 있음(비슷한 정도 {best:.2f})'
+                elif after:
+                    at = ts[hits[0]][1]
+                    F['text'] = text[:at] + ins + text[at:]; F['n'] += 1; DONE.append({**r, '파일': path, '한 일': f'끼워 넣음: [{fix}]{"".join(after[:5])}…'})
+                else:
+                    at = ts[hits[0] + len(before) - 1][2]
+                    F['text'] = text[:at] + ins + text[at:]; F['n'] += 1; DONE.append({**r, '파일': path, '한 일': f'끼워 넣음: …{"".join(before[-5:])}[{fix}]'})
         else:
             m = re.match(r'^(.*)\[(.*)\](.*)$', nfc(r['정답(앞뒤 포함)']))
             if not m: why = '정답 앞뒤 글을 못 읽음'

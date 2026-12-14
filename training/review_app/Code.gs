@@ -6,9 +6,11 @@
 const ROOT_NAME = '방각본_판독기';
 const nfc = s => String(s).normalize('NFC');
 
-function doGet() {
-  return HtmlService.createHtmlOutputFromFile('index')
-    .setTitle('정답 검토')
+// 주소 끝에 ?m=hanja를 붙이면 한자 병기 검토(표기마다 단다/안 단다)를 연다
+function doGet(e) {
+  const hj = e && e.parameter && e.parameter.m === 'hanja';
+  return HtmlService.createHtmlOutputFromFile(hj ? 'hanja' : 'index')
+    .setTitle(hj ? '한자 병기 검토' : '정답 검토')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
@@ -80,4 +82,32 @@ function save(item, choice, fix) {
   } finally {
     lock.releaseLock();
   }
+}
+
+
+// ---- 한자 병기 검토 ----
+// 읽는 것: '방각본_판독기/기록/한자병기_검토_목록.json' [{id, work, form, n, ctx, sugg:[한자...]}]
+// 쓰는 것: 같은 폴더 '한자병기_검토_결과.json' {id: {work, form, c: '단다'|'안 단다'|'모름', hz}}
+function recDir_() {
+  const roots = DriveApp.getFoldersByName(ROOT_NAME);
+  while (roots.hasNext()) { const f = sub_(roots.next(), '기록'); if (f) return f; }
+  throw new Error('드라이브에서 방각본_판독기/기록 폴더를 찾지 못했어요');
+}
+function getHanja() {
+  const d = recDir_(), lf = file_(d, '한자병기_검토_목록.json');
+  if (!lf) throw new Error('한자병기_검토_목록.json이 없어요');
+  const rf = file_(d, '한자병기_검토_결과.json');
+  return { items: JSON.parse(lf.getBlob().getDataAsString('UTF-8')), done: rf ? JSON.parse(rf.getBlob().getDataAsString('UTF-8')) : {} };
+}
+function saveHanja(item, choice, hz) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const d = recDir_(); const rf = file_(d, '한자병기_검토_결과.json');
+    const res = rf ? JSON.parse(rf.getBlob().getDataAsString('UTF-8')) : {};
+    if (!choice) delete res[item.id];
+    else res[item.id] = { work: item.work, form: item.form, c: choice, hz: choice === '단다' ? (hz || '') : '' };
+    const txt = JSON.stringify(res);
+    if (rf) rf.setContent(txt); else d.createFile('한자병기_검토_결과.json', txt, 'application/json');
+    return Object.keys(res).length;
+  } finally { lock.releaseLock(); }
 }

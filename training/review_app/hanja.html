@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  @font-face{font-family:"고소설 옛한글";src:url(https://kangeunkim9.github.io/bangakbon-reader/oldhangul.woff2) format("woff2");font-display:swap;unicode-range:U+1100-11FF,U+3130-318F,U+A960-A97F,U+D7B0-D7FF,U+AC00-D7A3,U+302E-302F,U+3014-3015,U+3003,U+25A1}
+  :root { --bg:#fbfaf7; --fg:#222; --muted:#666; --line:#e2ded6; --hl:#ffe08a; --ok:#2e7d32; --no:#9e9e9e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 "고소설 옛한글","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+  header { position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line); padding:8px 14px; z-index:5; }
+  header .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:14px; }
+  #prog { font-size:13px; color:var(--muted); }
+  main { padding:12px 14px 160px; max-width:720px; margin:0 auto; }
+  .form { font-size:34px; font-weight:700; margin:6px 0 2px; }
+  .meta { font-size:13px; color:var(--muted); }
+  .ctx { font-size:19px; line-height:1.9; background:#fff; border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:10px 0; word-break:break-all; }
+  .ctx mark { background:var(--hl); }
+  .sugg { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .sugg button { font-size:20px; padding:6px 12px; }
+  #hz { width:100%; font-size:24px; padding:8px; border:1px solid var(--line); border-radius:6px; font-family:inherit; }
+  .hint { font-size:13px; color:var(--muted); margin-top:6px; }
+  .done { font-size:13px; padding:3px 8px; border-radius:4px; background:#eee; display:inline-block; }
+  footer { position:fixed; left:0; right:0; bottom:0; background:var(--bg); border-top:1px solid var(--line); padding:8px 10px calc(8px + env(safe-area-inset-bottom)); }
+  .btns { display:grid; grid-template-columns:2fr 2fr 1fr; gap:6px; max-width:720px; margin:0 auto 6px; }
+  .nav { display:grid; grid-template-columns:1fr 1fr; gap:6px; max-width:720px; margin:0 auto; }
+  button { font-size:17px; padding:12px 4px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--fg); font-family:inherit; }
+  button.yes { background:var(--ok); color:#fff; border-color:var(--ok); }
+  button.no { background:#555; color:#fff; border-color:#555; }
+  #msg { text-align:center; font-size:13px; color:var(--muted); min-height:18px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="row"><select id="work"></select><label><input type="checkbox" id="todo" checked> 안 본 것만</label></div>
+  <div id="prog">불러오는 중…</div>
+</header>
+<main id="main"></main>
+<footer>
+  <div id="msg"></div>
+  <div class="btns"><button class="yes" id="bYes">단다 (위 한자로)</button><button class="no" id="bNo">안 단다</button><button id="bQ">모름</button></div>
+  <div class="nav"><button id="bPrev">← 앞</button><button id="bNext">다음 →</button></div>
+</footer>
+<script>
+// 기준(2026-12-12·15): 인명·지명·관직·4자 성어·고사는 단다. 흔한 호칭·쉬운 한자어·한 글자 인명은 달지 않는다.
+let ITEMS=[], DONE={}, LIST=[], pos=0;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function build(){ const w=$('work').value, todo=$('todo').checked;
+  LIST=ITEMS.filter(x=>(!w||x.work===w) && (!todo || !DONE[x.id])); if (pos>=LIST.length) pos=Math.max(0,LIST.length-1); show(); }
+function prog(){ const w=$('work').value, all=ITEMS.filter(x=>!w||x.work===w), d=all.filter(x=>DONE[x.id]).length;
+  $('prog').textContent=`${d} / ${all.length} 판정 · 지금 목록 ${LIST.length ? pos+1 : 0} / ${LIST.length}`; }
+function show(){ prog(); const it=LIST[pos]; const m=$('main');
+  if (!it){ m.innerHTML='<p>이 목록은 다 봤어요. 고마워요.</p>'; return; }
+  const d=DONE[it.id];
+  const ctx=esc(it.ctx).split(esc(it.form)).join('<mark>'+esc(it.form)+'</mark>');
+  m.innerHTML=`<div class="meta">${esc(it.work)} · 본문에 ${it.n}번</div><div class="form">${esc(it.form)}</div>
+    ${d?`<span class="done">고른 것: ${esc(d.c)}${d.hz?' '+esc(d.hz):''}</span>`:''}
+    <div class="ctx">${ctx}</div>
+    <div class="sugg">${(it.sugg||[]).map(h=>`<button data-h="${esc(h)}">${esc(h)}</button>`).join('')}</div>
+    <input id="hz" placeholder="한자 (틀렸으면 고쳐 쓰기)" value="${esc(d&&d.hz || (it.sugg||[])[0] || '')}" autocomplete="off">
+    <div class="hint">달아야 하는 말(인명·지명·관직·서명·성어·고사, 쉽지 않은 한자어)이면 맞는 한자를 확인하고 '단다'. 흔한 호칭·쉬운 말·우리말·한 글자 이름이면 '안 단다'.</div>`;
+  m.querySelectorAll('.sugg button').forEach(b=>b.onclick=()=>{ $('hz').value=b.dataset.h; });
+}
+function pick(c){ const it=LIST[pos]; if (!it) return; const hz=$('hz').value.trim();
+  if (c==='단다' && !hz){ $('msg').textContent='한자를 적어 주세요'; return; }
+  DONE[it.id]={c,hz:c==='단다'?hz:''}; $('msg').textContent='저장 중…';
+  google.script.run.withSuccessHandler(n=>{ $('msg').textContent=`저장했어요 (${n})`; }).withFailureHandler(e=>{ $('msg').textContent='저장 못 함: '+e.message; }).saveHanja(it, c, hz);
+  if ($('todo').checked){ LIST.splice(pos,1); if (pos>=LIST.length) pos=Math.max(0,LIST.length-1); show(); } else { pos=Math.min(pos+1,LIST.length-1); show(); } }
+$('bYes').onclick=()=>pick('단다'); $('bNo').onclick=()=>pick('안 단다'); $('bQ').onclick=()=>pick('모름');
+$('bPrev').onclick=()=>{ pos=Math.max(0,pos-1); show(); }; $('bNext').onclick=()=>{ pos=Math.min(LIST.length-1,pos+1); show(); };
+$('work').onchange=()=>{ pos=0; build(); }; $('todo').onchange=()=>{ pos=0; build(); };
+google.script.run.withSuccessHandler(r=>{ ITEMS=r.items; DONE=r.done||{};
+  const ws=[...new Set(ITEMS.map(x=>x.work))]; $('work').innerHTML='<option value="">모든 작품</option>'+ws.map(w=>`<option>${esc(w)}</option>`).join(''); build(); })
+  .withFailureHandler(e=>{ $('prog').textContent='불러오지 못했어요: '+e.message; }).getHanja();
+</script>
+</body>
+</html>

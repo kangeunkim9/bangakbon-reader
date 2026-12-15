@@ -33,7 +33,7 @@ image = (base.env({'BK_GPU': GPU})   # 서버 안에서도 같은 설정을 보�
 app = modal.App('bangakbon-reader', image=image)
 
 
-@app.cls(**({'cpu': 4.0} if GPU == 'cpu' else {'gpu': GPU}), scaledown_window=180, max_containers=4, timeout=120)
+@app.cls(**({'cpu': 4.0} if GPU == 'cpu' else {'gpu': GPU}), scaledown_window=900, max_containers=4, timeout=120)
 @modal.concurrent(max_inputs=8)
 class Reader:
     @modal.enter()

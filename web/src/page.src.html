@@ -548,11 +548,20 @@ async function fetchBytes(url, onBytes){
 const MODEL_TAG = ((MSV.model[0]||'').match(/vsvtr(\w+?)_\d+\.wasm/)||[])[1]||'';
 function serverOn(){ return !!CFG.serverUrl && (!CFG.serverTrial || new URLSearchParams(location.search).has('server')); }
 function useServer(){ return serverOn() && (kindCfg().fmt||'crnn')!=='crnn' && state.where!=='local'; }
-let serverPing=null;
+let serverPing=null, serverPingAt=0, serverWarm=false;
+const WAKE_S=12;   // 쉬던 서버가 깨는 데 드는 시간(2026-12-15에 재 보니 약 9.5초)
 function pingServer(){   // 쉬던 서버를 깨운다(처음 10~20초). 판독을 누르기 전에 미리 깨워 둔다
   if (!CFG.serverUrl) return Promise.resolve(false);
-  if (!serverPing) serverPing = fetch(CFG.serverUrl+'/', {cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>!!j && j.model===MODEL_TAG).catch(()=>false).then(ok=>{ if (!ok) serverPing=null; return ok; });
+  if (!serverPing){ serverPingAt=performance.now(); serverPing = fetch(CFG.serverUrl+'/', {cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>!!j && j.model===MODEL_TAG).catch(()=>false).then(ok=>{ if (!ok) serverPing=null; serverWarm=ok; return ok; }); }
   return serverPing;
+}
+// 서버가 깰 때까지 남은 시간을 세어 보여 준다(이미 깨어 있으면 바로 넘어간다)
+async function wakeServer(){
+  const pr=pingServer(); if (serverWarm) return pr;
+  const tick=()=>{ const left=Math.ceil(WAKE_S-(performance.now()-serverPingAt)/1000);
+    setMsg(left>0 ? `쉬고 있던 판독 서버를 깨우는 중이에요. 약 ${left}초 남았어요 (처음 한 번만 기다려요)` : '판독 서버를 깨우는 중이에요. 조금만 더 기다려 주세요…'); };
+  tick(); const iv=setInterval(tick, 1000);
+  try { return await pr; } finally { clearInterval(iv); }
 }
 function f16(u16){ const out=new Float32Array(u16.length); for (let i=0;i<u16.length;i++){ const h=u16[i], s=h&0x8000?-1:1, e=(h>>10)&31, m=h&1023;
   out[i] = e===0 ? s*m*5.960464477539063e-8 : e===31 ? (m?NaN:s*Infinity) : s*(1+m/1024)*Math.pow(2,e-15); } return out; }
@@ -595,7 +604,7 @@ async function loadLocalEngine(K){
 async function loadEngine(needLM){
   const K=kindCfg(); KP.FMT = K.fmt||'crnn';
   let srv = useServer();
-  if (srv){ setMsg('판독 서버 깨우는 중… (오래 쉬었으면 처음 한 번 10~20초)'); srv = await pingServer(); if (!srv) console.warn('판독 서버에 닿지 않아 내 컴퓨터에서 읽습니다'); }
+  if (srv){ srv = await wakeServer(); if (!srv) console.warn('판독 서버에 닿지 않아 내 컴퓨터에서 읽습니다'); }
   const key = (srv?'server:':'')+K.model.join(',');
   state.eng = state.engs[key] || null;
   if (state.eng && state.eng.broken){ state.eng.broken=false; state.eng.label='판독 서버'; }
@@ -2759,11 +2768,19 @@ if (CFG.github && CFG.inbox){ $('teach').hidden=false;
 // 주소로 특정 면 열기: ?f=File:...pdf&p=쪽&n=이름
 (()=>{ if (!CFG.github) return; const q=new URLSearchParams(location.search), f=q.get('f'), pg=+q.get('p');
   if (f && /^File:[^\/]+\.pdf$/i.test(f) && pg>0) setTimeout(()=>openCommons(f, (q.get('n')||f.replace(/^File:|\.pdf$/gi,'')).slice(0,40), pg), 300); })();
-$('trySample').onclick=async()=>{ if (state.running) return; try { const b=await (await fetch('sample.jpg')).blob(); state.imp=null; setKind('pilsa'); const sf=new File([b],'뉴효공션ᄒᆡᆼ녹 권3 3쪽.jpg',{type:'image/jpeg'});   /* 예시 면은 필사본 */ sf.isSample=true; pick(sf); run(); } catch(e){ setMsg('예시 면을 불러오지 못했습니다.', true); } }; $('stop').onclick=()=>{ state.stop=true; $('stop').disabled=true; setMsg('멈추는 중입니다. 지금 읽던 행까지만 마치고 멈춥니다…'); };
+$('trySample').onclick=async()=>{ if (state.running) return; try {
+  // 서버가 아직 깨지 않았으면 미리 읽어 둔 결과를 먼저 보여 주고, 서버가 깨면 실제로 다시 읽는다(2026-12-15)
+  if (useServer() && !serverWarm){ setKind('pilsa'); showSample(); const pr=pingServer(), t0=serverPingAt;
+    const tick=()=>{ const left=Math.ceil(WAKE_S-(performance.now()-t0)/1000); setMsg(`미리 읽어 둔 결과를 먼저 보여 드려요. 판독 서버가 깨면 이 면을 실제로 다시 읽을게요${left>0?` (약 ${left}초)`:''}.`); };
+    tick(); const iv=setInterval(tick,1000); try { await pr; } finally { clearInterval(iv); } if (state.running) return; }
+  const b=await (await fetch('sample.jpg')).blob(); state.imp=null; setKind('pilsa'); const sf=new File([b],'뉴효공션ᄒᆡᆼ녹 권3 3쪽.jpg',{type:'image/jpeg'});   /* 예시 면은 필사본 */ sf.isSample=true; pick(sf); run(); } catch(e){ setMsg('예시 면을 불러오지 못했습니다.', true); } }; $('stop').onclick=()=>{ state.stop=true; $('stop').disabled=true; setMsg('멈추는 중입니다. 지금 읽던 행까지만 마치고 멈춥니다…'); };
 
 // ---------- 예시 면 ----------
+function showSample(){
 state.name = SAMPLE.name; state.useLM = !!CFG.lm; state.runKind = 'pilsa';   // 예시 면은 필사본
 state.pages = [{sample:true, no:SAMPLE.no, W:SAMPLE.W, H:SAMPLE.H, t:SAMPLE.t, bt:SAMPLE.bt, cols:SAMPLE.cols, status:'ok', url:'sample.jpg', lines:SAMPLE.lines.map((s,i)=>SAMPLE.sp ? {text:s,orig:s,sp:SAMPLE.sp[i][0],brk:!!SAMPLE.sp[i][1],spT:s} : {text:s,orig:s}), spDone:!!SAMPLE.sp}];
-renderAll();
+state.cur=0; renderAll();
 $('facsTitle').textContent='예시 · '+SAMPLE.title;
+}
+showSample();
 </script>

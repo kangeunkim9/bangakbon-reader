@@ -17,6 +17,7 @@ srv.listen(PORT, async()=>{
     await p.route(/goatcounter|gc\.zgo|script\.google/, r=>r.abort());   // 방문 집계·학습 자료 창구는 부르지 않는다
     await p.goto(`http://localhost:${PORT}/`); await p.waitForTimeout(1500);
     await p.click('#trySample');
+    await p.waitForFunction(()=>state.running, null, {timeout:60000});   // 서버가 안 깨어 있으면 미리 읽어 둔 결과를 먼저 보여 주므로, 실제 판독이 시작될 때까지 기다린다
     await p.waitForFunction(()=>!state.running && state.pages.length && state.pages[0].lines.length, null, {timeout:300000});
     const R=await p.evaluate(()=>({title:document.title, msg:$('msg').textContent, n:state.pages[0].lines.length, l0:state.pages[0].lines[0].text, model:state.pages[0].model||''}));
     console.log(JSON.stringify(R,null,1)); if (errs.length) console.log('페이지 오류:', errs.slice(0,5));

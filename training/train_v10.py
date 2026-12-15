@@ -72,10 +72,22 @@ print('경판 학습', len(KTR), '행 / 검증', len(KVA), '행', flush=True)
 
 # ---------------- 2) 판독기에서 고쳐 보낸 면 → 행 자료 ----------------
 INB = '/content/inbox_lines'; os.makedirs(INB, exist_ok=True); INTR = []; nf = 0
-for js in sorted(glob.glob(ROOT + '/7_보내준_면/*/*.json')):
+# 검증 작품과 같은 판의 면은 뺀다(inbox_filter.py, 2026-12-15까지는 금향정기만 뺐음). 같은 면을 여러 번 보냈으면 마지막 것만 쓴다
+exec(requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/inbox_filter.py', timeout=60).text, globals())
+_last = {}; _skip = collections.Counter()
+for js in sorted(glob.glob(ROOT + '/7_보내준_면/**/*.json', recursive=True)):
+    try: d = json.load(open(js, encoding='utf-8'))
+    except Exception: continue
+    if not d.get('imageFile'): continue
+    w = why_excluded(d)
+    if w: _skip[w] += 1; continue
+    key = (str(d.get('src', '')), d.get('page'), d.get('side', ''))
+    if key in _last and str(_last[key][1].get('at', '')) >= str(d.get('at', '')): _skip['같은 면 예전 것'] += 1; continue
+    if key in _last: _skip['같은 면 예전 것'] += 1
+    _last[key] = (js, d)
+print('보낸 면에서 뺀 것:', dict(_skip), flush=True)
+for js, d in sorted(_last.values(), key=lambda x: x[0]):
     try:
-        d = json.load(open(js, encoding='utf-8'))
-        if '금향' in unicodedata.normalize('NFC', str(d.get('src', '')) + str(d.get('commons', ''))): continue   # 시험 책
         im = Image.open(os.path.join(os.path.dirname(js), d['imageFile'])).convert('L')
         cols = d['cols']; t, bt = int(d['t']), int(d['bt']); k = 0
         for li in d['lines']:

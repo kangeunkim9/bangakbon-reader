@@ -60,11 +60,27 @@ def split_word(w):
             u = next((u for u in tails if gstart(r, u)), None)
             if u and len(r) <= len(syl(u)) + 3: return a, ''.join(r), k
     return None
+# 2026-12-15 저장소 주인이 정함: 10 자기 낮춤말 뒤의 한 글자 이름은 띄운다(불초아연은 → 불초아 연은). 사이트 page.src.html의 spHumble과 같게
+HUMBLE = S('불초아 불쵸아 불초ᄌᆞ 불쵸ᄌᆞ 쇼ᄌᆞ 소ᄌᆞ 쇼녀 소녀 쇼쳡 소쳡 신쳡')
+HUM_P = set(S('은 는 ᄂᆞᆫ 이 의 을 를 ᄋᆞᆯ ᄅᆞᆯ 도 과 와 로 ᄋᆞ로 으로 의게 이라 이니 이오'))
+HUM_NOT = set(S('ᄒᆞ 하 등 들 ᄯᅳᆯ 도 이 의 만 은 는 가 ᄂᆡ 네 며 고 ᄭᅴ 게'))
+def split_humble(w):
+    g = syl(w)
+    for h in HUMBLE:
+        k = syl(h); r = len(g) - len(k)
+        if 2 <= r <= 3 and g[:len(k)] == k and g[len(k)] not in HUM_NOT and ''.join(g[len(k) + 1:]) in HUM_P:
+            return h, ''.join(g[len(k):])
+    return None
 HA_NOT = re.compile(n('ᄒᆞᆫ(갓|가지|ᄀᆞ지|번|날|ᄯᆡ|ᄯᅢ|편|칼|두|ᄉᆞᆷ)|ᄒᆞᄂᆞᆯ|ᄒᆞ로'))   # 한갓, 한가지, 한번, 하늘, 하루는 'ᄒᆞ다'가 아님
 def norm_line(l, N, cnt, ex):
     ws = []; keep = set()      # keep: 일부러 나눈 낱말 자리(다시 붙이지 않음)
     for w in n(l).split():
         s = split_word(PUNC_END.sub('', w)) if len(syl(w)) >= 2 else None
+        hb = split_humble(w) if not s else None
+        if hb:
+            cnt['낮춤말+이름 띄움'] += 1
+            if len(ex['낮춤말+이름 띄움']) < 12: ex['낮춤말+이름 띄움'].append(w)
+            keep.update((len(ws), len(ws) + 1)); ws += list(hb); continue
         if s:
             a, r, k = s; cnt[k] += 1
             if len(ex[k]) < 12: ex[k].append(w)

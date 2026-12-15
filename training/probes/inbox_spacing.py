@@ -88,7 +88,11 @@ def site_space(toks):
     p = sess.run(None, {'x': np.array([[SI.get(g, 1) for g in toks]], np.int64)})[0][0]
     return ''.join(g + (' ' if z > 0 else '') for g, z in zip(toks, p))
 R = {}
-for part, L in (('시험용 면', te), ('모든 면', list(pages.values()))):
+KN = {'bang': '경판본', 'kyung': '경판본', 'wan': '완판본', 'pilsa': '필사본'}
+parts = [('시험용 면', te), ('모든 면', list(pages.values()))]
+for kd in sorted({d.get('kind', '?') for d in pages.values()}):   # 판본별(2026-12-15)
+    parts.append((KN.get(kd, kd) + ' 모든 면', [d for d in pages.values() if d.get('kind', '?') == kd]))
+for part, L in parts:
     acc = {k: ([], []) for k in 'ABC'}
     for d in L:
         toks, Y = prep(d['spaced'])
@@ -100,8 +104,8 @@ for part, L in (('시험용 면', te), ('모든 면', list(pages.values()))):
             P, keep = labels_from(toks, out)
             acc[k][0].extend(p for p, kk in zip(P, keep) if kk); acc[k][1].extend(y for y, kk in zip(Y, keep) if kk)
     R[part] = {'A 판독기가 낸 띄어쓰기(앞 면 맞추기 포함)': score(*acc['A']), 'B 사이트 모델, 판독문 그대로': score(*acc['B']), 'C 사이트 모델, 고친 글자': score(*acc['C'])}
-    for k, v in R[part].items(): print(f'{part:6s} {k:28s} {v}')
+    for k, v in R[part].items(): print(f'{part:10s} {k:28s} {v}')
 stamp = time.strftime('%Y-%m-%d_%H%M')
-json.dump({'날짜': stamp, '면': len(pages), '책': len(books), '학습면': len(tr), '시험면': len(te), '시험책': [b for b in books if is_test(b)], '뺀까닭': dict(why), '결과': R},
+json.dump({'날짜': stamp, '면': len(pages), '책': len(books), '학습면': len(tr), '시험면': len(te), '시험책': [b for b in books if is_test(b)], '판본별면': {KN.get(k, k): v for k, v in collections.Counter(d.get('kind', '?') for d in pages.values()).items()}, '뺀까닭': dict(why), '결과': R},
           open(ROOT + f'/기록/보낸면_띄어쓰기_{stamp}.json', 'w'), ensure_ascii=False, indent=1)
 print('저장', ROOT + f'/기록/보낸면_띄어쓰기_{stamp}.json')

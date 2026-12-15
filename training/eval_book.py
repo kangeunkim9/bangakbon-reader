@@ -59,6 +59,19 @@ def pages(path):
 # ---- 정답 읽기 ----
 HG = re.compile(r'[ᄀ-ᅟꥠ-꥿]+[ᅠ-ᆧힰ-ퟆ]+[ᆨ-ᇿퟋ-ퟻ]*|[가-힣]')
 toks = lambda s: HG.findall(nfc(s))
+def strip_header(gt):
+    """세종·KOHICO 전사 파일 앞의 서지 정보(제목·입력자·교정자·분류 등)를 본문 앞에서 잘라 낸다.
+    면 표시(<pb ...>)가 있으면 첫 면 표시 앞을, 없으면 마지막 <resp>(교정자 등) 뒤 이름·날짜까지를 머리말로 본다."""
+    head = gt[:6000]
+    if not re.search(r'<(resp|catRef|teiHeader)\b', head): return gt
+    m = re.search(r'<pb\s', gt)
+    if m and re.search(r'<(resp|catRef|teiHeader)\b', gt[:m.start()]): return gt[m.start():]
+    j = head.rfind('</resp>')
+    if j < 0: return gt
+    k = re.compile(r'</resp>\s*(?:<name>[^<]*</name>\s*)?(?:<date>[^<]*</date>)?').match(gt, j)
+    return gt[k.end():] if k else gt
+
+
 def _gt_raw(gf):
     b = open(gf, 'rb').read()
     if b[:2] in (b'\xff\xfe', b'\xfe\xff'): gt = b.decode('utf-16', errors='ignore')
@@ -71,7 +84,9 @@ def _gt_raw(gf):
         except ImportError:
             import subprocess; subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'hypua2jamo'], check=False); import hypua2jamo
         gt = hypua2jamo.translate(gt, composed=True)
-    gt = re.sub(r'<(title|name|edition|indo|note|date|extent|head|author|publisher)\b[^>]*>.*?</\1>', ' ', gt, flags=re.S)
+    gt = strip_header(gt)
+    # 머리말(서지 정보) 꼬리표 안의 글은 뺀다. <head>(권수제·회목)는 판면에 있는 글이라 남긴다(2026-12-15)
+    gt = re.sub(r'<(title|name|edition|indo|idno|note|date|extent|author|publisher|pubPlace|resp|catRef|item|creation)\b[^>]*>.*?</\1>', ' ', gt, flags=re.S)
     gt = re.sub(r'\[note\].*?\[/note\]', ' ', gt, flags=re.S)   # 장서각 전사문의 낱말 풀이(원문에 없음). 예: [note] 두굿겨: 기뻐∥... [/note]
     gt = re.sub(r'\[\s*(?:격자|공격|대두|간자)\s*\d*\s*\]', ' ', gt)   # 장서각 전사문의 빈칸 표시(원문에 글자 없음). [격자1]은 문장 사이를 띄워 쓴 자리, 공격·대두는 높임 표시
     return re.sub(r'<teiHeader>.*?</teiHeader>', ' ', gt, flags=re.S)

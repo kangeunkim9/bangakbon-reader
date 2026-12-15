@@ -96,7 +96,7 @@ function save(item, choice, fix) {
 
 // ---- 한자 병기 검토 ----
 // 읽는 것: '방각본_판독기/기록/한자병기_검토_목록.json' [{id, work, form, n, ctx, sugg:[한자...]}]
-// 쓰는 것: 같은 폴더 '한자병기_검토_결과.json' {id: {work, form, c: '단다'|'안 단다'|'모름', hz}}
+// 쓰는 것: 같은 폴더 '한자병기_검토_결과.json' {id: {work, form, c: '단다'|'안 단다'|'모름', hz, fix(제안과 다른 한자로 고쳤으면 true)}}
 //   저장소 주인이 아닌 검토자는 이름을 적고, 결과는 '한자병기_검토_결과_<이름>.json'에 따로 쌓인다(판정이 섞이거나 덮이지 않게)
 function recDir_() {
   const roots = DriveApp.getFoldersByName(ROOT_NAME);
@@ -124,7 +124,11 @@ function saveHanja(item, choice, hz, who) {
     const d = recDir_(), name = resName_(who); const rf = file_(d, name);
     const res = rf ? JSON.parse(rf.getBlob().getDataAsString('UTF-8')) : {};
     if (!choice) delete res[item.id];
-    else res[item.id] = { work: item.work, form: item.form, c: choice, hz: choice === '단다' ? (hz || '') : '' };
+    else {
+      const h = choice === '단다' ? (hz || '') : '';
+      res[item.id] = { work: item.work, form: item.form, c: choice, hz: h };
+      if (h && !(item.sugg || []).includes(h)) res[item.id].fix = true;   // 제안된 한자가 틀려 검토자가 고쳐 쓴 것
+    }
     const txt = JSON.stringify(res);
     if (rf) rf.setContent(txt); else d.createFile(name, txt, 'application/json');
     return Object.keys(res).length;

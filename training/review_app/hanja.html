@@ -20,6 +20,10 @@
   .sugg button { font-size:20px; padding:6px 12px; }
   #hz { width:100%; font-size:24px; padding:8px; border:1px solid var(--line); border-radius:6px; font-family:inherit; }
   .hint { font-size:13px; color:var(--muted); margin-top:6px; }
+  .lab { display:block; font-size:14px; font-weight:700; margin:12px 0 4px; }
+  .lab small { font-weight:400; color:var(--muted); }
+  #fixnote { font-size:13px; color:#b8401f; min-height:18px; margin-top:4px; }
+  #hz.fixed { border-color:#b8401f; background:#fff6f2; }
   .done { font-size:13px; padding:3px 8px; border-radius:4px; background:#eee; display:inline-block; }
   footer { position:fixed; left:0; right:0; bottom:0; background:var(--bg); border-top:1px solid var(--line); padding:8px 10px calc(8px + env(safe-area-inset-bottom)); }
   .btns { display:grid; grid-template-columns:2fr 2fr 1fr; gap:6px; max-width:720px; margin:0 auto 6px; }
@@ -58,11 +62,19 @@ function show(){ prog(); const it=LIST[pos]; const m=$('main');
   m.innerHTML=`<div class="meta">${esc(it.work)} · 본문에 ${it.n}번</div><div class="form">${esc(it.form)}</div>
     ${d?`<span class="done">고른 것: ${esc(d.c)}${d.hz?' '+esc(d.hz):''}</span>`:''}
     <div class="ctx">${ctx}</div>
-    <div class="sugg">${(it.sugg||[]).map(h=>`<button data-h="${esc(h)}">${esc(h)}</button>`).join('')}</div>
-    <input id="hz" placeholder="한자 (틀렸으면 고쳐 쓰기)" value="${esc(d&&d.hz || (it.sugg||[])[0] || '')}" autocomplete="off">
+    <div class="lab">제안된 한자 <small>(눌러서 고르기)</small></div>
+    <div class="sugg">${(it.sugg||[]).map(h=>`<button data-h="${esc(h)}">${esc(h)}</button>`).join('') || '<span class="hint">제안 없음</span>'}</div>
+    <label class="lab" for="hz">달 한자 <small>· 제안이 틀렸으면 이 칸을 지우고 맞는 한자를 써 주세요</small></label>
+    <input id="hz" placeholder="맞는 한자" value="${esc(d&&d.hz || (it.sugg||[])[0] || '')}" autocomplete="off">
+    <div id="fixnote"></div>
     <div class="hint">달아야 하는 말(인명·지명·관직·서명·성어·고사, 쉽지 않은 한자어)이면 맞는 한자를 확인하고 '단다'. 흔한 호칭·쉬운 말·우리말·한 글자 이름이면 '안 단다'.</div>`;
-  m.querySelectorAll('.sugg button').forEach(b=>b.onclick=()=>{ $('hz').value=b.dataset.h; });
+  m.querySelectorAll('.sugg button').forEach(b=>b.onclick=()=>{ $('hz').value=b.dataset.h; mark(); });
+  $('hz').oninput=mark; mark();
 }
+// 칸의 한자가 제안과 다르면 '고친 한자'로 표시한다
+function mark(){ const it=LIST[pos]; if (!it || !$('hz')) return; const v=$('hz').value.trim(), fixed=!!v && !(it.sugg||[]).includes(v);
+  $('hz').classList.toggle('fixed', fixed); $('fixnote').textContent = fixed ? '제안과 다른 한자로 고쳤어요. 이대로 단다를 누르면 고친 한자로 저장돼요.' : '';
+  $('bYes').textContent = fixed ? '고친 한자로 단다' : '단다 (위 한자로)'; }
 function pick(c){ const it=LIST[pos]; if (!it) return; const hz=$('hz').value.trim();
   if (c==='단다' && !hz){ $('msg').textContent='한자를 적어 주세요'; return; }
   DONE[it.id]={c,hz:c==='단다'?hz:''}; $('msg').textContent='저장 중…';

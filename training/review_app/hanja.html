@@ -43,13 +43,14 @@
 </footer>
 <script>
 // 기준(2026-12-12·15): 인명·지명·관직·4자 성어·고사는 단다. 흔한 호칭·쉬운 한자어·한 글자 인명은 달지 않는다.
-let ITEMS=[], DONE={}, LIST=[], pos=0;
+let ITEMS=[], DONE={}, LIST=[], pos=0, WHO='';
+try { WHO=localStorage.getItem('hjWho')||''; } catch(e) {}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function build(){ const w=$('work').value, todo=$('todo').checked;
   LIST=ITEMS.filter(x=>(!w||x.work===w) && (!todo || !DONE[x.id])); if (pos>=LIST.length) pos=Math.max(0,LIST.length-1); show(); }
 function prog(){ const w=$('work').value, all=ITEMS.filter(x=>!w||x.work===w), d=all.filter(x=>DONE[x.id]).length;
-  $('prog').textContent=`${d} / ${all.length} 판정 · 지금 목록 ${LIST.length ? pos+1 : 0} / ${LIST.length}`; }
+  $('prog').textContent=`${WHO?WHO+' · ':''}${d} / ${all.length} 판정 · 지금 목록 ${LIST.length ? pos+1 : 0} / ${LIST.length}`; }
 function show(){ prog(); const it=LIST[pos]; const m=$('main');
   if (!it){ m.innerHTML='<p>이 목록은 다 봤어요. 고마워요.</p>'; return; }
   const d=DONE[it.id];
@@ -65,14 +66,21 @@ function show(){ prog(); const it=LIST[pos]; const m=$('main');
 function pick(c){ const it=LIST[pos]; if (!it) return; const hz=$('hz').value.trim();
   if (c==='단다' && !hz){ $('msg').textContent='한자를 적어 주세요'; return; }
   DONE[it.id]={c,hz:c==='단다'?hz:''}; $('msg').textContent='저장 중…';
-  google.script.run.withSuccessHandler(n=>{ $('msg').textContent=`저장했어요 (${n})`; }).withFailureHandler(e=>{ $('msg').textContent='저장 못 함: '+e.message; }).saveHanja(it, c, hz);
+  google.script.run.withSuccessHandler(n=>{ $('msg').textContent=`저장했어요 (${n})`; }).withFailureHandler(e=>{ $('msg').textContent='저장 못 함: '+e.message; }).saveHanja(it, c, hz, WHO);
   if ($('todo').checked){ LIST.splice(pos,1); if (pos>=LIST.length) pos=Math.max(0,LIST.length-1); show(); } else { pos=Math.min(pos+1,LIST.length-1); show(); } }
 $('bYes').onclick=()=>pick('단다'); $('bNo').onclick=()=>pick('안 단다'); $('bQ').onclick=()=>pick('모름');
 $('bPrev').onclick=()=>{ pos=Math.max(0,pos-1); show(); }; $('bNext').onclick=()=>{ pos=Math.min(LIST.length-1,pos+1); show(); };
 $('work').onchange=()=>{ pos=0; build(); }; $('todo').onchange=()=>{ pos=0; build(); };
-google.script.run.withSuccessHandler(r=>{ ITEMS=r.items; DONE=r.done||{};
+// 저장소 주인이 아니면 검토자 이름을 받아 결과를 따로 저장한다
+function ask(){ $('main').innerHTML=`<p>검토하시는 분의 이름(또는 줄임말)을 적어 주세요. 판정은 이 이름으로 따로 저장돼요.</p>
+    <input id="who" style="width:100%;font-size:20px;padding:8px" maxlength="20" autocomplete="off"><p><button class="yes" id="bWho" style="width:100%">시작</button></p>`;
+  $('bWho').onclick=()=>{ const w=$('who').value.trim().replace(/[^0-9A-Za-z가-힣_-]/g,''); if(!w) return; WHO=w; try{localStorage.setItem('hjWho',w);}catch(e){} load(); }; }
+function load(){ google.script.run.withSuccessHandler(r=>{ ITEMS=r.items; DONE=r.done||{};
+  if (!r.owner && !WHO){ $('prog').textContent=''; ask(); return; }
+  if (!r.owner) $('prog').dataset.who=WHO;
   const ws=[...new Set(ITEMS.map(x=>x.work))]; $('work').innerHTML='<option value="">모든 작품</option>'+ws.map(w=>`<option>${esc(w)}</option>`).join(''); build(); })
-  .withFailureHandler(e=>{ $('prog').textContent='불러오지 못했어요: '+e.message; }).getHanja();
+  .withFailureHandler(e=>{ $('prog').textContent='불러오지 못했어요: '+e.message; }).getHanja(WHO); }
+load();
 </script>
 </body>
 </html>

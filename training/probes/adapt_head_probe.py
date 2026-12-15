@@ -22,6 +22,7 @@ AD_K = globals().get('AD_K', [1, 3]); AD_SET = globals().get('AD_SET', [(3e-4, 0
 AD_SET_LM = globals().get('AD_SET_LM', (1e-3, 0.01)); AD_STEPS = globals().get('AD_STEPS', 60); AD_TEST = globals().get('AD_TEST', 6)
 AD_GROUPS = globals().get('AD_GROUPS', ['필사본', '완판', '경판'])
 WORKS_ALL = {'경판': [5, 6, 7, 9, 11, 13, 32, 39, 44, 30, 12, 33, 43, 37, 40, 18, 8], '완판': [15, 35, 36, 25], '필사본': [110, 117, 149, 150, 96, 23]}
+WORKS_ALL = {**WORKS_ALL, **globals().get('AD_WORKS', {})}   # AD_WORKS={'필사본': [20, 27, 28]}처럼 작품을 골라 볼 수 있다
 GE = EA['G']; CH = list(GE['CH']); IDX = {c: i + 1 for i, c in enumerate(CH)}; NC = len(CH) + 1
 svm = EA['svm']; nnF = torch.nn.functional
 

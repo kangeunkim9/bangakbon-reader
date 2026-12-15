@@ -1519,7 +1519,9 @@ async function run(only, opt){ if (typeof only!=='number') only=0; opt=opt||{}; 
     if (eng && useLM) eng.LMx = bookLM(eng, only ? state.pages.filter(p=>p.no===only) : []);
     const keepLP = !opt.noLP && !!(opt.step || app || (state.step && only));   // 남은 쪽 한꺼번에 읽기는 메모리를 아끼려 남기지 않는다
     const a=only||opt.a||+$('p0').value||1, b=only||opt.b||+$('p1').value||0; let done=0, lineMs=[], t0=performance.now(); const pend=[];
+    const TM={'면 불러오기·행 찾기':0,'행 나누기':0,'모델 계산(합)':0,'디코딩·보정':0,'협주·반복 부호':0}, tm=(k,t)=>{ TM[k]+=performance.now()-t; }; let tq=performance.now();   // 단계별 시간(ms). 끝에 콘솔에 남긴다
     for await (let [no,g,side,iq,meta] of halves(pagesOf(state.file,a,b))){
+      tm('면 불러오기·행 찾기', tq);
       const ow = g.w; g = KP.normWidth(g); const lab = no+'쪽'+(side?' '+side:'');
       if (state.stop) break;
       if (iq){   // Colab에서 미리 판독한 결과가 있으면 다시 읽지 않는다
@@ -1530,7 +1532,7 @@ async function run(only, opt){ if (typeof only!=='number') only=0; opt=opt||{}; 
           if (!(iq.lines||[]).some(t=>typeof t==='object' && t.removed)) markEdgeJunk(P);
         state.pages.push(P); if (state.pages.length===1) state.cur=0;
         resumeJump(P, iq);
-        done++; setMsg(`${lab} 불러옴 (${state.imp.resumed?'저장해 둔 결과':'미리 판독한 결과'})`); setBar(done/(state.total||1)); renderPages(); if (state.cur===state.pages.length-1) renderCurrent(); await idle(); continue;
+        done++; setMsg(`${lab} 불러옴 (${state.imp.resumed?'저장해 둔 결과':'미리 판독한 결과'})`); setBar(done/(state.total||1)); renderPages(); if (state.cur===state.pages.length-1) renderCurrent(); await idle(); tq=performance.now(); continue;
       }
       if (!eng){ eng = await loadEngine(useLM); if (useLM) eng.LMx = bookLM(eng, []); }
       // 표지·빈 면은 행을 나눠 읽기 전에 걸러 바로 넘어간다: 먹이 거의 없거나(빈 면), 필사본 행 찾기 모델이 본문 행을 거의 못 찾으면(표지·빈 면)
@@ -1540,10 +1542,11 @@ async function run(only, opt){ if (typeof only!=='number') only=0; opt=opt||{}; 
         else if (state.runKind==='pilsa' && meta && Array.isArray(meta.lboxes) && meta.lboxes.length<3) skipped='표지·빈 면';
       }
       if (!skipped){ setMsg(`${lab} 행 나누는 중…`); await idle(); }
-      let seg;
+      let seg; const tsg=performance.now();
       if (skipped) seg = {t:0, bt:g.h, cols:[]};
       else if (meta && meta.lboxes && meta.lboxes.length>=6){ const sc=g.w/ow; seg=segFromBoxes(meta.lboxes.map(b=>b.map(v=>Math.round(v*sc))), g); }
       else { try { seg = KP.segment(g); } catch(e){ seg = {t:0,bt:g.h,cols:[]}; } }
+      tm('행 나누기', tsg);
       const P = {no: state.file.srcPage||no, side, ...meta, W:g.w, H:g.h, t:seg.t, bt:seg.bt, cols:seg.cols, lines:[], status:'ok', ...(seg.tiers?{tiers:seg.tiers}:{}), small: ow<700, url: await previewURL(g), full: await fullJPEG(g)};
       delete P.lboxes; if (seg.rows) P.rows=seg.rows; if (skipped) P.skipped=skipped;
       state.pages.push(P); const idx=state.pages.length-1; if (app) P._bg=true;
@@ -1555,14 +1558,16 @@ async function run(only, opt){ if (typeof only!=='number') only=0; opt=opt||{}; 
         if (seg.rows && state.runKind==='pilsa'){ try { g=await prepNotes(g,seg,eng,useLM,(CFG.lmAB||{})[state.runKind]||[]); } catch(e){ console.warn('협주 훑기 실패', e); } }
         const one=async(k)=>{
           const p=prepCol(g,seg,k);
-          const tl=performance.now(); const {y,T,C}=await eng.run(p.data,p.shape); lineMs.push((performance.now()-tl)/eng.par);
-          const lp=KP.logSoftmax(y,T,C); const ab = (CFG.lmAB||{})[state.runKind] || []; let text = useLM ? KP.beam(lp,T,C,eng.cs,eng.LMx||eng.LM,...ab) : KP.greedy(lp,T,C,eng.cs);
+          const tl=performance.now(); const {y,T,C}=await eng.run(p.data,p.shape); lineMs.push((performance.now()-tl)/eng.par); tm('모델 계산(합)', tl);
+          const td=performance.now(); const lp=KP.logSoftmax(y,T,C); const ab = (CFG.lmAB||{})[state.runKind] || []; let text = useLM ? KP.beam(lp,T,C,eng.cs,eng.LMx||eng.LM,...ab) : KP.greedy(lp,T,C,eng.cs); tm('디코딩·보정', td);
           let sm=0, nn=0; for (let t=0;t<T;t++){ let m=-Infinity, kk=0; for (let c=0;c<C;c++) if (lp[t*C+c]>m){ m=lp[t*C+c]; kk=c; } if (kk){ sm+=Math.exp(m); nn++; } }
           let conf=nn?sm/nn:0;
           let keep = keepLP && useLM;
+          const tn=performance.now();
           if (seg.rows && state.runKind==='pilsa'){ const r=await readNotes(g,seg,k,eng,useLM,ab); if (r){ text=r.text; conf=r.conf; keep=false; } }
           if (state.runKind==='pilsa') text=dropGyeokja(text);
           if (state.runKind==='pilsa'){ try { const R=repMarks(lp,T,C,eng.cs,text,p); if (window.__repDbg) window.__repDbg.push({no:state.cur,k,text,out:R.text,dbg:R.dbg,img:p}); text=R.text; } catch(e){ console.warn('반복 부호',e); } }
+          tm('협주·반복 부호', tn);
           let low=null; try { low=lowSpans(lp,T,C,eng.cs,text); } catch(e){}
           res[k]={text, conf, low, lp: keep ? {lp,T,C} : null}; got++;
           const per = median(lineMs)/1000, remainPages = Math.max(0,(state.total||1)-done-1);
@@ -1613,11 +1618,13 @@ async function run(only, opt){ if (typeof only!=='number') only=0; opt=opt||{}; 
         delete P._bg; done++; state.dirty=true; renderPages(); if (state.cur===idx) renderCurrent();
         };
         pend.push(rest.all.then(fin));
-        continue;
+        tq=performance.now(); continue;
       }
       delete P._bg; done++; state.dirty=true; renderPages(); if (state.cur===idx) renderCurrent();
+      tq=performance.now();
     }
     await Promise.all(pend);
+    { const all=performance.now()-t0; const o={}; for (const k in TM) o[k]=Math.round(TM[k]); o['전체(벽시계)']=Math.round(all); o['동시 판독 수']=eng?eng.par:0; o['엔진']=eng?eng.label:''; window.__readTiming=o; console.log('단계별 시간(ms)', JSON.stringify(o)); }
     if (only){ const got=state.pages.splice(nBefore); state.pages.splice(ins,0,...got); state.cur=ins; state.dirty=true; }
     if (app && state.stop) state.pages.splice(nBefore);   // 미리 읽다 멈췄으면 반쯤 읽은 면은 버린다(다음에 다시 읽음)
     const nOK = state.pages.filter(p=>p.status==='ok').length;
@@ -2544,6 +2551,9 @@ function spHumble(all, f){
   }
 }
 async function spaceRun(P){
+  const tsp=performance.now(); try { return await spaceRun0(P); } finally { console.log('띄어쓰기 시간(ms)', Math.round(performance.now()-tsp)); }
+}
+async function spaceRun0(P){
   const ls=spLive(P), snap=ls.map(({L})=>L.text), all=[];
   snap.forEach(t=>all.push(...toksOf(t)));
   let f;

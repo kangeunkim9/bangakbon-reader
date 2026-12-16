@@ -102,7 +102,7 @@ def clean_boxes(bs, W, H):
     bs=[list(map(int,b)) for b in bs if (b[3]-b[1])>=(b[2]-b[0])]
     if not bs: return []
     mh=float(np.median([b[3]-b[1] for b in bs]))
-    bs=[b for b in bs if b[3]-b[1]>=0.15*mh]
+    bs=drop_spanning([b for b in bs if b[3]-b[1]>=0.15*mh])
     bs.sort(key=lambda b:-(b[3]-b[1]))
     out=[]
     for b in bs:
@@ -113,6 +113,25 @@ def clean_boxes(bs, W, H):
                 o[:]=[min(o[0],b[0]),min(o[1],b[1]),max(o[2],b[2]),max(o[3],b[3])]; break
         else: out.append(b)
     return order_tiers(out)
+def drop_spanning(bs):
+    """본문 두 행을 각각 잡고 그 둘을 아우르는 넓은 상자를 또 잡은 경우(강릉추월전 1쪽), 넓은 상자를 뺀다(engine.js의 KP.dropSpanning과 같다).
+    그냥 두면 합치기에서 한쪽 행을 먹고 다른 쪽은 drop_inner가 협주 줄로 보고 빼서, 두 행이 협주 한 행으로 잘못 읽힌다.
+    넓은 상자: 폭이 가운데값의 1.6배 이상. 그 안에 보통 폭(가운데값의 0.7배 이상) 상자 둘이 서로 반 넘게 겹치지 않고
+    나란히 들어 있고, 둘이 넓은 상자 폭의 70% 넘게 덮을 때만 뺀다. 협주(보통 폭 행 안의 좁은 두 줄)는 건드리지 않는다."""
+    if len(bs)<3: return bs
+    mw=float(np.median([b[2]-b[0] for b in bs]))
+    def spans(b):
+        bw=b[2]-b[0]
+        if bw<1.6*mw: return False
+        ins=[o for o in bs if o is not b and o[2]-o[0]>=0.7*mw and o[2]-o[0]<bw
+             and min(b[2],o[2])-max(b[0],o[0])>=0.7*(o[2]-o[0])
+             and min(b[3],o[3])-max(b[1],o[1])>=0.5*min(b[3]-b[1],o[3]-o[1])]
+        for i in range(len(ins)):
+            for j in range(i+1,len(ins)):
+                p,q=ins[i],ins[j]; ov=min(p[2],q[2])-max(p[0],q[0])
+                if ov<0.5*min(p[2]-p[0],q[2]-q[0]) and max(p[2],q[2])-min(p[0],q[0])>=0.7*bw: return True
+        return False
+    return [b for b in bs if not spans(b)]
 def order_tiers(bs):
     """행 차례: 보통은 오른쪽 행부터. 위아래 두 단(이상)으로 나뉜 면(목록 면 등)은 위 단을 오른쪽부터 다 읽고 아래 단으로 간다(engine.js의 KP.orderTiers와 같다)."""
     rl=lambda a:sorted(a,key=lambda b:-b[0])

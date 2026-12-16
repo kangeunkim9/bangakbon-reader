@@ -224,7 +224,7 @@ KP.cleanBoxes = function(bs, W, H){
   bs = bs.filter(b=>(b[3]-b[1])>=(b[2]-b[0])).map(b=>b.map(v=>Math.trunc(v)));
   if (!bs.length) return [];
   const hs = bs.map(b=>b[3]-b[1]).sort((a,c)=>a-c), n=hs.length, mh = n%2 ? hs[(n-1)/2] : (hs[n/2-1]+hs[n/2])/2;
-  bs = bs.filter(b=>b[3]-b[1] >= 0.15*mh).sort((p,q)=>(q[3]-q[1])-(p[3]-p[1]));
+  bs = KP.dropSpanning(bs.filter(b=>b[3]-b[1] >= 0.15*mh)).sort((p,q)=>(q[3]-q[1])-(p[3]-p[1]));
   const out=[];
   for (const b of bs){
     let merged=false;
@@ -235,6 +235,26 @@ KP.cleanBoxes = function(bs, W, H){
     if (!merged) out.push(b.slice());
   }
   return KP.orderTiers(out);
+};
+// dropSpanning(): 본문 두 행을 각각 잡고 그 둘을 아우르는 넓은 상자를 또 잡은 경우(강릉추월전 1쪽), 넓은 상자를 뺀다.
+// 그냥 두면 합치기에서 한쪽 행을 먹고 다른 쪽은 dropInner가 협주 줄로 보고 빼서, 두 행이 협주 한 행으로 잘못 읽힌다.
+// 넓은 상자: 폭이 가운데값의 1.6배 이상. 그 안에 보통 폭(가운데값의 0.7배 이상) 상자 둘이 서로 반 넘게 겹치지 않고
+// 나란히 들어 있고, 둘이 넓은 상자 폭의 70% 넘게 덮을 때만 뺀다. 협주(보통 폭 행 안의 좁은 두 줄)는 건드리지 않는다.
+KP.dropSpanning = function(bs){
+  if (bs.length<3) return bs;
+  const ws=bs.map(b=>b[2]-b[0]).sort((a,c)=>a-c), n=ws.length, mw = n%2 ? ws[(n-1)/2] : (ws[n/2-1]+ws[n/2])/2;
+  const spans=b=>{
+    const bw=b[2]-b[0]; if (bw<1.6*mw) return false;
+    const ins=bs.filter(o=>o!==b && (o[2]-o[0])>=0.7*mw && (o[2]-o[0])<bw &&
+      Math.min(b[2],o[2])-Math.max(b[0],o[0]) >= 0.7*(o[2]-o[0]) &&
+      Math.min(b[3],o[3])-Math.max(b[1],o[1]) >= 0.5*Math.min(b[3]-b[1],o[3]-o[1]));
+    for (let i=0;i<ins.length;i++) for (let j=i+1;j<ins.length;j++){
+      const p=ins[i], q=ins[j], ov=Math.min(p[2],q[2])-Math.max(p[0],q[0]);
+      if (ov<0.5*Math.min(p[2]-p[0],q[2]-q[0]) && Math.max(p[2],q[2])-Math.min(p[0],q[0]) >= 0.7*bw) return true;
+    }
+    return false;
+  };
+  return bs.filter(b=>!spans(b));
 };
 // 행 차례: 보통은 오른쪽 행부터. 목록 면처럼 위아래 두 단(이상)으로 나뉜 면은 위 단을 오른쪽부터 다 읽고 아래 단으로 간다.
 // 단은 세로로 겹치는 상자끼리 묶어 찾고(어느 상자도 걸치지 않는 가로 틈이 있으면 단이 나뉨), 단마다 행이 3개 이상일 때만 단으로 본다.

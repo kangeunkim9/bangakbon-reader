@@ -1,5 +1,5 @@
 # 띄어쓰기 학습·시험 자료를 판독기 기준(2026-12-07 저장소 주인이 정함)으로 맞춘다
-# 1 조사는 붙인다  2 '왈'은 띄운다  3 의존 명사는 붙인다  4 'ᄒᆞ다'는 앞말에 붙인다  5 인물 이름과 호칭은 붙인다(이부인)
+# 1 조사는 붙인다  2 '왈'은 띄운다  3 의존 명사는 띄운다(2026-12-16 바꿈. 전에는 붙였다)  4 'ᄒᆞ다'는 앞말에 붙인다  5 인물 이름과 호칭은 붙인다(이부인)
 SP_DIR = globals().get('SP_DIR', './')
 import gzip, re, unicodedata, collections, sys, json
 n = lambda s: unicodedata.normalize('NFC', s)
@@ -72,11 +72,30 @@ def split_humble(w):
             return h, ''.join(g[len(k):])
     return None
 HA_NOT = re.compile(n('ᄒᆞᆫ(갓|가지|ᄀᆞ지|번|날|ᄯᆡ|ᄯᅢ|편|칼|두|ᄉᆞᆷ)|ᄒᆞᄂᆞᆯ|ᄒᆞ로'))   # 한갓, 한가지, 한번, 하늘, 하루는 'ᄒᆞ다'가 아님
+# 2026-12-16 저장소 주인이 정함: 3 의존 명사(즉·바·줄·듯·것·ᄲᅮᆫ·슈 등)는 앞말과 띄운다(드른 즉, 못ᄒᆞᆯ 줄). 사이트 page.src.html의 spDep과 같게
+# 관형형(받침 ㄴ·ㄹ로 끝나는 말) 바로 뒤에 붙은 의존 명사만 나눈다. 한 글자 앞말은 흔한 관형형만(ᄒᆞᆯ 줄, 갈 듯). 리·양·수·거는 이름씨와 헷갈려 뺀다
+DEP_SP = S('즉 바 줄 쥴 듯 ᄃᆞᆺ ᄯᅳᆺ 것 거시 거슬 거ᄉᆞᆯ 거ᄉᆡ 거셰 ᄯᆞᄅᆞᆷ ᄲᅮᆫ 뿐 슈 톄 쳬')   # 거시·거슬은 '것이·것을'을 이어 적은 꼴
+DEP_ONE = set(S('ᄒᆞᆫ ᄒᆞᆯ 한 할 갈 간 올 온 볼 본 될 된 알 안 줄 준 쥴 쥰 살 산 날 난 들 든 일 인 홀 혼 술 쓸 쓴 업슨 잇ᄂᆞᆫ 잇슨 업ᄂᆞᆫ 잇ᄉᆞᆯ 업ᄉᆞᆯ 그런 이런 뎌런 엇진'))
+def split_dep(w):
+    g = syl(w)
+    for k in range(1, len(g)):
+        pre, rest = ''.join(g[:k]), ''.join(g[k:])
+        if not FIN_NL.search(unicodedata.normalize('NFD', g[k - 1])): continue
+        if k == 1 and pre not in DEP_ONE: continue
+        d = next((d for d in DEP_SP if rest.startswith(d) and rest[len(d):] in DEP_TAIL), None)
+        if d and not (d == n('즉') and pre in (n('그런'), n('이런'), n('뎌런'), n('져런'))): return pre, rest   # 그런즉은 굳은 말
+    return None
 def norm_line(l, N, cnt, ex):
     ws = []; keep = set()      # keep: 일부러 나눈 낱말 자리(다시 붙이지 않음)
     for w in n(l).split():
         s = split_word(PUNC_END.sub('', w)) if len(syl(w)) >= 2 else None
         hb = split_humble(w) if not s else None
+        if not s and not hb:
+            dp = split_dep(PUNC_END.sub('', w))
+            if dp:
+                cnt['의존 명사 띄움'] += 1
+                if len(ex['의존 명사 띄움']) < 12: ex['의존 명사 띄움'].append(w)
+                keep.update((len(ws), len(ws) + 1)); ws += [dp[0], w[len(dp[0]):]]; continue
         if hb:
             cnt['낮춤말+이름 띄움'] += 1
             if len(ex['낮춤말+이름 띄움']) < 12: ex['낮춤말+이름 띄움'].append(w)
@@ -107,8 +126,6 @@ def norm_line(l, N, cnt, ex):
         if p is not None and p != '왈':
             if w in PART: merge('조사 붙임'); continue
             if w in PART_N and not p.endswith('의') and (p in TITLE or (p in N and C[p + w] >= 5 and w not in ('가', '와'))): merge('조사 붙임'); continue
-            d = next((d for d in DEP if w.startswith(d) and w[len(d):] in DEP_TAIL), None)
-            if d and FIN_NL.search(unicodedata.normalize('NFD', syl(p)[-1])): merge('의존 명사 붙임'); continue
             if HAJ(w) and p in N and C[p + w] >= 2 and not re.search(n('(져|려|거|나|케|노|듯|ᄐᆞᆺ|이)$'), p) and len(syl(p)) >= 2 and attested(p + syl(w)[0]): merge('ᄒᆞ다 붙임'); continue
             t = next((t for t in TITLE if w.startswith(t) and (w == t or w[len(t):] in DEP_TAIL or w[len(t):] in set(ATT) | PART)), None)
             if t and 1 <= len(syl(p)) <= 3 and p not in STOP and not VERBEND.search(p) and not any(p.endswith(a) for a in ATT) and attested(p + t, 2):

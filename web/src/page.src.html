@@ -1917,6 +1917,7 @@ async function spFlags(all){
   pos.forEach((i,j)=>{ if (y[j]>0 && j<pos.length-1) f[i]=1; });
   for (let i=1;i<all.length;i++) if (all[i]==='〕' && f[i-1]){ f[i-1]=0; f[i]=1; }   // 협주 끝 뒤에서 띄운다
   spHumble(all, f);
+  spDep(all, f);
   return f;
 }
 // 자기 낮춤말 뒤에 붙은 한 글자 이름을 띄운다(불초아연은 → 불초아 연은). 저장소 주인이 정함, 12월 15일
@@ -1924,6 +1925,28 @@ async function spFlags(all){
 const SP_HUMBLE=['불초아','불쵸아','불초ᄌᆞ','불쵸ᄌᆞ','쇼ᄌᆞ','소ᄌᆞ','쇼녀','소녀','쇼쳡','소쳡','신쳡'].map(x=>toksOf(x.normalize('NFC')));
 const SP_HUM_P=new Set(['은','는','ᄂᆞᆫ','이','의','을','를','ᄋᆞᆯ','ᄅᆞᆯ','도','과','와','로','ᄋᆞ로','으로','의게','이라','이니','이오'].map(x=>x.normalize('NFC')));
 const SP_HUM_NOT=new Set(['ᄒᆞ','하','등','들','ᄯᅳᆯ','도','이','의','만','은','는','가','ᄂᆡ','네','며','고','ᄭᅴ','게'].map(x=>x.normalize('NFC')));
+// 의존 명사(즉·바·줄·듯·것·ᄲᅮᆫ·슈 등)는 앞말과 띄운다(드른 즉, 못ᄒᆞᆯ 줄). 저장소 주인이 정함, 2026-12-16. training/sp_norm.py의 split_dep과 같게
+// 받침 ㄴ·ㄹ로 끝나는 관형형 바로 뒤에 붙은 것만 나눈다. 한 글자 앞말은 흔한 관형형만. '그런즉'은 굳은 말이라 그대로 둔다
+const SP_DEP='즉 바 줄 쥴 듯 ᄃᆞᆺ ᄯᅳᆺ 것 거시 거슬 거ᄉᆞᆯ 거ᄉᆡ 거셰 ᄯᆞᄅᆞᆷ ᄲᅮᆫ 뿐 슈 톄 쳬'.split(' ').map(x=>toksOf(x.normalize('NFC')));
+const SP_DEP_TAIL=new Set(['', ...'이 을 ᄋᆞᆯ 를 ᄅᆞᆯ 의 은 ᄂᆞᆫ 도 ᄒᆞ ᄒᆞ니 ᄒᆞ고 ᄒᆞ여 ᄒᆞ더라 ᄒᆞᆫ 니 라 이라 이니 업 업ᄉᆞ 업ᄂᆞ 업고 업더라 업다 잇 잇ᄂᆞ 잇고 시 ᄉᆞᆯ ᄉᆞᆫ ᄉᆞᆯ ᄉᆡ 시라 시니'.split(' ')].map(x=>x.normalize('NFC')));
+const SP_DEP_ONE=new Set('ᄒᆞᆫ ᄒᆞᆯ 한 할 갈 간 올 온 볼 본 될 된 알 안 줄 준 쥴 쥰 살 산 날 난 들 든 일 인 홀 혼 술 쓸 쓴 업슨 잇ᄂᆞᆫ 잇슨 업ᄂᆞᆫ 잇ᄉᆞᆯ 업ᄉᆞᆯ 그런 이런 뎌런 엇진'.split(' ').map(x=>x.normalize('NFC')));
+const SP_DEP_NOT=new Set('그런 이런 뎌런 져런'.split(' ').map(x=>x.normalize('NFC')));
+function spDep(all, f){
+  const P=[]; all.forEach((g,i)=>{ if (g!=='〔' && g!=='〕' && !isWS(g)) P.push(i); });
+  let s=0;
+  for (let j=0;j<P.length;j++){ if (j<P.length-1 && !f[P[j]]) continue;
+    const w=P.slice(s,j+1), G=w.map(i=>all[i].normalize('NFC')); s=j+1;
+    for (let k=1;k<G.length;k++){
+      if (!/[\u11ab\u11af]$/.test(G[k-1].normalize('NFD'))) continue;
+      const pre=G.slice(0,k).join('');
+      if (k===1 && !SP_DEP_ONE.has(pre)) continue;
+      const d=SP_DEP.find(d=>d.every((x,i)=>G[k+i]===x) && SP_DEP_TAIL.has(G.slice(k+d.length).join('')));
+      if (!d) continue;
+      if (d.join('')==='즉' && SP_DEP_NOT.has(pre)) continue;
+      f[w[k-1]]=1; break;
+    }
+  }
+}
 function spHumble(all, f){
   const P=[]; all.forEach((g,i)=>{ if (g!=='〔' && g!=='〕' && !isWS(g)) P.push(i); });
   let s=0;

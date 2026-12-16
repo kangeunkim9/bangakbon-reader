@@ -149,18 +149,24 @@ per = NKP + REP_IN * len(INTR) + REP_BOOK * NBK + NAH + NPS; steps = EP * (per /
 opt = torch.optim.AdamW(svm.parameters(), lr=LR, weight_decay=0.05)
 sch = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=LR, total_steps=steps, pct_start=0.05)
 ctc = nn.CTCLoss(blank=0, zero_infinity=True)
-CKP = ROOT + f'/1_모델/ckpt_svtrv2_{SV_TAG}.pt'; SAVES = ROOT + f'/1_모델/svtrv2_model_{SV_TAG}.pt'; ep0 = 1; best = None; logs = []
+CKP = ROOT + f'/1_모델/ckpt_svtrv2_{SV_TAG}.pt'; SAVES = ROOT + f'/1_모델/svtrv2_model_{SV_TAG}.pt'; ep0 = 1; best = None; logs = []; MID = 0
+CK_EVERY = int(globals().get('SV_CKPT_STEPS', 500))   # 에폭 중간에도 이만큼마다 이어 하기 파일을 남긴다(Colab이 끊겨도 이어서 하도록, 2026-12-16)
 if os.path.exists(CKP):
     c0 = torch.load(CKP, map_location=DEV, weights_only=False)
     if c0.get('per') == per and c0.get('chars') == CH:
         svm.load_state_dict(c0['state']); opt.load_state_dict(c0['opt']); sch.load_state_dict(c0['sch'])
-        ep0 = c0['ep'] + 1; best = c0['best']; logs = c0['log']; print('이어서 학습:', ep0, '에폭부터', flush=True)
+        ep0 = c0['ep'] + 1; best = c0['best']; logs = c0['log']
+        if c0.get('mid'): ep0 = c0['ep']; MID = c0['mid']   # 에폭 중간에 저장한 것(런타임이 끊겼을 때)
+        print('이어서 학습:', ep0, '에폭부터', f"({MID}걸음 뒤부터)" if MID else '', flush=True)
 print(f'한 에폭 {per}행(필사본 {NPS}), {per // BS}걸음 x {EP}에폭', flush=True)
 for ep in range(ep0, EP + 1):
     tr = random.sample(KTR, NKP) + INTR * REP_IN + book_sample() * REP_BOOK + random.sample(AHtr, NAH) + random.sample(PALL, NPS)
     dl = torch.utils.data.DataLoader(DSS(tr, True), batch_size=BS, shuffle=True, num_workers=4, collate_fn=cols, drop_last=True)
     svm.train(); t0 = time.time(); tot = 0; n = 0
-    for x, tg in dl:
+    skip = MID if ep == ep0 else 0; MID = 0   # 끊긴 에폭은 남은 걸음만 한다(자료 순서는 새로 섞임)
+    left = len(dl) - skip
+    for bi, (x, tg) in enumerate(dl):
+        if bi >= left: break
         x = x.to(DEV)
         try:
             with torch.autocast('cuda', dtype=AMP):
@@ -175,7 +181,10 @@ for ep in range(ep0, EP + 1):
             continue
         if sch.last_epoch + 1 < steps: sch.step()
         tot += loss.item(); n += 1
-        if n % 1000 == 0: print(f'  {ep}에폭 {n}걸음 loss {tot/n:.3f} {time.time()-t0:.0f}s', flush=True)
+        if n % 1000 == 0: print(f'  {ep}에폭 {n + skip}걸음 loss {tot/n:.3f} {time.time()-t0:.0f}s', flush=True)
+        if CK_EVERY and n % CK_EVERY == 0:
+            torch.save({'state': svm.state_dict(), 'opt': opt.state_dict(), 'sch': sch.state_dict(), 'ep': ep, 'mid': n + skip, 'best': best, 'log': logs, 'chars': CH, 'per': per}, CKP + '.tmp')
+            os.replace(CKP + '.tmp', CKP)
     # 저장 기준: 경판 검증 + 필사본 오류율 합
     k, q = val_s(svm); sc = k + q; logs.append((ep, tot / n, k, q))
     if best is None or sc < best:

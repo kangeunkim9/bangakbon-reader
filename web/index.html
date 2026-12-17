@@ -2479,6 +2479,7 @@ function applySpaced(P,v){
     if (txt!==L.text){ L.text=txt; changed.push(k); }
     L.spT=txt; s=e;
   });
+  P.spTail = N.length>0 && !!F[N.length-1];   // 맨 끝에 친 띄어쓰기: 다음 글자를 칠 때까지 남겨 둔다(그래야 끝에 글을 이어 쓸 때 띄울 수 있다)
   return changed;
 }
 function spCaret(v,pos,t){
@@ -2495,7 +2496,7 @@ function spLineAt(P,pos){
 }
 function spProxy(P){
   return { isSp:true, removed:false,
-    get text(){ return spacedOf(P); },
+    get text(){ return spacedOf(P)+(P.spTail?' ':''); },
     set text(v){ const ch=applySpaced(P,v); spSyncLines(P,ch); state.dirty=true; clearTimeout(spProxy.t); spProxy.t=setTimeout(()=>spStatus(P),300); },
     get orig(){ return this.text; } };
 }

@@ -1125,7 +1125,26 @@ async function layoutServer(gray, S){
   if (!r.ok) throw new Error('행 찾기 서버 응답 '+r.status);
   const j=await r.json(); return {labels:{data:j.labels}, boxes:{data:j.boxes}, scores:{data:j.scores}};
 }
-async function layoutBoxes(g){
+// 흰 종이 위에 원문 사진을 작게 붙인 면(규장각 원문 PDF 등): 사진 테두리 안만 잘라 낸 자리. 여백이 넓지 않으면 null
+function photoBox(g){
+  const W=g.w, H=g.h, col=new Uint32Array(W), row=new Uint32Array(H);
+  for (let y=0;y<H;y+=2) for (let x=0;x<W;x+=2) if (g.d[y*W+x]<235){ col[x]++; row[y]++; }
+  let x0=0, x1=(W-1)&~1, y0=0, y1=(H-1)&~1; const ch=H/2*0.3;   // 짝수 자리만 세었으므로 짝수에서 시작
+  while (x0<W && col[x0]<ch) x0+=2; while (x1>0 && col[x1]<ch) x1-=2; const rw=(x1-x0)/2*0.5;
+  while (y0<H && row[y0]<rw) y0+=2; while (y1>0 && row[y1]<rw) y1-=2;
+  if (x1-x0<W*0.2 || y1-y0<H*0.2 || (x1-x0)*(y1-y0) > 0.8*W*H) return null;
+  return [x0, y0, x1+1, y1+1];
+}
+async function layoutBoxes(g, inner){
+  const res0=await layoutBoxes0(g);
+  if (inner || res0.length>=3) return res0;
+  // 행을 거의 못 찾았으면 사진 테두리 안만 잘라 다시 찾는다(여백 때문에 글자가 너무 작게 줄어 행 찾기 모델이 놓친다)
+  const pb=photoBox(g); if (!pb) return res0;
+  const [x0,y0,x1,y1]=pb, c=cropX(g,x0,x1), h=y1-y0, d=new Uint8Array(c.w*h); d.set(c.d.subarray(y0*c.w, y1*c.w));
+  const r=await layoutBoxes({w:c.w, h, d}, true);
+  return r.length>res0.length ? r.map(b=>[b[0]+x0, b[1]+y0, b[2]+x0, b[3]+y0]) : res0;
+}
+async function layoutBoxes0(g){
   const srv = useServer() && state.eng && state.eng.dev==='server' && !state.eng.broken && !state.layoutLocal;
   const s = srv ? null : await loadLayout(), m=Math.max(g.w,g.h), S=800;
   const c1=document.createElement('canvas'); c1.width=g.w; c1.height=g.h; const x1=c1.getContext('2d'), id=x1.createImageData(g.w,g.h);

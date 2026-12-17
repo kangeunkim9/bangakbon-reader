@@ -120,7 +120,28 @@ def norm_width(im):
 
 # ---------- 필사본 행 나누기: 판독기와 같은 NDLOCR-Lite 행 찾기 모델(page.src.html layoutBoxes·segFromBoxes와 같음) ----------
 _LAY = None
-def layout_boxes(img):
+def photo_box(img):
+    """흰 종이 위에 원문 사진을 작게 붙인 면: 사진 테두리 안 자리 (x0,y0,x1,y1). 여백이 넓지 않으면 None (page.src.html photoBox와 같음)"""
+    g = np.asarray(img.convert('L'))[::2, ::2] < 235; H, W = g.shape
+    col, row = g.sum(0), g.sum(1); x0, x1 = 0, W - 1
+    while x0 < W and col[x0] < H * 0.3: x0 += 1
+    while x1 > 0 and col[x1] < H * 0.3: x1 -= 1
+    rw = (x1 - x0) * 0.5; y0, y1 = 0, H - 1
+    while y0 < H and g[y0].sum() < rw: y0 += 1
+    while y1 > 0 and g[y1].sum() < rw: y1 -= 1
+    if x1 - x0 < W * 0.2 or y1 - y0 < H * 0.2 or (x1 - x0) * (y1 - y0) > 0.8 * W * H: return None
+    return 2 * x0, 2 * y0, 2 * x1 + 2, 2 * y1 + 2
+
+def layout_boxes(img, inner=False):
+    """행을 거의 못 찾으면(3개 미만) 사진 테두리 안만 잘라 다시 찾는다(page.src.html layoutBoxes와 같음)"""
+    r0 = layout_boxes0(img)
+    if inner or len(r0) >= 3: return r0
+    pb = photo_box(img)
+    if not pb: return r0
+    x0, y0, x1, y1 = pb; r = layout_boxes(img.crop(pb), True)
+    return [[b[0] + x0, b[1] + y0, b[2] + x0, b[3] + y0] for b in r] if len(r) > len(r0) else r0
+
+def layout_boxes0(img):
     """펼친 사진 전체 → 본문 행 상자 [x0,y0,x1,y1]. 800x800 검은 바탕 왼쪽 위에 줄여 붙이고, 점수 0.3 넘는 2번(본문 행) 꼬리표만."""
     global _LAY
     if _LAY is None:

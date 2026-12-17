@@ -46,7 +46,7 @@
   <div class="nav"><button id="bPrev">← 앞</button><button id="bNext">다음 →</button></div>
 </footer>
 <script>
-// 기준(2026-12-12·15): 인명·지명·관직·4자 성어·고사는 단다. 흔한 호칭·쉬운 한자어·한 글자 인명은 달지 않는다.
+// 기준(2026-12-18 새로 정함, AGENTS.md): 지명·관직·성어·고사·연호·왕조·문헌·제도 용어는 단다. 인명·호칭·익숙한 관직·쉬운 한자어·성씨는 달지 않는다.
 let ITEMS=[], DONE={}, LIST=[], pos=0, WHO='';
 try { WHO=localStorage.getItem('hjWho')||''; } catch(e) {}
 const $=id=>document.getElementById(id);
@@ -67,7 +67,7 @@ function show(){ prog(); const it=LIST[pos]; const m=$('main');
     <label class="lab" for="hz">달 한자 <small>· 제안이 틀렸으면 이 칸을 지우고 맞는 한자를 써 주세요</small></label>
     <input id="hz" placeholder="맞는 한자" value="${esc(d&&d.hz || (it.sugg||[])[0] || '')}" autocomplete="off">
     <div id="fixnote"></div>
-    <div class="hint">달아야 하는 말(인명·지명·관직·서명·성어·고사, 쉽지 않은 한자어)이면 맞는 한자를 확인하고 '단다'. 흔한 호칭·쉬운 말·우리말·한 글자 이름이면 '안 단다'.</div>`;
+    <div class="hint">달아야 하는 말(지명·나라 이름, 왕조·연호, 관직, 서명, 성어·고사, 제도·의례의 어려운 말)이면 맞는 한자를 확인하고 '단다'. 사람 이름, 흔한 호칭, 승샹·장군 같은 익숙한 관직, 쉬운 말, 성씨, 우리말이면 '안 단다'.</div>`;
   m.querySelectorAll('.sugg button').forEach(b=>b.onclick=()=>{ $('hz').value=b.dataset.h; mark(); });
   $('hz').oninput=mark; mark();
 }

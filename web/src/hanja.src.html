@@ -167,8 +167,8 @@ a{color:var(--accent)}
     <div class="opts">
       <div class="opt rec">
         <b>LLM으로 달기 <span class="tag">추천</span></b>
-        <ul><li><b>인명·지명·관직을 잘 잡아요.</b> LLM이 본문에서 인명·지명·관직·서명·성어를 한자와 함께 뽑아 목록으로 보여 주고, 확인한 것만 처음 나온 곳에 달아요.</li>
-          <li>단 뒤에 <i>관직명은 모두 달아 줘</i>, <i>사람 이름은 빼 줘</i>처럼 <b>고칠 내용을 문장으로</b> 쓸 수 있어요.</li></ul>
+        <ul><li><b>지명·관직·고사를 잘 잡아요.</b> LLM이 본문에서 지명·나라 이름, 왕조·연호, 관직, 서명, 성어·고사, 제도·의례 용어를 한자와 함께 뽑아 목록으로 보여 주고, 확인한 것만 처음 나온 곳에 달아요. 사람 이름은 달지 않아요.</li>
+          <li>단 뒤에 <i>관직명은 모두 달아 줘</i>, <i>지명은 빼 줘</i>처럼 <b>고칠 내용을 문장으로</b> 쓸 수 있어요.</li></ul>
         <small>내 LLM API 키(DeepSeek, Claude, Gemini 가운데 하나)가 필요해요. 띄어 쓴 본문이 고른 회사로 보내지고, 요금은 내 키 계정에 붙어요. 키는 이 브라우저에만 둬요.</small>
         <div class="keyrow" id="chKeyRow" hidden><select id="chProv" aria-label="LLM 회사"><option value="deepseek">DeepSeek</option><option value="anthropic">Claude (Anthropic)</option><option value="google">Gemini (Google)</option></select><input id="chKey" type="password" placeholder="API 키" autocomplete="off" aria-label="API 키">
           <label><input type="checkbox" id="chKeep" checked> 이 브라우저에 기억</label>
@@ -179,14 +179,14 @@ a{color:var(--accent)}
       </div>
       <div class="opt">
         <b>판독기 사전으로만 달기</b>
-        <p>키가 없어도 되고 본문이 밖으로 나가지 않아요. 사전에 있는 인명·지명·관직·성어만 미리 달아서 깔끔하지만, <b>작품마다 다른 인물 이름은 거의 못 달아요.</b></p>
+        <p>키가 없어도 되고 본문이 밖으로 나가지 않아요. 사전에 있는 지명·관직·성어만 미리 달아서 깔끔하지만, <b>작품에만 나오는 지명이나 고사는 잘 못 잡아요.</b></p>
         <button type="button" id="chDict">사전으로만 달기</button>
       </div>
     </div>
   </div>
   <div class="card side" style="display:grid;gap:8px">
     <div class="llmTip" id="llmTip" hidden></div>
-    <div class="bar"><button id="llmRun" hidden title="본문을 LLM에게 보내 인명·지명·관직·서명·성어 목록을 한자와 함께 받아요. 목록을 확인하면 본문에 처음 나온 곳마다 달려요">LLM으로 인물·지명 뽑기</button><button id="llmBack" hidden>목록 지우기(사전 제안만)</button><span class="stat" id="stat"></span></div>
+    <div class="bar"><button id="llmRun" hidden title="본문을 LLM에게 보내 지명·관직·서명·성어·고사 같은 말을 한자와 함께 받아요. 목록을 확인하면 본문에 처음 나온 곳마다 달려요">LLM으로 지명·용어 뽑기</button><button id="llmBack" hidden>목록 지우기(사전 제안만)</button><span class="stat" id="stat"></span></div>
     <form class="cmd" id="cmdForm" autocomplete="off"><label for="cmd">고칠 내용</label><input id="cmd" placeholder="예: 부인 → 夫人, 관직명은 모두 달아 줘"><button type="submit" class="pri" id="cmdOk" title="바로 적용해요. LLM이 풀이한 지시는 미리 보기로 보여 주고 적용을 눌러야 바뀌어요">확인</button></form>
     <div class="llmStrip" id="llmStrip"></div>
     <div class="ent" id="entBox" hidden></div>
@@ -220,10 +220,10 @@ a{color:var(--accent)}
 </section>
 
 <details><summary>이 기능에 대해</summary>
-<p>한자는 두 가지로 달 수 있어요. <b>LLM으로 달기</b>를 고르면 띄어 쓴 본문을 고른 회사(DeepSeek·Claude·Gemini)로 보내 인명·지명·관직·서명·성어 목록을 한자와 함께 받아요. 본문에 없는 말과 한자 수가 안 맞는 말은 버리고, 한자 음이 표기와 안 맞는 말(첫소리로 봄)은 꺼 둔 채 경고를 달아 목록에 보여 줘요. 목록에서 체크를 풀거나 한자를 고치면 본문에 바로 반영돼요. <b>사전으로만 달기</b>를 고르면 판독기 사전만 쓰고 아무것도 밖으로 보내지 않아요.</p>
-<p>사전은 한국학중앙연구원 장서각 원문 텍스트와 국립국어원 21세기 세종계획 역사 말뭉치에서 '표기(漢字)' 꼴 병기 약 16만 곳을 모아 만들었어요(검증용 작품은 빼고, 국문소설 쪽 빈도에 가중치). 병기 기준에 맞춰, 우리말샘 뜻풀이로 보아 인명·지명·관직·성어인 표기만 미리 달고(초록), 나머지 한자어는 후보(파란 점선, 마우스를 올리거나 누르면 한자가 보임)로 둬요. 한 글자 표기와, 전사본에서 거의 늘 한자 없이 쓰인 표기(하여·ᄒᆞᆫ·집의 등, 98% 넘게 맨글)는 띄우지 않아요.</p>
+<p>한자는 두 가지로 달 수 있어요. <b>LLM으로 달기</b>를 고르면 띄어 쓴 본문을 고른 회사(DeepSeek·Claude·Gemini)로 보내 지명·관직·서명·성어·고사 같은 말 목록을 한자와 함께 받아요. 본문에 없는 말과 한자 수가 안 맞는 말은 버리고, 한자 음이 표기와 안 맞는 말(첫소리로 봄)은 꺼 둔 채 경고를 달아 목록에 보여 줘요. 목록에서 체크를 풀거나 한자를 고치면 본문에 바로 반영돼요. <b>사전으로만 달기</b>를 고르면 판독기 사전만 쓰고 아무것도 밖으로 보내지 않아요.</p>
+<p>사전은 한국학중앙연구원 장서각 원문 텍스트와 국립국어원 21세기 세종계획 역사 말뭉치에서 '표기(漢字)' 꼴 병기 약 16만 곳을 모아 만들었어요(검증용 작품은 빼고, 국문소설 쪽 빈도에 가중치). 병기 기준에 맞춰, 우리말샘 뜻풀이로 보아 지명·관직·성어인 표기만 미리 달고(초록), 나머지 한자어는 후보(파란 점선, 마우스를 올리거나 누르면 한자가 보임)로 둬요. 한 글자 표기와, 전사본에서 거의 늘 한자 없이 쓰인 표기(하여·ᄒᆞᆫ·집의 등, 98% 넘게 맨글)는 띄우지 않아요.</p>
 <p>유이양문록 권11(사전에 넣지 않은 검증 작품)의 정답 본문으로 재 보니, 정답 병기 2,440곳 가운데 미리 맞게 단 곳이 사전만 쓸 때 47%, LLM(DeepSeek)과 사전을 함께 쓸 때 52%였고, 정답에 없는 자리에 단 곳은 190곳에서 99곳으로 줄었어요. 다른 작품에서는 LLM 쪽이 훨씬 많이 맞게 달았지만, 그 전사본이 달지 않은 낱말에도 더 많이 달았어요. 판독 오류와 자동 띄어쓰기 오류가 섞인 글에서는 이보다 낮을 수 있어요.</p>
-<p>병기 기준(연구실에서 정한 것): 인명·지명·관직과 4자 성어·고사는 달고, 부인·쇼져·승샹처럼 자주 나오는 호칭과 쉬운 한자어는 달지 않으며, 같은 표기는 처음 나올 때만 달아요. 창을 열면 이 기준이 지시 목록 맨 앞에 두 줄로 들어가 있어요. 다르게 하고 싶으면 그 줄의 ✕를 눌러 취소하면 돼요.</p>
+<p>병기 기준(연구실에서 정한 것): 지명·국가명, 역사적·제도적 뜻이 있는 관직명, 사자성어·관용적 한자 표현, 고사·전고, 연호·왕조명, 문헌명·작품명, 제도와 의례를 나타내는 어려운 말, 한자를 달아야 뜻이 분명해지는 말은 달아요. 인명, 부인·쇼져·공ᄌᆞ 같은 호칭, 승샹·장군 같은 익숙한 관직명, 부모·혼인·은혜 같은 쉬운 한자어, 성씨(뉴공·니부인처럼 호칭과 붙은 것도)는 달지 않고, 한자를 확정하기 어려운 말에도 달지 않아요. 같은 표기는 처음 나올 때만 달아요. 창을 열면 이 기준이 지시 목록 맨 앞에 두 줄로 들어가 있어요. 다르게 하고 싶으면 그 줄의 ✕를 눌러 취소하면 돼요.</p>
 <p>LLM을 쓰면 '관직명은 모두 달아 줘'처럼 고칠 내용을 문장으로 쓸 수 있어요. 이때는 규칙으로 못 알아들은 지시와 표기 목록·앞뒤 글 일부를 보내요. API 키는 이 브라우저에만 두고 판독기 쪽으로 보내지 않아요. 원문 이미지는 어디에도 보내지 않아요.</p>
 <p id="glossNote" hidden>후보 한자의 낱말 뜻풀이는 국립국어원 <a href="https://opendict.korean.go.kr" target="_blank" rel="noopener">우리말샘</a>에서 가져왔어요(CC BY-SA 2.0 KR). 우리말샘에 없는 낱말은 글자 뜻과 음을 보여 줘요.</p>
 <p>사전은 비영리 연구·교육용이에요. 자세한 출처와 이용 조건은 <a href="https://github.com/kangeunkim9/bangakbon-reader/blob/main/NOTICE.md" target="_blank" rel="noopener">NOTICE.md</a>에 있어요.</p>
@@ -240,7 +240,7 @@ const IDB={ db:null,
   open(){ return this.db || (this.db=new Promise((res,rej)=>{ try { const r=indexedDB.open('bangakbon-hanja',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); } catch(e){ rej(e); } })); },
   async get(k){ try { const db=await this.open(); return await new Promise((res,rej)=>{ const q=db.transaction('kv').objectStore('kv').get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); } catch(e){ return null; } },
   async set(k,v){ try { const db=await this.open(); await new Promise((res,rej)=>{ const t=db.transaction('kv','readwrite'); t.objectStore('kv').put(v,k); t.oncomplete=res; t.onerror=()=>rej(t.error); }); return true; } catch(e){ return false; } } };
-let A=null, C=null, T=null, P=null, X=null;   // P: 미리 달 표기(인명·지명·관직·성어), X: 띄우지 않을 표기(한 글자·거의 늘 우리말로 쓰는 말). 예전 사전 파일에는 없다
+let A=null, C=null, T=null, P=null, X=null;   // P: 미리 달 표기(지명·관직·성어), X: 띄우지 않을 표기(한 글자·거의 늘 우리말로 쓰는 말). 예전 사전 파일에는 없다
 const seg=new Intl.Segmenter('ko',{granularity:'grapheme'});
 const G=s=>[...seg.segment(s)].map(x=>x.segment);
 // 한 글자 꼬리는 흔한 조사·어미만 인정한다(셜부+인 같은 잘못 자르기를 막으려고)
@@ -269,16 +269,18 @@ let S=[];
 function annotWord(w){
   const g=G(w), out=[]; let i=0;
   while(i<g.length){ let hit=null;
-    if (ENTM) for(let L=Math.min(10,g.length-i);L>=2;L--){ const e=ENTM.get(g.slice(i,i+L).join('')); if (e){ hit={i,L,f:e.f,kind:'auto',opts:[e.hz,...(C[e.f]||[]).filter(x=>x!==e.hz)].slice(0,4)}; break; } }   // 확인한 인물·지명 목록
+    if (ENTM) for(let L=Math.min(10,g.length-i);L>=2;L--){ const e=ENTM.get(g.slice(i,i+L).join('')); if (e){ hit={i,L,f:e.f,kind:'auto',opts:[e.hz,...(C[e.f]||[]).filter(x=>x!==e.hz)].slice(0,4)}; break; } }   // 확인한 지명·용어 목록
+    if (ENTM && !hit && i===0){ const e=ENTM.get(g[0]), rest=g.slice(1).join('').replace(PUN,'');   // 한 글자 나라 이름(송·명 등): 어절 첫머리에서 뒤가 조사이거나 나라·국·됴일 때만(성씨 송·명과 가르려고)
+      if (e && (rest==='' || T.has(rest) || /^(나라|국|됴|조)/.test(rest))) hit={i,L:1,f:e.f,kind:'auto',keep:1,opts:[e.hz]}; }
     if (hit){ out.push(hit); i+=hit.L; continue; }
     for(let L=Math.min(6,g.length-i);L>=1;L--){ const part=g.slice(i,i+L); if(!part.every(isH)) continue;
       if(L===1 && !(i===0 && g.length===1)) continue; const f=part.join('');
       if(X && X.has(f)) continue;   // 한자어가 아닐 가능성이 큰 표기(하여·ᄒᆞᆫ·집의 등)는 띄우지 않는다
-      // 병기 기준: 인명·지명·관직·성어(P)만 미리 달고, 나머지 한자어는 후보로만 둔다(P가 없는 예전 사전은 예전처럼 미리 단다)
+      // 병기 기준: 지명·관직·성어(P)만 미리 달고, 나머지 한자어는 후보로만 둔다(P가 없는 예전 사전은 예전처럼 미리 단다)
       if(A[f]){hit={i,L,f,kind:(!P || P.has(f)) && !(ENTSUB && ENTSUB.has(f))?'auto':'cand',opts:[A[f],...(C[f]||[]).filter(x=>x!==A[f])].slice(0,3)};break;}
       if(C[f] && L>=2){hit={i,L,f,kind:'cand',opts:C[f]};break;} }
     if(!hit) break; out.push(hit); i+=hit.L; }
-  while(out.length){ const last=out[out.length-1], rest=g.slice(last.i+last.L).join('').replace(PUN,''); if(rest===''||T.has(rest)) break; out.pop(); }
+  while(out.length){ const last=out[out.length-1], rest=g.slice(last.i+last.L).join('').replace(PUN,''); if(rest===''||T.has(rest)||last.keep) break; out.pop(); }
   return {g,out};
 }
 // LLM이 단 병기(LLMSP[면] = [[시작, 끝, 한자], ...], 면 글의 글자(grapheme) 자리)를 어절 안 자리로 바꿔 사전으로 검사한다.
@@ -288,8 +290,8 @@ const INI={}; [['ㅇ','ᄋᄂᄅ'],['ㅈ','ᄌᄃᄍ'],['ㅊ','ᄎᄐ'],['ㄱ','
 const ini=s=>{ const c=(s||'').normalize('NFD')[0]||''; return INI[c]||c; };
 function soundOK(syl, hz){ const hs=[...hz]; if (!HUN || hs.length!==syl.length) return hs.length===syl.length;
   return syl.every((s,i)=>{ const h=HUN[hs[i]]; if (!h) return true; const rd=h.trim().split(/\s+/).pop(); return ini(s)===ini(rd); }); }
-// 사전에 없는 말을 LLM이 달았을 때 미리 달 것인가: 우리말샘에 없으면(작품 속 이름 등) 달고, 있으면 관직·인명·지명·성어일 때만 단다(쉬운 한자어는 후보로)
-const PROPER=/벼슬|관직|품계|\((?:B\.C\.)?\??\d*~|의 호\.|의 자\.|자는 |이름은 |(있는|있던) (산|강|바다|도시|섬|호수|나라|고을)|행정 구역|도읍|우리 한자음으로 읽|여러 나라|오랑캐|왕조/;
+// 사전에 없는 말을 LLM이 달았을 때 미리 달 것인가: 우리말샘에 없으면(작품 속 지명 등) 달고, 있으면 관직·지명·성어일 때만 단다(쉬운 한자어는 후보로)
+const PROPER=/벼슬|관직|품계|(있는|있던) (산|강|바다|도시|섬|호수|나라|고을)|행정 구역|도읍|우리 한자음으로 읽|여러 나라|오랑캐|왕조/;
 function properLike(hz){ const g=GLOSS && GLOSS[hz]; if (!g || !g.length) return true; const t=g.map(x=>x[1]).join(' ');
   return PROPER.test(t) || ([...hz].length>=4 && /이르는 말|뜻으로|비유적/.test(t)); }
 function llmWord(g, out, sp){
@@ -297,13 +299,13 @@ function llmWord(g, out, sp){
   for (const [a,b,hz] of sp){ const f=g.slice(a,b).join(''); if (b-a!==G(hz).length && b-a!==[...hz].length) continue;
     if (X && X.has(f)) continue;   // 한자어가 아닐 가능성이 큰 표기는 LLM이 달아도 버린다
     const ok=A[f]===hz || (C[f]||[]).includes(hz), known=!!(A[f]||C[f]);
-    // 병기 기준(P가 있는 사전): 사전에 있는 쉬운 한자어는 LLM이 달았어도 후보로만. 사전에 없는 두 글자 넘는 말(작품 속 인명·지명 등)은 LLM 한자로 미리 단다
+    // 병기 기준(P가 있는 사전): 사전에 있는 쉬운 한자어는 LLM이 달았어도 후보로만. 사전에 없는 두 글자 넘는 말(작품 속 지명 등)은 LLM 한자로 미리 단다
     const auto = P ? (ok ? P.has(f) : (!known && b-a>=2 && soundOK(g.slice(a,b), hz) && properLike(hz))) : ok;
     res.push(auto ? {i:a,L:b-a,f,kind:'auto',opts:[hz,...(C[f]||[]).filter(x=>x!==hz)].slice(0,4)} : {i:a,L:b-a,f,kind:'cand',opts:[hz,...(C[f]||[]).filter(x=>x!==hz),...(A[f]&&A[f]!==hz?[A[f]]:[])].slice(0,4)}); }
   for (const h of out){ if (res.some(r=>r.i<h.i+h.L && h.i<r.i+r.L)) continue; res.push({...h, kind:'cand'}); }
   return res.sort((x,y)=>x.i-y.i);
 }
-let ENT=null, ENTM=null, ENTSUB=null;   // LLM이 뽑은 인명·지명·관직·서명·성어 [{f, hz, cat, on, warn}], ENTM: 켜 둔 것만 표기 → 항목
+let ENT=null, ENTM=null, ENTSUB=null;   // LLM이 뽑은 지명·왕조·관직·서명·성어·제도 용어 [{f, hz, cat, on, warn}], ENTM: 켜 둔 것만 표기 → 항목
 let LLMRUN=false, LLMSP=null;   // [면] = {sp:[[시작, 끝, 한자], ...], bad:[[시작, 끝], ...](답을 못 쓴 조각)}
 function annotate(text, pi){
   const frag=document.createDocumentFragment(); const L=LLMSP && LLMSP[pi]; let off=0;
@@ -384,10 +386,10 @@ $('docs').addEventListener('click',e=>{ const el=e.target.closest('.s'); if(!el)
 document.addEventListener('click',e=>{ if(!pop.contains(e.target)) pop.hidden=true; });
 // ---- 일괄 고치기: 지시(CMDS)를 차례로 적용하고, 본문에서 한 곳만 고친 것(MAN)은 예외로 남긴다 ----
 let CMDS=[], MAN=new Map(), TICK=0, PEND=null;
-// 병기 기준(2026-12-12 저장소 주인이 정함): 인명·지명·관직, 4자 성어·고사는 달고, 자주 나오는 호칭과 쉬운 한자어는 달지 않으며, 같은 낱말은 처음 나올 때만 단다.
+// 병기 기준(2026-12-18 저장소 주인이 새로 정함, AGENTS.md): 지명·관직·성어·고사·연호·왕조·문헌·제도 용어는 달고, 인명·호칭·익숙한 관직·쉬운 한자어·성씨는 달지 않으며, 같은 낱말은 처음 나올 때만 단다.
 // 창을 열면 아래 두 지시를 기본으로 넣는다(지시 목록에서 ✕로 취소할 수 있다)
-const HJ_COMMON=new Set('부인 부인ᄂᆡ 쇼져 소져 쇼졔 소졔 승샹 승상 공 공ᄌᆞ 공자 부친 모친 부모 노야 노얘 샹공 상공 낭군 텬ᄌᆞ 텬자 천자 텬하 천하 셰샹 세상 ᄌᆞ식 자식 형뎨 형제 부부 부뷔 쳡 대인 ᄃᆡ인 시녀 시비 비복 노복 좌우 금일 명일 작일 일일 졔인 제인'.split(' ').map(x=>x.normalize('NFC')));
-const HJ_STD=()=>[{type:'stdoff', text:'기준: 흔한 호칭·쉬운 한자어(부인·쇼져·승샹 등) 병기 안 함', std:1}, {type:'first', form:'', text:'기준: 같은 표기는 처음 나올 때만 병기', std:1}];
+const HJ_COMMON=new Set('부인 부인ᄂᆡ 쇼져 소져 쇼졔 소졔 승샹 승상 쟝군 장군 공 공ᄌᆞ 공자 부친 모친 부모 혼인 은혜 은혀 노야 노얘 샹공 상공 낭군 텬ᄌᆞ 텬자 천자 텬하 천하 셰샹 세상 ᄌᆞ식 자식 형뎨 형제 부부 부뷔 쳡 대인 ᄃᆡ인 시녀 시비 비복 노복 좌우 금일 명일 작일 일일 졔인 제인'.split(' ').map(x=>x.normalize('NFC')));
+const HJ_STD=()=>[{type:'stdoff', text:'기준: 흔한 호칭·익숙한 관직·쉬운 한자어(부인·쇼져·승샹·장군 등) 병기 안 함', std:1}, {type:'first', form:'', text:'기준: 같은 표기는 처음 나올 때만 병기', std:1}];
 const HJ=/^[㐀-鿿豈-﫿\u{20000}-\u{2ffff}]+$/u;
 const inRange=(c,k)=>{ const no=IN.pages[S[k].pg].no; return (!c.a || no>=c.a) && (!c.b || no<=c.b); };
 function hits(c,k){ const s=S[k]; if (!inRange(c,k)) return false;
@@ -661,7 +663,7 @@ const HJ_SYS='너는 장서각에서 조선 후기 국문장편소설 필사본 
   '1. 본문 글자는 한 글자도 바꾸거나 더하거나 빼지 않는다. 옛한글 표기(ᄒᆞ, ᄃᆡ, 뎌, 텬 등)와 띄어쓰기도 그대로 둔다.\n'+
   '2. 한자어 가운데 병기할 낱말 바로 뒤에 괄호로 한자를 단다. 예: 니경작(李景爵), 한림학ᄉᆞ(翰林學士).\n'+
   '3. 괄호 안 한자 수는 앞 표기의 음절 수와 같아야 한다. 조사·어미는 괄호 밖에 둔다. 예: 뉴화촌(柳花村)의\n'+
-  '4. 인명·지명·관직·서명과 4자 성어·고사는 반드시 단다. 부인·쇼져·승샹·공·텬ᄌᆞ처럼 자주 나오는 호칭과 고향·풍경·금일 같은 쉬운 일상 한자어는 달지 않는다. 순우리말과 확실하지 않은 말에도 달지 않는다.\n'+
+  '4. 지명·국가명, 왕조명·연호, 역사적·제도적 뜻이 있는 관직명, 문헌명·작품명, 사자성어·관용적 한자 표현, 고사·전고, 제도·의례를 나타내는 어려운 말은 단다. 인명(자·호 포함), 부인·쇼져·공ᄌᆞ 같은 호칭, 승샹·장군 같은 익숙한 관직명, 부모·혼인·은혜 같은 쉬운 한자어, 성씨와 성씨+호칭, 순우리말, 한자를 확정하기 어려운 말에는 달지 않는다.\n'+
   '5. 병기한 본문만 내놓는다. 설명은 쓰지 않는다.';
 function llmCut(g, n=700){ const out=[]; let a=0;
   while (a<g.length){ let b=Math.min(g.length,a+n);
@@ -695,20 +697,25 @@ function llmParse(cg, ans){   // cg: 원문 조각 글자들 → [[시작, 끝, 
     if (a<0 || !cg.slice(a,end).every(isH)) continue; sp.push([a,end,hz]); }
   return sp;
 }
-const ENT_CATS=['인명','지명','관직','서명','성어'];
+const ENT_CATS=['지명','왕조·연호','관직','서명','성어·고사','제도·의례','기타'];
+const ENT_ONE=new Set('宋 明 唐 漢 晉 魏 吳 蜀 秦 楚 齊 燕 趙 韓 周 隋 元 金 遼 夏 商 殷 梁 陳 越 鄭 衛 魯 宋'.split(' '));   // 한 글자로 쓰는 나라·왕조 이름
+// 병기 기준(2026-12-18 저장소 주인이 새로 정함, AGENTS.md)
 const ENT_SYS='너는 조선 후기 한글 고소설 전사문에서 한자로 밝혀 적을 말을 뽑는 연구 보조자다.\n'+
-  '본문에 나오는 인명(호·자 포함), 지명(나라·산·강·궁궐·절 등), 관직, 서명, 4자 이상 성어·고사를 찾아 본문 표기와 한자를 짝지어라.\n'+
-  '규칙\n1. 표기는 본문에 나온 글자 그대로 쓴다(옛한글 포함). 조사·어미는 떼고, 성과 이름은 붙여 쓴 그대로.\n'+
+  '본문에서 아래에 드는 말을 찾아 본문 표기와 한자를 짝지어라.\n'+
+  '뽑을 것: 지명과 나라 이름(지명), 왕조명과 연호(왕조·연호), 역사적·제도적 뜻이 있는 관직명(관직), 문헌명과 작품명(서명), 사자성어와 관용적 한자 표현, 역사적·문학적 고사와 전고(성어·고사, 고사는 글자 수와 관계없이), 역사적 제도와 의례를 나타내는 어려운 말(제도·의례), 소리가 같은 다른 말과 헷갈려 한자를 달아야 뜻이 분명해지는 말(기타, 꼭 필요한 것만).\n'+
+  '뽑지 않을 것: 인명(성과 이름, 자, 호 모두), 부인·쇼져·공ᄌᆞ 같은 인물 호칭, 승샹·장군처럼 익숙한 관직명과 직함, 부모·혼인·은혜 같은 쉬운 한자어, 단독 성씨와 성씨+호칭(뉴공·니부인 등), 관용적 뜻이 없는 한자어의 단순한 나열, 순우리말·조사·어미, 문맥을 보아도 한자를 확정하기 어려운 말.\n'+
+  '규칙\n1. 표기는 본문에 나온 글자 그대로 쓴다(옛한글 포함). 조사·어미는 뗀다.\n'+
   '2. 한자 수는 표기 음절 수와 같아야 한다.\n'+
-  '3. 부인·쇼져·승샹·공·텬ᄌᆞ·황졔 같은 흔한 호칭과 쉬운 일상 한자어, 순우리말, 확실하지 않은 말은 넣지 않는다.\n'+
-  '4. 같은 말은 한 번만 넣는다. 한 글자 이름은 넣지 않는다.\n'+
-  '5. 불초아·쇼ᄌᆞ·쇼녀·쇼쳡·신 같은 자기 낮춤말 뒤에 한 글자 이름이 띄어 쓰지 않고 붙어 있을 수 있다(예: 불초아연은 = 불초아 연은). 이런 덩어리를 성어나 한 낱말로 보지 않는다.\n'+
-  '답은 JSON 하나만 낸다: {"인명":[["표기","漢字"]],"지명":[],"관직":[],"서명":[],"성어":[]}';
+  '3. 같은 말은 한 번만 넣는다.\n'+
+  '4. 같은 말이라도 문맥에 따라 일반 명사·고유명사·호칭·고사로 쓰임이 다르면 본문에서의 쓰임을 보고 정한다.\n'+
+  '5. 송·명·위처럼 한 글자 나라 이름은 본문에서 나라를 가리킬 때만 넣고, 성씨로 쓰였으면 넣지 않는다.\n'+
+  '6. 불초아·쇼ᄌᆞ·쇼녀·쇼쳡·신 같은 자기 낮춤말 뒤에 한 글자 이름이 띄어 쓰지 않고 붙어 있을 수 있다(예: 불초아연은 = 불초아 연은). 이런 덩어리를 성어나 한 낱말로 보지 않는다.\n'+
+  '답은 JSON 하나만 낸다: {"지명":[["표기","漢字"]],"왕조·연호":[],"관직":[],"서명":[],"성어·고사":[],"제도·의례":[],"기타":[]}';
 function entParse(txt){ try { const m=txt.match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null; } catch(e){ return null; } }
 function entFinish(raw){   // 본문에 있는지, 한자 수·음이 맞는지, 사전과 다른지 본다
   const all=IN.pages.map(p=>p.text.normalize('NFC')).join('\n'), seen=new Map();
   for (const [cat,f0,hz0] of raw){ const f=(f0||'').normalize('NFC').replace(/\s+/g,''), hz=(hz0||'').replace(/\s+/g,'');
-    if (!f || seen.has(f) || !all.includes(f)) continue; const g=G(f); if (g.length<2 || !g.every(isH)) continue;
+    if (!f || seen.has(f) || !all.includes(f)) continue; const g=G(f); if (!g.every(isH) || (g.length<2 && !(['지명','왕조·연호'].includes(cat) && ENT_ONE.has(hz)))) continue;   // 한 글자는 나라·왕조 이름만
     const warn=[]; if ([...hz].length!==g.length) warn.push('한자 수가 안 맞음'); else if (!soundOK(g,hz)) warn.push('음이 안 맞음');
     if (A[f] && A[f]!==hz) warn.push('사전: '+A[f]);
     seen.set(f,{f,hz,cat,on:!warn.some(w=>!w.startsWith('사전')),warn}); }
@@ -718,7 +725,7 @@ function entApply(){ ENTM = ENT ? new Map(ENT.filter(e=>e.on && [...e.hz].length
   ENTSUB = new Set(); for (const f of (ENTM ? ENTM.keys() : [])){ const g=G(f); for (let a=0;a<g.length;a++) for (let b=a+2;b<=g.length;b++) if (b-a<g.length) ENTSUB.add(g.slice(a,b).join('')); }
   render(); renderEnt(); }
 function renderEnt(){ const box=$('entBox'); if (!ENT){ box.hidden=true; box.innerHTML=''; return; } box.hidden=false; box.innerHTML='';
-  const h=document.createElement('h4'); h.textContent=`LLM이 뽑은 이름·용어 ${ENT.length}개: 틀린 것은 체크를 풀거나 한자를 고치세요. 본문에는 처음 나온 곳에 달려요`; box.append(h);
+  const h=document.createElement('h4'); h.textContent=`LLM이 뽑은 지명·용어 ${ENT.length}개: 틀린 것은 체크를 풀거나 한자를 고치세요. 본문에는 처음 나온 곳에 달려요`; box.append(h);
   for (const cat of ENT_CATS){ const xs=ENT.filter(e=>e.cat===cat); if (!xs.length) continue;
     const row=document.createElement('div'); row.className='grp'; const b=document.createElement('b'); b.textContent=cat; row.append(b);
     for (const e of xs){ const l=document.createElement('label'); const c=document.createElement('input'); c.type='checkbox'; c.checked=e.on;
@@ -739,7 +746,7 @@ async function entRun(){
     ENT=entFinish(raw); LLMSP=null; entApply(); $('llmBack').hidden=false;
     $('stat').textContent += ` · LLM(${LLM_NAME[$('llmProv').value]})이 뽑은 이름·용어 ${ENT.length}개를 목록에서 확인하세요`;
   } catch(e){ $('stat').textContent='LLM으로 뽑지 못했어요: '+e.message; if (CHOICE==='llm' && !ENT){ CHOICE=null; $('chErr').hidden=false; $('chErr').textContent=LLM_NAME[$('llmProv').value]+'에서 답을 받지 못했어요: '+e.message+' 키를 확인하고 다시 눌러 주세요.'; $('chKeyRow').hidden=false; $('chLLM').hidden=true; } }
-  LLMRUN=false; $('llmRun').disabled=false; $('llmRun').textContent='LLM으로 인물·지명 다시 뽑기'; renderStrip();
+  LLMRUN=false; $('llmRun').disabled=false; $('llmRun').textContent='LLM으로 지명·용어 다시 뽑기'; renderStrip();
 }
 async function llmRun(){
   if (LLMRUN || !IN) return; if ((CMDS.some(c=>!c.std) || MAN.size) && $('llmRun').dataset.ask!=='1'){ $('llmRun').dataset.ask='1'; $('llmRun').textContent='한 번 더 누르면 고친 것을 지우고 다시 달아요'; return; }

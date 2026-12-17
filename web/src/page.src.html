@@ -1166,6 +1166,7 @@ function segFromBoxes(bs, g){
   bs=KP.cleanBoxes(bs, g.w, g.h);   // 겹친 상자 합치기, 로고·덧쓴 글자 같은 작은 상자 빼기. 오른쪽 행부터(두 단 면은 위 단부터)
   const tiers=bs.tiers||0;
   bs=KP.dropInner(bs);               // 협주 한 줄만 따로 잡은 상자(본문 행 상자 안에 든 것)는 뺀다. 협주는 행 안에서 따로 읽는다
+  if (state.runKind==='pilsa' && tiers<2){ const f=KP.fillGaps(bs, g); if (f!==bs){ bs=f; } }   // 행 찾기 모델이 놓친 행을 메운다
   if (!bs.length) return {t:0, bt:g.h, cols:[]};
   const cols=bs.map(b=>[Math.max(0,b[0]),Math.min(g.w-1,b[2])]), rows=bs.map(b=>[Math.max(0,b[1]),Math.min(g.h,b[3])]);
   return {t:Math.min(...rows.map(r=>r[0])), bt:Math.max(...rows.map(r=>r[1])), cols, rows, w0:0.85*median(bs.map(b=>b[2]-b[0])), ...(tiers>1?{tiers}:{})};

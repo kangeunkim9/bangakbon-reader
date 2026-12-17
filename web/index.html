@@ -1114,6 +1114,42 @@ KP.dropInner = function(bs){
     Math.max(0,Math.min(b[2],o[2])-Math.max(b[0],o[0]))*Math.max(0,Math.min(b[3],o[3])-Math.max(b[1],o[1]))>0.6*area(b)));
 };
 
+// fillGaps(): 필사본 행 찾기 모델이 놓친 행을 메운다(규장각 여와록 6쪽: 가운데 한 행과 맨 왼쪽 행을 놓침).
+// 찾은 행들의 폭(가운데값 W)과 행 사이(가운데값 pitch)를 재고, ① 이웃한 두 상자 사이가 행 하나 넘게 벌어진 곳,
+// ② 맨 바깥 상자의 바깥 행 하나 자리(양쪽 2개까지)에 먹이 본문 행처럼 세로로 이어져 있으면 상자를 더한다.
+// 먹 기준: 찾은 행들 안의 밝기 10%·90% 가운데. 행처럼 보는 조건: 먹 있는 줄의 비율과 먹 양이 찾은 행들의 절반 넘고 2배 넘지 않으며,
+// 먹이 몇 픽셀 폭(테두리선·괘선)에 몰려 있지 않을 것. 단이 여럿인 면(tiers)과 행이 셋보다 적은 면은 건드리지 않는다.
+const median = a => { const s=a.slice().sort((p,q)=>p-q), n=s.length; return n ? (n%2 ? s[(n-1)/2] : (s[n/2-1]+s[n/2])/2) : 0; };
+KP.fillGaps = function(bs, g){
+  if (!bs || bs.length<3 || bs.tiers>1) return bs;
+  const W=median(bs.map(b=>b[2]-b[0])), cs=bs.map(b=>(b[0]+b[2])/2);
+  let pitch=median(cs.slice(1).map((c,i)=>cs[i]-c).filter(d=>d>0)); if (!(pitch>0.8*W)) pitch=Math.max(pitch, 1.1*W);
+  const top=Math.round(median(bs.map(b=>b[1]))), bot=Math.round(median(bs.map(b=>b[3])));
+  if (bot-top<3*W) return bs;
+  const px=[]; for (const b of bs) for (let y=Math.max(0,b[1]); y<Math.min(g.h,b[3]); y+=7) for (let x=Math.max(0,b[0]); x<Math.min(g.w,b[2]); x+=3) px.push(g.d[y*g.w+x]);
+  const lo=pctl(px,10), hi=pctl(px,90); if (hi-lo<40) return bs;
+  const thr=(lo+hi)/2;
+  const stat=(x0,x1)=>{ x0=Math.max(0,Math.round(x0)); x1=Math.min(g.w,Math.round(x1)); const w=x1-x0; if (w<0.6*W) return null;
+    let rowsInk=0, n=0, tot=0; const colc=new Float64Array(w);
+    for (let y=Math.max(0,top); y<Math.min(g.h,bot); y+=2){ let c=0; for (let x=x0;x<x1;x++) if (g.d[y*g.w+x]<thr){ c++; colc[x-x0]++; } n++; tot+=c; if (c>0.08*w) rowsInk++; }
+    const sc=Array.from(colc).sort((p,q)=>q-p), k=Math.max(1,Math.round(0.15*w)); let topk=0; for (let i=0;i<k;i++) topk+=sc[i];
+    return {frac:rowsInk/Math.max(1,n), mean:tot/Math.max(1,n*w), conc: tot ? topk/tot : 1}; };
+  const ref=bs.map(b=>stat(b[0],b[2])).filter(Boolean); if (!ref.length) return bs;
+  const rf=median(ref.map(r=>r.frac)), rm=median(ref.map(r=>r.mean));
+  const cands=[];
+  for (let i=0;i+1<bs.length;i++){ const span=cs[i]-cs[i+1], k=Math.round(span/pitch)-1; for (let j=1;j<=k;j++) cands.push(cs[i]-j*span/(k+1)); }
+  for (let j=1;j<=2;j++){ cands.push(cs[cs.length-1]-j*pitch); cands.push(cs[0]+j*pitch); }
+  const out=bs.slice();
+  for (const c of cands){
+    const x0=c-W/2, x1=c+W/2; if (x0<0 || x1>g.w) continue;
+    if (out.some(b=>Math.min(b[2],x1)-Math.max(b[0],x0)>0.3*W)) continue;
+    const st=stat(x0,x1); if (!st) continue;
+    if (st.frac>=Math.max(0.3,0.5*rf) && st.mean>=0.5*rm && st.mean<=2*rm && st.conc<0.6) out.push([Math.round(x0), top, Math.round(x1), bot]);
+  }
+  if (out.length===bs.length) return bs;
+  const r=out.sort((p,q)=>q[0]-p[0]); r.added=out.length-bs.length; return r;
+};
+
 window.KP = KP;
 })();
 
@@ -1811,6 +1847,7 @@ function segFromBoxes(bs, g){
   bs=KP.cleanBoxes(bs, g.w, g.h);   // 겹친 상자 합치기, 로고·덧쓴 글자 같은 작은 상자 빼기. 오른쪽 행부터(두 단 면은 위 단부터)
   const tiers=bs.tiers||0;
   bs=KP.dropInner(bs);               // 협주 한 줄만 따로 잡은 상자(본문 행 상자 안에 든 것)는 뺀다. 협주는 행 안에서 따로 읽는다
+  if (state.runKind==='pilsa' && tiers<2){ const f=KP.fillGaps(bs, g); if (f!==bs){ bs=f; } }   // 행 찾기 모델이 놓친 행을 메운다
   if (!bs.length) return {t:0, bt:g.h, cols:[]};
   const cols=bs.map(b=>[Math.max(0,b[0]),Math.min(g.w-1,b[2])]), rows=bs.map(b=>[Math.max(0,b[1]),Math.min(g.h,b[3])]);
   return {t:Math.min(...rows.map(r=>r[0])), bt:Math.max(...rows.map(r=>r[1])), cols, rows, w0:0.85*median(bs.map(b=>b[2]-b[0])), ...(tiers>1?{tiers}:{})};

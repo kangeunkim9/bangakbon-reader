@@ -13,10 +13,11 @@ for k in range(2):
     t = time.time()
     try: print('깨우기' if k == 0 else '다시', requests.get(U + '/', timeout=240).text, round(time.time() - t, 1), '초')
     except Exception as e: print('실패', e, round(time.time() - t, 1), '초')
+TAG = requests.get(U + '/', timeout=240).json().get('model', 'p11')   # 서버에 올라간 모델 이름
 rng = np.random.default_rng(0); lines = []
 for W in [1088, 1120, 1056, 1152, 1024] * 3:   # 한 면에 열다섯 행쯤
     a = np.full((48, W), 255, np.uint8); a[10:38, :W - 40] = rng.integers(0, 255, (28, W - 40)); lines.append({'w': W, 'd': base64.b64encode(a.tobytes()).decode()})
 for k in range(3):
-    t = time.time(); j = requests.post(U + '/run', json={'model': 'p7', 'lines': lines}, timeout=240).json()
+    t = time.time(); j = requests.post(U + '/run', json={'model': TAG, 'lines': lines}, timeout=240).json()
     print(f'한 면(15행) {time.time() - t:.2f}초, 그중 서버 계산 {j.get("ms")}ms, 돌려받은 양 {len(str(j)) // 1024}KB')
 print('끝')

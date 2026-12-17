@@ -12,7 +12,7 @@
 # 모델을 바꾸면(새로 학습해 사이트 조각 web/model_vsvtr<판>_*.wasm을 바꾼 뒤) MODEL_TAG와 N_PARTS를 맞추고 다시 deploy 한다.
 import os, modal
 
-MODEL_TAG = 'p7'          # 사이트 판독 모델과 같아야 한다(page.src.html의 MSV)
+MODEL_TAG = 'p11'         # 사이트 판독 모델과 같아야 한다(page.src.html의 MSV)
 N_PARTS = 9
 LAYOUT_PARTS = 5          # 필사본 행 찾기 모델(NDLOCR-Lite DEIMv2, web/ndl_layout_*.wasm)
 REPO_RAW = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/web/'

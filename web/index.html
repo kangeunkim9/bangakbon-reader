@@ -1870,13 +1870,14 @@ function renderCurrent(partial){
   }
   body.dataset.no=plab(P); $('spBody').innerHTML=''; $('spPanel').hidden=true;
   if (P.status==='empty'){
-    const can = !state.imp && state.file;   // 한 면씩 읽을 때는 다음 면을 늘 뒤에서 미리 읽어서, 읽는 중에도 단추를 보여 주고 다 읽은 뒤에 읽는다
+    const can = !!state.file;   // 저장해 둔 작업을 이어서 열었을 때(state.imp)도 다시 읽을 수 있게 한다(그 면만 잠깐 새로 읽음)   // 한 면씩 읽을 때는 다음 면을 늘 뒤에서 미리 읽어서, 읽는 중에도 단추를 보여 주고 다 읽은 뒤에 읽는다
     body.innerHTML = P.skipped
       ? `<div class="notice">${P.skipped==='빈 면'?'먹이 거의 없는 빈 면':'본문 행이 보이지 않는 표지·빈 면'}이라 읽지 않고 넘어갔습니다.${can?' 본문이 있는 면이면 <button type="button" id="forceRead">그래도 읽기</button>':''}</div>`
       : `<div class="notice">본문 행을 찾지 못했습니다. 표지, 빈 면, 훼손된 면일 수 있습니다.${can?' 본문이 있는 면이면 <button type="button" id="forceRead">다시 읽기</button>'+(serverOn()&&state.where!=='local'?' (안 되면 위의 판독 위치를 “내 컴퓨터”로 바꿔 다시 읽어 보세요)':''):''}</div>`;
     const fb=$('forceRead'); if (fb) fb.onclick=async()=>{ (state.force=state.force||{})[P.no]=true; gc('빈면그래도읽기'); fb.disabled=true;
       if (state.running){ setMsg('지금 읽고 있는 면을 마치면 이 면을 읽을게요…'); while (state.running) await new Promise(r=>setTimeout(r,300)); }
-      run(P.no); };
+      const imp=state.imp; state.imp=null;   // 저장해 둔 결과 대신 지금 모델로 이 면을 새로 읽는다
+      try { await run(P.no); } finally { if (imp) state.imp=imp; } };
     return; }
   if (P.status==='nomatch' && !P.reveal && !partial){
     body.innerHTML='<div class="notice">표지나 빈 면처럼 보여서 판독문을 숨겼습니다. 본문이 있는 면이라면 행 나누기가 어긋났을 수 있습니다. <button type="button" id="revealLines">그래도 행 보기</button></div>';

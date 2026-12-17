@@ -1157,7 +1157,7 @@ window.addEventListener('load', ()=>setTimeout(()=>{ warmAssets(); aclean(); }, 
 // ---------- 엔진 내려받기 ----------
 // 한 번 받은 엔진·모델 파일은 브라우저의 사이트 전용 저장 공간(Cache Storage)에 오래 둔다.
 // 파일 이름 뒤에 내용으로 만든 표(ASSETV, build.py가 넣음)를 붙여 두어, 파일이 바뀌면 그것만 새로 받는다.
-const ASSETV={"charset_v10.json": "147cef70", "lm7.gz.wasm": "6c4861b7", "lm7p.gz.wasm": "3af27f4a", "model_vsvtrp7_0.wasm": "a1638eb9", "model_vsvtrp7_1.wasm": "96ed9783", "model_vsvtrp7_2.wasm": "b67708dd", "model_vsvtrp7_3.wasm": "85f9caed", "model_vsvtrp7_4.wasm": "dbdc7af4", "model_vsvtrp7_5.wasm": "5cd88967", "model_vsvtrp7_6.wasm": "d3c439c7", "model_vsvtrp7_7.wasm": "c1fd139f", "model_vsvtrp7_8.wasm": "282f07ae", "ndl_layout_0.wasm": "ce8b8930", "ndl_layout_1.wasm": "2e73bb1c", "ndl_layout_2.wasm": "cc71dc13", "ndl_layout_3.wasm": "628417d8", "ndl_layout_4.wasm": "76c8cd59", "spacer.wasm": "08bf552c", "spacer_vocab.json": "4c1ead4b"};
+const ASSETV={"charset_v10.json": "147cef70", "lm7.gz.wasm": "6c4861b7", "lm7p.gz.wasm": "3af27f4a", "model_vsvtrp11_0.wasm": "056d82f7", "model_vsvtrp11_1.wasm": "fa1e1524", "model_vsvtrp11_2.wasm": "2ab19d07", "model_vsvtrp11_3.wasm": "9ceaa8a2", "model_vsvtrp11_4.wasm": "095707ea", "model_vsvtrp11_5.wasm": "baa9a3a4", "model_vsvtrp11_6.wasm": "07a56bd6", "model_vsvtrp11_7.wasm": "3346df56", "model_vsvtrp11_8.wasm": "1e817a3e", "ndl_layout_0.wasm": "ce8b8930", "ndl_layout_1.wasm": "2e73bb1c", "ndl_layout_2.wasm": "cc71dc13", "ndl_layout_3.wasm": "628417d8", "ndl_layout_4.wasm": "76c8cd59", "spacer.wasm": "08bf552c", "spacer_vocab.json": "4c1ead4b"};
 const ACACHE='bangakbon-assets-v1', AFLY={};
 const akey=u=>ASSETV[u] ? `${u}?v=${ASSETV[u]}` : u;
 async function aopen(){ try { return ('caches' in self) ? await caches.open(ACACHE) : null; } catch(e){ return null; } }
@@ -2575,12 +2575,14 @@ const SP_HUM_NOT=new Set(['ᄒᆞ','하','등','들','ᄯᅳᆯ','도','이','�
 const SP_DEP='즉 바 줄 쥴 듯 ᄃᆞᆺ ᄯᅳᆺ 것 거시 거슬 거ᄉᆞᆯ 거ᄉᆡ 거셰 ᄯᆞᄅᆞᆷ ᄲᅮᆫ 뿐 슈 톄 쳬'.split(' ').map(x=>toksOf(x.normalize('NFC')));
 const SP_DEP_TAIL=new Set(['', ...'이 을 ᄋᆞᆯ 를 ᄅᆞᆯ 의 은 ᄂᆞᆫ 도 ᄒᆞ ᄒᆞ니 ᄒᆞ고 ᄒᆞ여 ᄒᆞ더라 ᄒᆞᆫ 니 라 이라 이니 업 업ᄉᆞ 업ᄂᆞ 업고 업더라 업다 잇 잇ᄂᆞ 잇고 시 ᄉᆞᆯ ᄉᆞᆫ ᄉᆞᆯ ᄉᆡ 시라 시니'.split(' ')].map(x=>x.normalize('NFC')));
 const SP_DEP_ONE=new Set('ᄒᆞᆫ ᄒᆞᆯ 한 할 갈 간 올 온 볼 본 될 된 알 안 줄 준 쥴 쥰 살 산 날 난 들 든 일 인 홀 혼 술 쓸 쓴 업슨 잇ᄂᆞᆫ 잇슨 업ᄂᆞᆫ 잇ᄉᆞᆯ 업ᄉᆞᆯ 그런 이런 뎌런 엇진'.split(' ').map(x=>x.normalize('NFC')));
-const SP_DEP_NOT=new Set('그런 이런 뎌런 져런'.split(' ').map(x=>x.normalize('NFC')));
+const SP_DEP_NOT=new Set('그런 이런 뎌런 져런 블연 불연'.split(' ').map(x=>x.normalize('NFC')));
+const SP_DEP_EXC=new Set('일즉 일쯕 일직 일즙 져근듯 져근덧 져근ᄃᆞᆺ'.split(' ').map(x=>x.normalize('NFC')));   // 한 낱말(일찍, 잠깐)이라 나누지 않음
 function spDep(all, f){
   const P=[]; all.forEach((g,i)=>{ if (g!=='〔' && g!=='〕' && !isWS(g)) P.push(i); });
   let s=0;
   for (let j=0;j<P.length;j++){ if (j<P.length-1 && !f[P[j]]) continue;
     const w=P.slice(s,j+1), G=w.map(i=>all[i].normalize('NFC')); s=j+1;
+    if ([...SP_DEP_EXC].some(x=>G.join('').startsWith(x))) continue;
     for (let k=1;k<G.length;k++){
       if (!/[\u11ab\u11af]$/.test(G[k-1].normalize('NFD'))) continue;
       const pre=G.slice(0,k).join('');
@@ -2588,6 +2590,9 @@ function spDep(all, f){
       const d=SP_DEP.find(d=>d.every((x,i)=>G[k+i]===x) && SP_DEP_TAIL.has(G.slice(k+d.length).join('')));
       if (!d) continue;
       if (d.join('')==='즉' && SP_DEP_NOT.has(pre)) continue;
+      const fin=G[k-1].normalize('NFD').slice(-1);
+      if (d.join('')==='즉' && fin!=='\u11ab') continue;   // 즉은 ㄴ 뒤(ᄒᆞᆫ 즉, 드른 즉)만
+      if (d.join('')==='슈' && fin!=='\u11af') continue;   // 슈는 ㄹ 뒤(ᄒᆞᆯ 슈)만. 산슈·인슈 같은 이름씨는 그대로
       f[w[k-1]]=1; break;
     }
   }

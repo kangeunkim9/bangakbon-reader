@@ -76,14 +76,19 @@ HA_NOT = re.compile(n('ᄒᆞᆫ(갓|가지|ᄀᆞ지|번|날|ᄯᆡ|ᄯᅢ|편|
 # 관형형(받침 ㄴ·ㄹ로 끝나는 말) 바로 뒤에 붙은 의존 명사만 나눈다. 한 글자 앞말은 흔한 관형형만(ᄒᆞᆯ 줄, 갈 듯). 리·양·수·거는 이름씨와 헷갈려 뺀다
 DEP_SP = S('즉 바 줄 쥴 듯 ᄃᆞᆺ ᄯᅳᆺ 것 거시 거슬 거ᄉᆞᆯ 거ᄉᆡ 거셰 ᄯᆞᄅᆞᆷ ᄲᅮᆫ 뿐 슈 톄 쳬')   # 거시·거슬은 '것이·것을'을 이어 적은 꼴
 DEP_ONE = set(S('ᄒᆞᆫ ᄒᆞᆯ 한 할 갈 간 올 온 볼 본 될 된 알 안 줄 준 쥴 쥰 살 산 날 난 들 든 일 인 홀 혼 술 쓸 쓴 업슨 잇ᄂᆞᆫ 잇슨 업ᄂᆞᆫ 잇ᄉᆞᆯ 업ᄉᆞᆯ 그런 이런 뎌런 엇진'))
+DEP_EXC = S('일즉 일쯕 일직 일즙 져근듯 져근덧 져근ᄃᆞᆺ')   # 한 낱말(일찍, 잠깐)이라 나누지 않음
 def split_dep(w):
+    if any(w.startswith(x) for x in DEP_EXC): return None
     g = syl(w)
     for k in range(1, len(g)):
         pre, rest = ''.join(g[:k]), ''.join(g[k:])
         if not FIN_NL.search(unicodedata.normalize('NFD', g[k - 1])): continue
         if k == 1 and pre not in DEP_ONE: continue
         d = next((d for d in DEP_SP if rest.startswith(d) and rest[len(d):] in DEP_TAIL), None)
-        if d and not (d == n('즉') and pre in (n('그런'), n('이런'), n('뎌런'), n('져런'))): return pre, rest   # 그런즉은 굳은 말
+        fin = unicodedata.normalize('NFD', g[k - 1])[-1]
+        if d == n('즉') and fin != '\u11ab': continue   # 즉은 ㄴ 뒤(ᄒᆞᆫ 즉, 드른 즉)만
+        if d == n('슈') and fin != '\u11af': continue   # 슈는 ㄹ 뒤(ᄒᆞᆯ 슈)만. 산슈·인슈 같은 이름씨는 그대로
+        if d and not (d == n('즉') and pre in (n('그런'), n('이런'), n('뎌런'), n('져런'), n('블연'), n('불연'))): return pre, rest   # 그런즉·불연즉은 굳은 말
     return None
 def norm_line(l, N, cnt, ex):
     ws = []; keep = set()      # keep: 일부러 나눈 낱말 자리(다시 붙이지 않음)

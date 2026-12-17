@@ -1930,12 +1930,14 @@ const SP_HUM_NOT=new Set(['ᄒᆞ','하','등','들','ᄯᅳᆯ','도','이','�
 const SP_DEP='즉 바 줄 쥴 듯 ᄃᆞᆺ ᄯᅳᆺ 것 거시 거슬 거ᄉᆞᆯ 거ᄉᆡ 거셰 ᄯᆞᄅᆞᆷ ᄲᅮᆫ 뿐 슈 톄 쳬'.split(' ').map(x=>toksOf(x.normalize('NFC')));
 const SP_DEP_TAIL=new Set(['', ...'이 을 ᄋᆞᆯ 를 ᄅᆞᆯ 의 은 ᄂᆞᆫ 도 ᄒᆞ ᄒᆞ니 ᄒᆞ고 ᄒᆞ여 ᄒᆞ더라 ᄒᆞᆫ 니 라 이라 이니 업 업ᄉᆞ 업ᄂᆞ 업고 업더라 업다 잇 잇ᄂᆞ 잇고 시 ᄉᆞᆯ ᄉᆞᆫ ᄉᆞᆯ ᄉᆡ 시라 시니'.split(' ')].map(x=>x.normalize('NFC')));
 const SP_DEP_ONE=new Set('ᄒᆞᆫ ᄒᆞᆯ 한 할 갈 간 올 온 볼 본 될 된 알 안 줄 준 쥴 쥰 살 산 날 난 들 든 일 인 홀 혼 술 쓸 쓴 업슨 잇ᄂᆞᆫ 잇슨 업ᄂᆞᆫ 잇ᄉᆞᆯ 업ᄉᆞᆯ 그런 이런 뎌런 엇진'.split(' ').map(x=>x.normalize('NFC')));
-const SP_DEP_NOT=new Set('그런 이런 뎌런 져런'.split(' ').map(x=>x.normalize('NFC')));
+const SP_DEP_NOT=new Set('그런 이런 뎌런 져런 블연 불연'.split(' ').map(x=>x.normalize('NFC')));
+const SP_DEP_EXC=new Set('일즉 일쯕 일직 일즙 져근듯 져근덧 져근ᄃᆞᆺ'.split(' ').map(x=>x.normalize('NFC')));   // 한 낱말(일찍, 잠깐)이라 나누지 않음
 function spDep(all, f){
   const P=[]; all.forEach((g,i)=>{ if (g!=='〔' && g!=='〕' && !isWS(g)) P.push(i); });
   let s=0;
   for (let j=0;j<P.length;j++){ if (j<P.length-1 && !f[P[j]]) continue;
     const w=P.slice(s,j+1), G=w.map(i=>all[i].normalize('NFC')); s=j+1;
+    if ([...SP_DEP_EXC].some(x=>G.join('').startsWith(x))) continue;
     for (let k=1;k<G.length;k++){
       if (!/[\u11ab\u11af]$/.test(G[k-1].normalize('NFD'))) continue;
       const pre=G.slice(0,k).join('');
@@ -1943,6 +1945,9 @@ function spDep(all, f){
       const d=SP_DEP.find(d=>d.every((x,i)=>G[k+i]===x) && SP_DEP_TAIL.has(G.slice(k+d.length).join('')));
       if (!d) continue;
       if (d.join('')==='즉' && SP_DEP_NOT.has(pre)) continue;
+      const fin=G[k-1].normalize('NFD').slice(-1);
+      if (d.join('')==='즉' && fin!=='\u11ab') continue;   // 즉은 ㄴ 뒤(ᄒᆞᆫ 즉, 드른 즉)만
+      if (d.join('')==='슈' && fin!=='\u11af') continue;   // 슈는 ㄹ 뒤(ᄒᆞᆯ 슈)만. 산슈·인슈 같은 이름씨는 그대로
       f[w[k-1]]=1; break;
     }
   }

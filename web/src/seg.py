@@ -258,6 +258,49 @@ def note_strip(g, boxA, span, boxB, w0):
         r1=c
     if r1-r0<0.4*w0 or r1-r0>0.8*(yb-ya): return None
     return (bx0+g0, y0a+r0, bx0+g1, y0a+r1)
+def fill_gaps(bs, g):
+    """필사본 행 찾기 모델이 놓친 행을 메운다(engine.js의 KP.fillGaps와 같다). g: 면 흑백 배열(numpy uint8, 높이×폭).
+    찾은 행의 폭 가운데값 W·행 사이 pitch를 재고, 이웃 상자 사이가 행 하나 넘게 벌어진 곳과 맨 바깥 상자 바깥 행 자리(양쪽 2개까지)에
+    먹이 본문 행처럼 세로로 이어져 있으면 상자를 더한다. 단이 여럿인 면은 건드리지 않는다."""
+    if len(bs)<3: return bs
+    H,Wg=g.shape
+    rl=sorted(bs,key=lambda b:-b[0])
+    if order_tiers(bs)!=rl and len(bs)>=6: return bs
+    bs=rl; W=float(np.median([b[2]-b[0] for b in bs])); cs=[(b[0]+b[2])/2 for b in bs]
+    ds=[cs[i]-cs[i+1] for i in range(len(cs)-1) if cs[i]-cs[i+1]>0]
+    pitch=float(np.median(ds)) if ds else 0.0
+    if not pitch>0.8*W: pitch=max(pitch,1.1*W)
+    top=int(round(np.median([b[1] for b in bs]))); bot=int(round(np.median([b[3] for b in bs])))
+    if bot-top<3*W: return bs
+    px=np.concatenate([g[max(0,b[1]):min(H,b[3]):7, max(0,b[0]):min(Wg,b[2]):3].ravel() for b in bs])
+    if not px.size: return bs
+    lo,hi=np.percentile(px,10),np.percentile(px,90)
+    if hi-lo<40: return bs
+    thr=(lo+hi)/2
+    def stat(x0,x1):
+        x0=max(0,int(round(x0))); x1=min(Wg,int(round(x1))); w=x1-x0
+        if w<0.6*W: return None
+        a=g[max(0,top):min(H,bot):2, x0:x1]<thr
+        if not a.size: return None
+        c=a.sum(1); tot=c.sum(); colc=np.sort(a.sum(0))[::-1]; k=max(1,int(round(0.15*w)))
+        return dict(frac=float((c>0.08*w).mean()), mean=float(tot/max(1,a.size)), conc=float(colc[:k].sum()/tot) if tot else 1.0)
+    ref=[r for r in (stat(b[0],b[2]) for b in bs) if r]
+    if not ref: return bs
+    rf=float(np.median([r['frac'] for r in ref])); rm=float(np.median([r['mean'] for r in ref]))
+    cands=[]
+    for i in range(len(bs)-1):
+        span=cs[i]-cs[i+1]; k=int(round(span/pitch))-1
+        for j in range(1,k+1): cands.append(cs[i]-j*span/(k+1))
+    for j in (1,2): cands+=[cs[-1]-j*pitch, cs[0]+j*pitch]
+    out=list(bs)
+    for c in cands:
+        x0,x1=c-W/2,c+W/2
+        if x0<0 or x1>Wg: continue
+        if any(min(b[2],x1)-max(b[0],x0)>0.3*W for b in out): continue
+        st=stat(x0,x1)
+        if st and st['frac']>=max(0.3,0.5*rf) and 0.5*rm<=st['mean']<=2*rm and st['conc']<0.6:
+            out.append([int(round(x0)),top,int(round(x1)),bot])
+    return sorted(out,key=lambda b:-b[0]) if len(out)>len(bs) else bs
 def drop_inner(bs):
     """다른 상자 안에 대부분(60% 넘게) 들어가는 좁은 상자(협주 한 줄을 따로 잡은 것)는 뺀다."""
     area=lambda b:max(1,(b[2]-b[0])*(b[3]-b[1]))

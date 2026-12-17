@@ -166,6 +166,7 @@ class Crops(list):
     """행 그림 목록. 행 찾기 모델로 잘랐으면 .boxes(면 안 상자)와 .w0(행 폭 기준)이 붙는다"""
     boxes = None; w0 = None
 
+FILL_GAPS = globals().get('FILL_GAPS', True)
 def pilsa_faces(g):
     """필사본 펼친 사진 → [(면 그림(너비 맞춤), 쪽 이름, 행 그림들)] (판독기와 같은 방식).
     행 찾기 모델이 면에서 6행 넘게 찾으면 그 상자로 자르고, 아니면 규칙(segment)으로 나눈다."""
@@ -176,8 +177,9 @@ def pilsa_faces(g):
         x0 = sp[0] if sp else 0; im = norm_width(im0); sc = im.size[0] / im0.size[0]
         mb = [[round((b[0] - x0) * sc), round(b[1] * sc), round((b[2] - x0) * sc), round(b[3] * sc)] for b in lb
               if sp is None or sp[0] <= (b[0] + b[2]) / 2 < sp[1]]
-        bs = drop_inner(clean_boxes(mb, im.size[0], im.size[1])) if len(mb) >= 6 else []
-        if len(bs) >= 6:   # 행 상자와 행 폭 기준(w0, 판독기 segFromBoxes와 같음)도 함께 넘긴다(협주 찾기에 씀)
+        bs = drop_inner(clean_boxes(mb, im.size[0], im.size[1])) if len(mb) >= 1 else []   # 필사본은 행이 몇 개뿐인 면도 찾은 행을 쓴다(판독기와 같음)
+        if FILL_GAPS: bs = fill_gaps(bs, np.asarray(im.convert('L')))   # 행 찾기 모델이 놓친 행 메우기(판독기 KP.fillGaps)
+        if len(bs) >= 1:   # 행 상자와 행 폭 기준(w0, 판독기 segFromBoxes와 같음)도 함께 넘긴다(협주 찾기에 씀)
             crops = Crops(box_crop(im, b) for b in bs); crops.boxes = bs; crops.w0 = 0.85 * float(np.median([b[2] - b[0] for b in bs]))
         else:
             try: t, bt, cols = segment(im)[:3]; crops = [im.crop((max(0, a - 3), t, c + 3, bt)) for a, c in cols]

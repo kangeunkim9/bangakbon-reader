@@ -90,8 +90,9 @@ import collections, glob
 C = collections.Counter(cls.get(it['id'], '분류 못 함') for it in items)
 print('범주별:', dict(C.most_common()))
 print(f'새 목록 {len(keep)}개 (뺀 것 {len(items) - len(keep)}개), 예전 목록은 {os.path.basename(bak)}')
-for f in sorted(glob.glob(REC + '/한자병기_검토_결과*.json')):
+import unicodedata   # 드라이브 파일 이름이 NFD로 보일 때가 있어 glob 대신 이름을 NFC로 맞춰 찾는다
+for f in sorted(REC + '/' + x for x in os.listdir(REC) if unicodedata.normalize('NFC', x).startswith('한자병기_검토_결과')):
     d = json.load(open(f, encoding='utf-8'))
     gone = sum(1 for k in d if cls.get(k) in DROP)
     clash = sum(1 for k, v in d.items() if v.get('c') == '단다' and cls.get(k) in ('호칭', '익숙한 관직', '쉬운 한자어'))
-    print(f'  {os.path.basename(f)}: 판정 {len(d)}개, 목록에서 빠진 표기 판정 {gone}개, 새 기준으로는 안 달 범주인데 단다로 고른 것 {clash}개')
+    print(f'  {unicodedata.normalize("NFC", os.path.basename(f))}: 판정 {len(d)}개, 목록에서 빠진 표기 판정 {gone}개, 새 기준으로는 안 달 범주인데 단다로 고른 것 {clash}개')

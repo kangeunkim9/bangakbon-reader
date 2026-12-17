@@ -1781,13 +1781,13 @@ function photoBox(g){
   return [x0, y0, x1+1, y1+1];
 }
 async function layoutBoxes(g, inner){
-  const res0=await layoutBoxes0(g);
-  if (inner || res0.length>=3) return res0;
-  // 행을 거의 못 찾았으면 사진 테두리 안만 잘라 다시 찾는다(여백 때문에 글자가 너무 작게 줄어 행 찾기 모델이 놓친다)
+  const res0=await layoutBoxes0(g), nv=bs=>bs.filter(b=>b[3]-b[1]>=b[2]-b[0]).length;   // 세로로 선 상자(본문 행)만 센다. 머리글·저작권 줄 같은 가로 상자는 빼고
+  if (inner || nv(res0)>=6) return res0;
+  // 본문 행을 6개보다 적게 찾았으면 사진 테두리 안만 잘라 다시 찾는다(여백 때문에 글자가 너무 작게 줄어 행 찾기 모델이 놓친다)
   const pb=photoBox(g); if (!pb) return res0;
   const [x0,y0,x1,y1]=pb, c=cropX(g,x0,x1), h=y1-y0, d=new Uint8Array(c.w*h); d.set(c.d.subarray(y0*c.w, y1*c.w));
   const r=await layoutBoxes({w:c.w, h, d}, true);
-  return r.length>res0.length ? r.map(b=>[b[0]+x0, b[1]+y0, b[2]+x0, b[3]+y0]) : res0;
+  return nv(r)>nv(res0) ? r.map(b=>[b[0]+x0, b[1]+y0, b[2]+x0, b[3]+y0]) : res0;
 }
 async function layoutBoxes0(g){
   const srv = useServer() && state.eng && state.eng.dev==='server' && !state.eng.broken && !state.layoutLocal;

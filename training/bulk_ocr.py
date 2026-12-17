@@ -133,13 +133,13 @@ def photo_box(img):
     return 2 * x0, 2 * y0, 2 * x1 + 2, 2 * y1 + 2
 
 def layout_boxes(img, inner=False):
-    """행을 거의 못 찾으면(3개 미만) 사진 테두리 안만 잘라 다시 찾는다(page.src.html layoutBoxes와 같음)"""
-    r0 = layout_boxes0(img)
-    if inner or len(r0) >= 3: return r0
+    """본문 행(세로 상자)을 6개보다 적게 찾으면 사진 테두리 안만 잘라 다시 찾는다(page.src.html layoutBoxes와 같음)"""
+    r0 = layout_boxes0(img); nv = lambda bs: sum(1 for b in bs if b[3] - b[1] >= b[2] - b[0])   # 세로 상자(본문 행)만 센다
+    if inner or nv(r0) >= 6: return r0
     pb = photo_box(img)
     if not pb: return r0
     x0, y0, x1, y1 = pb; r = layout_boxes(img.crop(pb), True)
-    return [[b[0] + x0, b[1] + y0, b[2] + x0, b[3] + y0] for b in r] if len(r) > len(r0) else r0
+    return [[b[0] + x0, b[1] + y0, b[2] + x0, b[3] + y0] for b in r] if nv(r) > nv(r0) else r0
 
 def layout_boxes0(img):
     """펼친 사진 전체 → 본문 행 상자 [x0,y0,x1,y1]. 800x800 검은 바탕 왼쪽 위에 줄여 붙이고, 점수 0.3 넘는 2번(본문 행) 꼬리표만."""

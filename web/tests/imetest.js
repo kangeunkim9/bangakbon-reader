@@ -7,7 +7,7 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
   // 판독문이 접혀 있으면(처음엔 접어 둠) 펴야 행 칸에 칠 수 있다
   await p.evaluate(()=>{ if (document.getElementById('bench').classList.contains('fold')) document.getElementById('foldBtn').click(); });
   const tx=p.locator('.lines li .tx').first();
-  const cases=[['gkk','ᄒᆞ'],['gkkk','ᄒᆢ'],['gkkl','ᄒᆡ'],['rksk','가나'],['gksk','하나'],['gks dl','한 이'],['tek','ᄯᅡ'],['qdk','ᄫᅡ'],['+Ak','ᅀᅡ'],['dk+D','아ᇰ'],['fkf+G','라ᇙ'],['gks\b','하'],['gkkt','ᄒᆞᆺ'],['dhk','와'],['tkfkd','사랑'],['qtrk','ᄢᅡ'],['tbl','ᄉᆔ'],['dbl','ᄋᆔ'],['tblf','ᄉᆔᆯ'],['gk`','하□']];
+  const cases=[['gkk','ᄒᆞ'],['gkkk','ᄒᆢ'],['gkkl','ᄒᆡ'],['rksk','가나'],['gksk','하나'],['gks dl','한 이'],['tek','ᄯᅡ'],['qdk','ᄫᅡ'],['+Ak','ᅀᅡ'],['dk+D','아ᇰ'],['fkf+G','라ᇙ'],['gks\b','하'],['gkkt','ᄒᆞᆺ'],['dhk','와'],['tkfkd','사랑'],['qtrk','ᄢᅡ'],['tbl','ᄉᆔ'],['dbl','ᄋᆔ'],['tblf','ᄉᆔᆯ'],['tyl','ᄉᆈ'],['tylf','ᄉᆈᆯ'],['rbj','ᄀᆏ'],['dhhl','ᄋힱ'],['dlk','ᄋᆘ'],['gk`','하□']];
   let ok=0;
   for (const [seq,exp] of cases){
     await p.evaluate(()=>{ state.pages[0].lines[0].text=''; }); await tx.click();

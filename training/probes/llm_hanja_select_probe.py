@@ -107,7 +107,7 @@ def call_gemini(msgs):
                             'generationConfig': {'temperature': 0, 'maxOutputTokens': 4000}})
     r.raise_for_status(); return ''.join(p.get('text', '') for p in r.json()['candidates'][0]['content']['parts'])
 KEYS = {}
-for nm, secs in (('deepseek', ['DEEPSEEK_KEY']), ('claude', ['ANTHROPIC_KEY', 'CLAUDE_KEY']), ('gemini', ['GEMINI_KEY'])):
+for nm, secs in (('deepseek', ['DEEPSEEK_KEY']), ('claude', ['ANTHROPIC_KEY', 'CLAUDE_KEY', 'CLAUDE_API_KEY', 'ANTHROPIC_API_KEY']), ('gemini', ['GEMINI_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY'])):
     for sec in secs:
         try:
             v = userdata.get(sec)

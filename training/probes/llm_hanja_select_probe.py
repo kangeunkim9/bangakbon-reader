@@ -2,7 +2,7 @@
 # 2026-12-18 병기 기준 + 저장소 주인이 직접 단 정답(유이양문록 권11, 검증 작품)으로 잰다. 사전 방식(병기 창) 점수와 견주려는 것.
 # 쓰는 법(셀):
 #   LS_N=0; exec(requests.get(RAW + 'training/probes/llm_hanja_select_probe.py').text)   # 0이면 전부, 숫자면 그만큼 조각만(빨리 보기)
-# 키: Colab 보안 비밀 DEEPSEEK_KEY, ANTHROPIC_KEY, GEMINI_KEY 가운데 있는 것만 잰다. 코드·저장소에 키를 넣지 않는다.
+# 키: Colab 보안 비밀 DEEPSEEK_KEY, ANTHROPIC_KEY(또는 CLAUDE_KEY), GEMINI_KEY 가운데 있는 것만 잰다. 코드·저장소에 키를 넣지 않는다.
 #   모델 이름 바꾸기: LS_DEEPSEEK(기본 deepseek-chat), LS_CLAUDE(기본 claude-sonnet-5-5), LS_GEMINI(기본 gemini-3.6-flash)
 # 정답: 드라이브 5_한자_병기/유이양문록_권11_한자병기_정답/*_작업_<n>_한자병기_정답.txt (표기(漢字) 꼴). 저장소에 넣지 않는다.
 #   작업_1은 병기 예(LLM에게 보여 줌)로만 쓰고, 작업_2부터 시험으로 쓴다(예와 시험이 겹치지 않게).
@@ -107,11 +107,12 @@ def call_gemini(msgs):
                             'generationConfig': {'temperature': 0, 'maxOutputTokens': 4000}})
     r.raise_for_status(); return ''.join(p.get('text', '') for p in r.json()['candidates'][0]['content']['parts'])
 KEYS = {}
-for nm, sec in (('deepseek', 'DEEPSEEK_KEY'), ('claude', 'ANTHROPIC_KEY'), ('gemini', 'GEMINI_KEY')):
-    try:
-        v = userdata.get(sec)
-        if v: KEYS[nm] = v
-    except Exception: pass
+for nm, secs in (('deepseek', ['DEEPSEEK_KEY']), ('claude', ['ANTHROPIC_KEY', 'CLAUDE_KEY']), ('gemini', ['GEMINI_KEY'])):
+    for sec in secs:
+        try:
+            v = userdata.get(sec)
+            if v: KEYS[nm] = v; break
+        except Exception: pass
 MODELS = [(nm, fn) for nm, fn in (('deepseek', call_deepseek), ('claude', call_claude), ('gemini', call_gemini)) if nm in KEYS]
 print('잴 모델', [m for m, _ in MODELS], flush=True)
 if not MODELS: raise SystemExit('Colab 보안 비밀에 DEEPSEEK_KEY·ANTHROPIC_KEY·GEMINI_KEY 가운데 하나 이상을 넣고 이 노트북에 접근을 허용해 주세요.')

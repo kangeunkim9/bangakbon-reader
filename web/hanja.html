@@ -52,7 +52,8 @@ textarea{width:100%;min-height:160px;padding:10px;border:1px solid var(--line);b
 .s.auto{background:var(--autobg)} .s.auto sup,.s.pick sup{color:var(--auto);font-size:.8em;vertical-align:baseline}
 .s.cand{border-bottom:2px dotted var(--cand)} .s{position:relative} .s.cand sup{color:var(--cand);font-size:.7em;display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:100%;white-space:nowrap;background:var(--bg,#fff);padding:0 4px;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.18);z-index:5;line-height:1.4;pointer-events:none} .s.cand:hover sup,.s.cand:focus sup{display:block}   /* 후보 한자는 마우스를 올렸을 때만(본문에 한자가 너무 많아 보이지 않게). 누르면 고르기 */
 .s.pick{background:var(--candbg)}
-.s.cand.lpick{border-bottom-style:solid}   /* LLM이 사전 후보 가운데서 고른 자리 */
+.s.cand.lpick{border-bottom-style:solid}   /* LLM이 사전 후보 가운데서 고른 자리: 고른 한자를 본문에 흐리게 미리 보인다(누르면 확정·바꾸기) */
+.s.cand.lpick sup,.s.cand.lpick:hover sup,.s.cand.lpick:focus sup{display:inline;position:static;transform:none;box-shadow:none;background:none;padding:0;border-radius:0;font-size:.72em;color:var(--muted,#888);opacity:.8;vertical-align:baseline;white-space:nowrap}
 .s.off{background:none} .s.off sup{color:var(--off);text-decoration:line-through}
 #pop{position:absolute;z-index:9;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:8px;min-width:180px;max-width:min(380px,calc(100vw - 32px))}
 #pop .t{color:var(--muted);font-size:.78rem;margin-bottom:4px;font-family:var(--f-old)}
@@ -204,7 +205,7 @@ a{color:var(--accent)}
       </div>
     </details>
     <details id="termBox"><summary>표기 목록 (많이 나온 순, 여기서 고쳐도 같아요)</summary><div class="terms" id="terms"></div></details>
-    <div class="legend"><span><b style="background:var(--autobg)">초록</b> 미리 단 병기(눌러서 끄기·바꾸기)</span><span><b style="border-bottom:2px dotted var(--cand)">파란 점선</b> 후보(눌러서 고르기)</span><span><b style="border-bottom:2px solid var(--cand)">파란 밑줄</b> LLM이 고른 후보</span><span><b style="background:var(--candbg)">파란 바탕</b> 고른 병기</span></div>
+    <div class="legend"><span><b style="background:var(--autobg)">초록</b> 미리 단 병기(눌러서 끄기·바꾸기)</span><span><b style="border-bottom:2px dotted var(--cand)">파란 점선</b> 후보(눌러서 고르기)</span><span><b style="border-bottom:2px solid var(--cand)">파란 밑줄</b> LLM이 고른 후보(흐린 한자는 미리 보기, 눌러서 확정)</span><span><b style="background:var(--candbg)">파란 바탕</b> 고른 병기</span></div>
   </div>
   <div class="main">
   <div id="docs" style="display:grid;gap:12px"></div>
@@ -369,7 +370,7 @@ function render(){
 function paint(k){ const s=S[k], el=document.querySelector(`.s[data-k="${k}"]`); if (!el || s.kind==='dead') return; const sup=el.querySelector('sup');
   if (!s.on && (s.kind==='user' || (s.no && s.kind!=='auto'))){ el.className='s'; sup.textContent=''; return; }   // 지시로 새로 만든 자리이거나, 후보인데 사람이 '병기 안 함'을 고른 자리: 표시 없이 본문만
   el.className='s '+(s.on ? (s.kind==='auto'&&s.val===s.opts[0]?'auto':'pick') : (s.kind==='auto'?'auto off':'cand'+(s.llm?' lpick':'')));
-  sup.textContent = s.on ? `(${s.val})` : s.kind==='auto' ? `(${s.opts[0]})` : s.opts.slice(0,3).join('·')+(s.opts.length>3?' …':''); }
+  sup.textContent = s.on ? `(${s.val})` : s.kind==='auto' ? `(${s.opts[0]})` : s.llm ? `(${s.opts[0]})` : s.opts.slice(0,3).join('·')+(s.opts.length>3?' …':''); }
 // 면마다 병기한 글
 function pageTexts(){ return [...document.querySelectorAll('#docs .page')].map(box=>{ let t=''; for (const n of box.querySelector('.doc').childNodes){ if (n.nodeType===3) t+=n.textContent; else { const s=S[+n.dataset.k]; t+=s.form+(s.on?`(${s.val})`:''); } } return t; }); }
 function outText(){

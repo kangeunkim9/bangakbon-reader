@@ -144,6 +144,11 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .facs svg rect.on{fill:var(--accent-soft);stroke-width:3}
 .facs svg text{font:600 26px var(--f-mono);fill:var(--box);paint-order:stroke;stroke:var(--surface);stroke-width:6px;text-anchor:middle;pointer-events:none}
 .facs .none{padding:40px 16px;text-align:center;color:var(--muted)}
+/* 돋보기: 원문 사진의 한 자리를 크게(2~6배) */
+.facs.mag .stage{cursor:zoom-in;touch-action:none}
+#magBtn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.facs .lens{position:absolute;width:240px;height:240px;border:2px solid var(--accent);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.28);background-repeat:no-repeat;background-color:var(--surface);pointer-events:none;z-index:6}
+.facs .lens small{position:absolute;right:4px;bottom:3px;font:600 11px/1.4 var(--f-ui);color:var(--ink);background:var(--surface);padding:0 5px;border-radius:4px;opacity:.85}
 /* 판독문을 아래로 내려도 판본 사진이 화면에 남도록: 넓은 화면에서는 사진 쪽 판을 붙여 두고 화면 높이에 맞춘다 */
 @media (min-width:821px){
   .bench>.panel:first-child{position:sticky;top:12px}
@@ -382,7 +387,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 
   <section class="bench" id="bench">
     <div class="panel">
-      <div class="ph"><h2 id="facsTitle">판본</h2><span class="sp"></span><small id="boxHint">틀을 누르면 그 행으로 갑니다</small><button type="button" id="boxBtn" aria-pressed="true" title="행을 어떻게 나눴는지 보여 주는 상자를 켜고 끕니다">행 상자 숨기기</button></div>
+      <div class="ph"><h2 id="facsTitle">판본</h2><span class="sp"></span><small id="boxHint">틀을 누르면 그 행으로 가요</small><button type="button" id="boxBtn" aria-pressed="true" title="행을 어떻게 나눴는지 보여 주는 구분선을 켜고 끕니다">행 구분선 숨기기</button><button type="button" id="magBtn" aria-pressed="false" title="원문 사진 위에 마우스를 올리면(폰은 손가락으로 누른 채 움직이면) 그 자리를 크게 보여 줘요. 휠을 돌리면 배율이 바뀌어요">돋보기</button></div>
       <div class="facs" id="facs"></div>
       <div class="ctxPages" id="ctxPages" hidden aria-label="앞뒤 면"></div>
     </div>
@@ -1180,7 +1185,26 @@ const SAMPLE = {"name": "뉴효공션ᄒᆡᆼ녹 권3", "title": "뉴효공션�
 const $ = (id)=>document.getElementById(id);
 const state = { name:'', fileKey:'', file:null, pages:[], cur:0, running:false, stop:false, vert:false, eng:null, engs:{}, lmReady:null, kind:'bang', showBox:true };
 // 행 상자 켜고 끄기: 행을 어떻게 나눴는지 사진 위에 상자로 보여 준다. 끄면 사진만 깨끗이 본다
-$('boxBtn').addEventListener('click',()=>{ state.showBox=!state.showBox; const b=$('boxBtn'); b.setAttribute('aria-pressed', String(state.showBox)); b.textContent = state.showBox ? '행 상자 숨기기' : '행 상자 보기'; $('facs').dataset.k=''; renderCurrent(); });
+// 돋보기: 켜면 원문 사진 위의 마우스(폰은 손가락) 자리를 크게 보여 준다. 사진만 키우고 행 틀은 그리지 않는다
+let MAG=0, magLast=null;
+function magHide(){ const L=$('facs').querySelector('.lens'); if (L) L.hidden=true; }
+function magShow(e){ const facs=$('facs'), img=facs.querySelector('.stage img'); if (!MAG || !img){ magHide(); return; }
+  const r=img.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+  if (x<0 || y<0 || x>r.width || y>r.height){ magHide(); return; }
+  let L=facs.querySelector('.lens'); if (!L){ L=document.createElement('div'); L.className='lens'; L.setAttribute('aria-hidden','true'); L.append(document.createElement('small')); facs.append(L); }
+  const s=L.offsetWidth||240, fr=facs.getBoundingClientRect(), up=e.pointerType && e.pointerType!=='mouse' ? s*0.65 : 0;   // 손가락이 가리지 않게 폰에서는 위로 띄운다
+  L.style.backgroundImage=`url("${img.src}")`; L.style.backgroundSize=`${r.width*MAG}px ${r.height*MAG}px`;
+  L.style.backgroundPosition=`${s/2-x*MAG}px ${s/2-y*MAG}px`;
+  L.style.left=(e.clientX-fr.left-s/2)+'px'; L.style.top=(e.clientY-fr.top-s/2-up)+'px';
+  L.querySelector('small').textContent=MAG+'배'; L.hidden=false; magLast={clientX:e.clientX, clientY:e.clientY, pointerType:e.pointerType}; }
+$('facs').addEventListener('pointermove', magShow);
+$('facs').addEventListener('pointerdown', e=>{ if (MAG && e.pointerType!=='mouse') magShow(e); });
+$('facs').addEventListener('pointerleave', magHide);
+$('facs').addEventListener('pointerup', e=>{ if (e.pointerType!=='mouse') magHide(); });
+$('facs').addEventListener('wheel', e=>{ if (!MAG || !magLast) return; const L=$('facs').querySelector('.lens'); if (!L || L.hidden) return;
+  e.preventDefault(); MAG=Math.min(6, Math.max(1.5, MAG+(e.deltaY<0?0.5:-0.5))); magShow(magLast); }, {passive:false});
+$('magBtn').addEventListener('click',()=>{ MAG=MAG?0:2.5; const b=$('magBtn'); b.setAttribute('aria-pressed', String(!!MAG)); b.title=MAG?'돋보기를 꺼요':'원문 사진 위에 마우스를 올리면(폰은 손가락으로 누른 채 움직이면) 그 자리를 크게 보여 줘요. 휠을 돌리면 배율이 바뀌어요'; $('facs').classList.toggle('mag', !!MAG); if (!MAG) magHide(); gc(MAG?'돋보기켬':'돋보기끔'); });
+$('boxBtn').addEventListener('click',()=>{ state.showBox=!state.showBox; const b=$('boxBtn'); b.setAttribute('aria-pressed', String(state.showBox)); b.textContent = state.showBox ? '행 구분선 숨기기' : '행 구분선 보기'; $('facs').dataset.k=''; renderCurrent(); });
 const runLabel = ()=> (state.runKind==='pilsa' ? CFG.pilsa : CFG).modelLabel;
 const kindCfg = ()=> state.kind==='pilsa' ? CFG.pilsa : CFG;
 document.querySelectorAll('input[name=kind]').forEach(r=>r.addEventListener('change',()=>{ state.kind=r.value; setTimeout(warmAssets, 300); }));
@@ -1910,7 +1934,7 @@ function renderCurrent(partial){
   const label = state.name ? `${state.name} · ${plab(P)}` : plab(P);
   $('facsTitle').textContent='판본 · '+plab(P); $('textTitle').textContent='판독문 · '+plab(P);
   const hideBox = !state.showBox || (P.status==='nomatch' && !P.reveal);
-  $('boxHint').textContent = !state.showBox ? '행 상자를 숨겼습니다' : P.cols.length ? `행 ${P.cols.length}개로 나눴습니다. 틀을 누르면 그 행으로 갑니다` : '나눈 행이 없습니다';
+  $('boxHint').textContent = !state.showBox ? '행 구분선을 숨겼습니다' : P.cols.length ? `행 ${P.cols.length}개 · 틀을 누르면 그 행으로 가요` : '나눈 행이 없습니다';
   if (!facs.dataset.k || facs.dataset.k!==P.url+'|'+P.cols.length+'|'+hideBox){
     facs.dataset.k=P.url+'|'+P.cols.length+'|'+hideBox;
     // 필사본 행 찾기 모델이 준 상자는 행마다 위아래가 다르므로(P.rows) 그대로 그린다

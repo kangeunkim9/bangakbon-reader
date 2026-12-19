@@ -96,8 +96,9 @@ def call_deepseek(msgs):
 def call_claude(msgs):
     r = requests.post('https://api.anthropic.com/v1/messages', timeout=180,
                       headers={'x-api-key': KEYS['claude'], 'anthropic-version': '2023-06-01', 'content-type': 'application/json'},
-                      json={'model': globals().get('LS_CLAUDE', 'claude-sonnet-5-5'), 'system': SYS, 'messages': msgs, 'temperature': 0, 'max_tokens': 4000})
-    r.raise_for_status(); return ''.join(b.get('text', '') for b in r.json()['content'])
+                      json={'model': globals().get('LS_CLAUDE', 'claude-sonnet-5-5'), 'system': SYS, 'messages': msgs, 'max_tokens': 4000})
+    if r.status_code >= 400: raise RuntimeError(f'{r.status_code} {r.text[:300]}')
+    return ''.join(b.get('text', '') for b in r.json()['content'])
 def call_gemini(msgs):
     m = globals().get('LS_GEMINI', 'gemini-3.6-flash')
     r = requests.post(f'https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent', timeout=180,
@@ -105,7 +106,8 @@ def call_gemini(msgs):
                       json={'systemInstruction': {'parts': [{'text': SYS}]},
                             'contents': [{'role': 'model' if x['role'] == 'assistant' else 'user', 'parts': [{'text': x['content']}]} for x in msgs],
                             'generationConfig': {'temperature': 0, 'maxOutputTokens': 4000}})
-    r.raise_for_status(); return ''.join(p.get('text', '') for p in r.json()['candidates'][0]['content']['parts'])
+    if r.status_code >= 400: raise RuntimeError(f'{r.status_code} {r.text[:300]}')
+    return ''.join(p.get('text', '') for p in r.json()['candidates'][0]['content']['parts'])
 KEYS = {}
 for nm, secs in (('deepseek', ['DEEPSEEK_KEY']), ('claude', ['ANTHROPIC_KEY', 'CLAUDE_KEY', 'CLAUDE_API_KEY', 'ANTHROPIC_API_KEY']), ('gemini', ['GEMINI_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY'])):
     for sec in secs:

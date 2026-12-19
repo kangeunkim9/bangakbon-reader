@@ -86,7 +86,7 @@ if LS_MODE == 'pick':
     _W = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
     _D = requests.get(_W + 'web/hj_dict.json', timeout=120).json(); _SYD = requests.get(_W + 'web/hj_sy.json', timeout=300).json()
     _src = requests.get(_W + 'training/hj_dict_sy.py', timeout=60).text
-    exec(_src[_src.index('L_D, L_T'):_src.index('\nHZ =')], globals())   # key(): 옛 표기 → 현대 음 열쇠
+    exec(_src[_src.index('L_D, L_T'):_src.index('\nHZ =')], globals()); sykey = key   # 옛 표기 → 현대 음 열쇠
     _A, _C, _X = _D['a'], _D['c'], set(_D.get('x', []))
     def dict_cands(chunk):
         out = {}
@@ -98,7 +98,7 @@ if LS_MODE == 'pick':
                     if f in _X: continue
                     hs = ([_A[f]] if f in _A else []) + list(_C.get(f, []))
                     if L >= 4:
-                        v = _SYD.get(key(f)); hs += ([v] if isinstance(v, str) else (v or []))
+                        v = _SYD.get(sykey(f)); hs += ([v] if isinstance(v, str) else (v or []))
                     hs = [h for h in dict.fromkeys(hs) if len(h) == L][:4]
                     if hs: out.setdefault(f, hs)
         return out
@@ -207,17 +207,17 @@ for nm, fn in MODELS:
             idx = [mp.get(x) for x in range(e - n, e)]
             if allowed is not None and idx[0] is not None and None not in idx and hz not in allowed.get(''.join(cg[idx[0]:idx[0] + n]), []): continue
             if None in idx or idx != list(range(idx[0], idx[0] + n)): continue
-            key = (off[di] + idx[-1] + 1, n); SYS_SP[di][key] = hz; SYS_FM[di][key] = ''.join(cg[idx[0]:idx[0] + n])
+            pos = (off[di] + idx[-1] + 1, n); SYS_SP[di][pos] = hz; SYS_FM[di][pos] = ''.join(cg[idx[0]:idx[0] + n])
         off[di] += len(cg); covered[di] = off[di]
     for di, d in enumerate(TESTD):
         if di not in covered: continue
         fm = SYS_FM[di]; sys_ = first_only(SYS_SP[di], fm)
         gold = {k: v for k, v in d['gold'].items() if k[0] <= covered[di]}
-        for mode, S in (('LLM만', sys_), ('LLM+음 검사', {k: v for k, v in sys_.items() if sound_ok(fm[k], v)})):
-            tp = sum(gold.get(k) == v for k, v in S.items())
-            tot[mode + ' 단 곳'] += len(S); tot[mode + ' 맞음'] += tp
+        for mode, SS in (('LLM만', sys_), ('LLM+음 검사', {k: v for k, v in sys_.items() if sound_ok(fm[k], v)})):
+            tp = sum(gold.get(k) == v for k, v in SS.items())
+            tot[mode + ' 단 곳'] += len(SS); tot[mode + ' 맞음'] += tp
             if mode == 'LLM만':
-                for k, v in S.items():
+                for k, v in SS.items():
                     c = '2자' if k[1] == 2 else ('4자+' if k[1] >= 4 else '그 밖')
                     bylen[c]['단 곳'] += 1; bylen[c]['맞음'] += gold.get(k) == v
                     if k in gold and gold[k] != v: wrong.append((fm[k], v, gold[k]))
@@ -225,7 +225,7 @@ for nm, fn in MODELS:
                 for k, v in gold.items():
                     c = '2자' if k[1] == 2 else ('4자+' if k[1] >= 4 else '그 밖')
                     bylen[c]['정답'] += 1
-                    if S.get(k) != v: miss[(d['fm'].get(k), v)] += 1
+                    if SS.get(k) != v: miss[(d['fm'].get(k), v)] += 1
         tot['정답'] += len(gold)
     r = {'조각': len(TEST), '글자를 바꾼 조각(맞춰서 씀)': bad}
     for mode in ('LLM만', 'LLM+음 검사'):

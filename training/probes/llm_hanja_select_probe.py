@@ -47,7 +47,17 @@ def first_only(sp, fm):
     return out
 
 
-files = sorted(glob.glob(GOLD + '/*.txt'), key=lambda f: int(re.search(r'작업_(\d+)', N(f)).group(1)))
+def find_dir(path):   # 드라이브 이름이 NFD로 보일 때도 찾게 한 단계씩 NFC로 맞춘다
+    cur = '/'
+    for part in path.strip('/').split('/'):
+        hit = [x for x in os.listdir(cur) if N(x) == N(part)] if os.path.isdir(cur) else []
+        if not hit: raise SystemExit('정답 폴더를 못 찾았어요: ' + os.path.join(cur, part) + ' / 있는 것: ' + ', '.join(sorted(os.listdir(cur))[:30]))
+        cur = os.path.join(cur, hit[0])
+    return cur
+GOLD = find_dir(GOLD)
+files = sorted([os.path.join(GOLD, f) for f in os.listdir(GOLD) if f.endswith('.txt') and re.search(r'작업_(\d+)', N(f))],
+               key=lambda f: int(re.search(r'작업_(\d+)', N(f)).group(1)))
+if not files: raise SystemExit('정답 파일이 없어요: ' + GOLD + ' / ' + ', '.join(os.listdir(GOLD)[:20]))
 print('정답 파일', len(files), flush=True)
 DOCS = []
 for f in files:

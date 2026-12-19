@@ -121,7 +121,7 @@ for nm, secs in (('deepseek', ['DEEPSEEK_KEY']), ('claude', ['ANTHROPIC_KEY', 'C
             v = userdata.get(sec)
             if v: KEYS[nm] = v; break
         except Exception: pass
-MODELS = [(nm, fn) for nm, fn in (('deepseek', call_deepseek), ('claude', call_claude), ('gemini', call_gemini)) if nm in KEYS]
+MODELS = [(nm, fn) for nm, fn in (('deepseek', call_deepseek), ('claude', call_claude), ('gemini', call_gemini)) if nm in KEYS and nm in globals().get('LS_ONLY', [nm])]   # LS_ONLY=['claude'] 처럼 고를 수 있음
 print('잴 모델', [m for m, _ in MODELS], flush=True)
 if not MODELS: raise SystemExit('Colab 보안 비밀에 DEEPSEEK_KEY·ANTHROPIC_KEY·GEMINI_KEY 가운데 하나 이상을 넣고 이 노트북에 접근을 허용해 주세요.')
 

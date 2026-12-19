@@ -2,6 +2,7 @@
 # 2026-12-18 병기 기준 + 저장소 주인이 직접 단 정답(유이양문록 권11, 검증 작품)으로 잰다. 사전 방식(병기 창) 점수와 견주려는 것.
 # 쓰는 법(셀):
 #   LS_N=0; exec(requests.get(RAW + 'training/probes/llm_hanja_select_probe.py').text)   # 0이면 전부, 숫자면 그만큼 조각만(빨리 보기)
+#   LS_MODE='wide'(넉넉히 달기) 또는 'pick'(판독기 사전 후보 목록 안에서만 고르기), LS_ONLY=['deepseek'] 처럼 모델 고르기
 # 키: Colab 보안 비밀 DEEPSEEK_KEY, ANTHROPIC_KEY(또는 CLAUDE_KEY), GEMINI_KEY 가운데 있는 것만 잰다. 코드·저장소에 키를 넣지 않는다.
 #   모델 이름 바꾸기: LS_DEEPSEEK(기본 deepseek-chat), LS_CLAUDE(기본 claude-sonnet-5-5), LS_GEMINI(기본 gemini-3.6-flash)
 # 정답: 드라이브 5_한자_병기/유이양문록_권11_한자병기_정답/*_작업_<n>_한자병기_정답.txt (표기(漢字) 꼴). 저장소에 넣지 않는다.
@@ -73,6 +74,36 @@ SYS = ('너는 조선 후기 한글 고소설 전사문에 한자를 병기하�
        '\n병기는 그 말 바로 뒤에 괄호로 붙인다. 예: 구뎡단심(九鼎丹心)으로. 표기는 옛 표기 그대로 두고, 본문의 글자·띄어쓰기·줄바꿈을 하나도 바꾸지 않는다. '
        '설명 없이 병기한 본문만 돌려준다.')
 
+# 방식(LS_MODE): 'free' 기준대로 달기(기본) / 'wide' 후보로 쓸 것이니 넉넉히 달기 / 'pick' 사전 후보 목록을 주고 그 안에서만 고르기
+LS_MODE = globals().get('LS_MODE', 'free')
+if LS_MODE == 'wide':
+    SYS += (' 이 결과는 사람이 검토할 후보로만 쓰인다. 기준에 맞을 가능성이 있는 한자어는 빠뜨리지 말고 넉넉히 달아라. '
+            '다만 부모·평생 같은 쉬운 일상 한자어, 인명·호칭, 한 글자 말은 달지 않고, 한자를 모르면 지어내지 말고 달지 않는다.')
+if LS_MODE == 'pick':
+    SYS += (' 사용자가 본문과 함께 사전 후보 목록(표기: 한자1/한자2/…)을 준다. 병기는 이 목록에 있는 표기에만, 목록에 있는 한자 가운데서만 고른다. '
+            '목록에 없는 한자를 쓰지 않는다. 문맥에 맞는 한자가 목록에 없거나 기준상 달 말이 아니면 달지 않는다. '
+            '이 결과는 사람이 검토할 후보로 쓰이니 기준에 맞을 가능성이 있으면 단다.')
+    _W = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
+    _D = requests.get(_W + 'web/hj_dict.json', timeout=120).json(); _SYD = requests.get(_W + 'web/hj_sy.json', timeout=300).json()
+    _src = requests.get(_W + 'training/hj_dict_sy.py', timeout=60).text
+    exec(_src[_src.index('L_D, L_T'):_src.index('\nHZ =')], globals())   # key(): 옛 표기 → 현대 음 열쇠
+    _A, _C, _X = _D['a'], _D['c'], set(_D.get('x', []))
+    def dict_cands(chunk):
+        out = {}
+        for tok in chunk.split():
+            g = [x for x in G0.findall(N(tok)) if isH(x)]
+            for i in range(len(g)):
+                for L in range(2, min(8, len(g) - i) + 1):
+                    f = ''.join(g[i:i + L])
+                    if f in _X: continue
+                    hs = ([_A[f]] if f in _A else []) + list(_C.get(f, []))
+                    if L >= 4:
+                        v = _SYD.get(key(f)); hs += ([v] if isinstance(v, str) else (v or []))
+                    hs = [h for h in dict.fromkeys(hs) if len(h) == L][:4]
+                    if hs: out.setdefault(f, hs)
+        return out
+    print('사전 후보 방식: 조각마다 사전 후보 목록을 함께 보냄', flush=True)
+
 
 def cut(plain, n=LS_CH):
     out, cur = [], ''
@@ -92,7 +123,8 @@ def cut(plain, n=LS_CH):
 def messages(chunk):
     return [{'role': 'user', 'content': '아래는 병기 예다.\n\n' + EX},
             {'role': 'assistant', 'content': '예를 보았습니다. 병기할 본문을 주세요.'},
-            {'role': 'user', 'content': chunk}]
+            {'role': 'user', 'content': chunk if LS_MODE != 'pick' else
+             chunk + '\n\n[사전 후보]\n' + '\n'.join(f'{f}: ' + '/'.join(h) for f, h in dict_cands(chunk).items())}]
 
 
 def call_deepseek(msgs):
@@ -146,7 +178,7 @@ nospace = lambda s: re.sub(r'\s', '', s)
 os.makedirs(LOGD, exist_ok=True)
 RES = {}
 for nm, fn in MODELS:
-    cpath = f'{LOGD}/llm_hanja_select_cache_{nm}.json'
+    cpath = f'{LOGD}/llm_hanja_select_cache_{nm}' + ('' if LS_MODE == 'free' else '_' + LS_MODE) + '.json'
     cache = json.load(open(cpath, encoding='utf-8')) if os.path.exists(cpath) else {}
     def ask(ch):
         if ch in cache: return cache[ch]
@@ -170,8 +202,10 @@ for nm, fn in MODELS:
         mp = {}
         for blk in difflib.SequenceMatcher(None, ag, cg, autojunk=False).get_matching_blocks():
             for t in range(blk.size): mp[blk.a + t] = blk.b + t
+        allowed = dict_cands(ch) if LS_MODE == 'pick' else None
         for (e, n), hz in asp.items():
             idx = [mp.get(x) for x in range(e - n, e)]
+            if allowed is not None and idx[0] is not None and None not in idx and hz not in allowed.get(''.join(cg[idx[0]:idx[0] + n]), []): continue
             if None in idx or idx != list(range(idx[0], idx[0] + n)): continue
             key = (off[di] + idx[-1] + 1, n); SYS_SP[di][key] = hz; SYS_FM[di][key] = ''.join(cg[idx[0]:idx[0] + n])
         off[di] += len(cg); covered[di] = off[di]
@@ -199,13 +233,13 @@ for nm, fn in MODELS:
         r[mode] = {'단 곳': n_, '맞음': tp, '정확도': round(100 * tp / max(1, n_), 1), '정답 중 잡은 비율': round(100 * tp / max(1, tot['정답']), 1)}
     r['정답'] = tot['정답']; r['길이별'] = {c: dict(v) for c, v in bylen.items()}
     r['한자가 다름'] = wrong[:80]; r['정답에 없이 단 것'] = extra.most_common(80); r['못 단 것'] = miss.most_common(80)
-    RES[nm] = r
-    print(f"\n[{nm}] 조각 {len(TEST)}(글자를 바꾼 조각 {bad}, 맞춰서 씀) 정답 {tot['정답']}", flush=True)
+    RES[nm] = r; r['방식'] = LS_MODE
+    print(f"\n[{nm} / {LS_MODE}] 조각 {len(TEST)}(글자를 바꾼 조각 {bad}, 맞춰서 씀) 정답 {tot['정답']}", flush=True)
     for mode in ('LLM만', 'LLM+음 검사'): print(' ', mode, r[mode], flush=True)
     print('  길이별', r['길이별'], flush=True)
     print('  정답에 없이 단 것(많은 것)', extra.most_common(25), flush=True)
     print('  못 단 것(많은 것)', miss.most_common(25), flush=True)
-out = f"{LOGD}/llm_hanja_select_{datetime.datetime.now().strftime('%m%d_%H%M')}.json"
+out = f"{LOGD}/llm_hanja_select_{LS_MODE}_{datetime.datetime.now().strftime('%m%d_%H%M')}.json"
 json.dump({'기준': CRIT, '예': '작업_1 앞부분', '시험': [d['name'] for d in TESTD], '결과': RES}, open(out, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print('\n결과 →', out)
 print('참고: 사전 방식(병기 창, LLM 없음) 권11 아홉 파일 전체: 미리 단 77곳 중 55곳 맞음(정확도 71.4%, 정답 242곳 중 22.7%). 시험 범위가 작업_2~9라 수치를 바로 견줄 때는 조금 다를 수 있음.')

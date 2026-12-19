@@ -109,10 +109,6 @@ details{color:var(--muted);font-size:.86rem} details p{max-width:70ch}
 .llmTip b{font-weight:700}
 .llmStrip{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:.84rem;background:var(--candbg);border-radius:8px;padding:8px 10px}
 .llmStrip b{font-weight:600}
-.ent{border:1px solid var(--line,#ddd);border-radius:8px;padding:8px 10px;font-size:.86rem;display:grid;gap:6px}
-.ent h4{margin:0;font-size:.9rem} .ent .grp{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
-.ent .grp b{font-weight:600;min-width:2.6em} .ent label{display:inline-flex;gap:3px;align-items:center;white-space:nowrap}
-.ent input[type=text]{width:6.5em;font:inherit;padding:1px 3px} .ent .w{color:var(--warn);font-size:.78rem}
 .llmStrip .chips{display:flex;flex-wrap:wrap;gap:6px;width:100%}
 .llmStrip .chips button{font-size:.8rem;padding:2px 8px;min-height:26px;border-radius:13px;background:var(--bg);border:1px solid var(--line);cursor:pointer;font-family:var(--f-old)}
 .llmStrip .go{font-size:.82rem;padding:3px 10px}
@@ -188,7 +184,6 @@ a{color:var(--accent)}
     <div class="bar"><button id="llmRun" hidden title="본문과 사전 후보를 LLM에게 보내 문맥에 맞는 한자를 후보 안에서 고르게 해요. 고른 것은 파란 밑줄로 보여요(미리 달지는 않아요)">LLM으로 후보 고르기</button><button id="llmBack" hidden>LLM이 고른 것 지우기</button><span class="stat" id="stat"></span></div>
     <form class="cmd" id="cmdForm" autocomplete="off"><label for="cmd">고칠 내용</label><input id="cmd" placeholder="예: 부인 → 夫人, 관직명은 모두 달아 줘"><button type="submit" class="pri" id="cmdOk" title="바로 적용해요. LLM이 풀이한 지시는 미리 보기로 보여 주고 적용을 눌러야 바뀌어요">확인</button></form>
     <div class="llmStrip" id="llmStrip"></div>
-    <div class="ent" id="entBox" hidden></div>
     <div class="ex">예: <code>부인 → 夫人</code> · <code>소져 병기 안 함</code> · <code>3쪽부터 왈 → 曰</code> · <code>동ᄒᆡ 슈 → 東海水</code>(띄어 쓴 말을 붙여 병기) · <code>듕향가졀 → 듕양가졀</code>(전사 오기 고치기, 원래 글자 뒤 [ ]에 남음) · <code>되돌리기</code>. 본문의 병기 자리나 표기를 누르면 칸에 들어가요.</div>
     <div class="prev" id="prev" hidden></div>
     <div class="hist" id="hist"></div>
@@ -339,7 +334,7 @@ function llmWord(g, out, sp){
     res.push({i:a,L:b-a,f,kind:'cand',llm:true,opts:[hz,...(C[f]||[]).filter(x=>x!==hz),...(A[f]&&A[f]!==hz?[A[f]]:[])].slice(0,4)}); }
   return res.sort((x,y)=>x.i-y.i);
 }
-let ENT=null, ENTM=null, ENTSUB=null;   // LLM이 뽑은 지명·왕조·관직·서명·성어·제도 용어 [{f, hz, cat, on, warn}], ENTM: 켜 둔 것만 표기 → 항목
+let ENTM=null, ENTSUB=null;   // 예전 'LLM이 뽑은 지명·용어 목록' 기능의 자리(2026-12-19에 사전 후보 고르기로 바꾸며 목록 기능은 뺌). 늘 null
 let LLMRUN=false, LLMSP=null;   // [면] = {sp:[[시작, 끝, 한자], ...], bad:[[시작, 끝], ...](답을 못 쓴 조각)}
 function annotate(text, pi){
   const frag=document.createDocumentFragment(); const L=LLMSP && LLMSP[pi]; let off=0;
@@ -799,57 +794,6 @@ function llmParse(cg, ans){   // cg: 원문 조각 글자들 → [[시작, 끝, 
     if (a<0 || !cg.slice(a,end).every(isH)) continue; sp.push([a,end,hz]); }
   return sp;
 }
-const ENT_CATS=['지명','왕조·연호','관직','서명','성어·고사','제도·의례','기타'];
-const ENT_ONE=new Set('宋 明 唐 漢 晉 魏 吳 蜀 秦 楚 齊 燕 趙 韓 周 隋 元 金 遼 夏 商 殷 梁 陳 越 鄭 衛 魯 宋'.split(' '));   // 한 글자로 쓰는 나라·왕조 이름
-// 병기 기준(2026-12-18 저장소 주인이 새로 정함, AGENTS.md)
-const ENT_SYS='너는 조선 후기 한글 고소설 전사문에서 한자로 밝혀 적을 말을 뽑는 연구 보조자다.\n'+
-  '본문에서 아래에 드는 말을 찾아 본문 표기와 한자를 짝지어라.\n'+
-  '뽑을 것: 지명과 나라 이름(지명), 왕조명과 연호(왕조·연호), 역사적·제도적 뜻이 있는 관직명(관직), 문헌명과 작품명(서명), 사자성어와 관용적 한자 표현, 역사적·문학적 고사와 전고(성어·고사, 고사는 글자 수와 관계없이), 역사적 제도와 의례를 나타내는 어려운 말(제도·의례), 소리가 같은 다른 말과 헷갈려 한자를 달아야 뜻이 분명해지는 말(기타, 꼭 필요한 것만).\n'+
-  '뽑지 않을 것: 인명(성과 이름, 자, 호 모두), 부인·쇼져·공ᄌᆞ 같은 인물 호칭, 승샹·장군처럼 익숙한 관직명과 직함, 부모·혼인·은혜 같은 쉬운 한자어, 단독 성씨와 성씨+호칭(뉴공·니부인 등), 관용적 뜻이 없는 한자어의 단순한 나열, 순우리말·조사·어미, 문맥을 보아도 한자를 확정하기 어려운 말.\n'+
-  '규칙\n1. 표기는 본문에 나온 글자 그대로 쓴다(옛한글 포함). 조사·어미는 뗀다.\n'+
-  '2. 한자 수는 표기 음절 수와 같아야 한다.\n'+
-  '3. 같은 말은 한 번만 넣는다.\n'+
-  '4. 같은 말이라도 문맥에 따라 일반 명사·고유명사·호칭·고사로 쓰임이 다르면 본문에서의 쓰임을 보고 정한다.\n'+
-  '5. 송·명·위처럼 한 글자 나라 이름은 본문에서 나라를 가리킬 때만 넣고, 성씨로 쓰였으면 넣지 않는다.\n'+
-  '6. 불초아·쇼ᄌᆞ·쇼녀·쇼쳡·신 같은 자기 낮춤말 뒤에 한 글자 이름이 띄어 쓰지 않고 붙어 있을 수 있다(예: 불초아연은 = 불초아 연은). 이런 덩어리를 성어나 한 낱말로 보지 않는다.\n'+
-  '답은 JSON 하나만 낸다: {"지명":[["표기","漢字"]],"왕조·연호":[],"관직":[],"서명":[],"성어·고사":[],"제도·의례":[],"기타":[]}';
-function entParse(txt){ try { const m=txt.match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null; } catch(e){ return null; } }
-function entFinish(raw){   // 본문에 있는지, 한자 수·음이 맞는지, 사전과 다른지 본다
-  const all=IN.pages.map(p=>p.text.normalize('NFC')).join('\n'), seen=new Map();
-  for (const [cat,f0,hz0] of raw){ const f=(f0||'').normalize('NFC').replace(/\s+/g,''), hz=(hz0||'').replace(/\s+/g,'');
-    if (!f || seen.has(f) || !all.includes(f)) continue; const g=G(f); if (!g.every(isH) || (g.length<2 && !(['지명','왕조·연호'].includes(cat) && ENT_ONE.has(hz)))) continue;   // 한 글자는 나라·왕조 이름만
-    const warn=[]; if ([...hz].length!==g.length) warn.push('한자 수가 안 맞음'); else if (!soundOK(g,hz)) warn.push('음이 안 맞음');
-    if (A[f] && A[f]!==hz) warn.push('사전: '+A[f]);
-    seen.set(f,{f,hz,cat,on:!warn.some(w=>!w.startsWith('사전')),warn}); }
-  return [...seen.values()].sort((a,b)=>ENT_CATS.indexOf(a.cat)-ENT_CATS.indexOf(b.cat) || G(b.f).length-G(a.f).length);
-}
-function entApply(){ ENTM = ENT ? new Map(ENT.filter(e=>e.on && [...e.hz].length===G(e.f).length).map(e=>[e.f,e])) : null;
-  ENTSUB = new Set(); for (const f of (ENTM ? ENTM.keys() : [])){ const g=G(f); for (let a=0;a<g.length;a++) for (let b=a+2;b<=g.length;b++) if (b-a<g.length) ENTSUB.add(g.slice(a,b).join('')); }
-  render(); renderEnt(); }
-function renderEnt(){ const box=$('entBox'); if (!ENT){ box.hidden=true; box.innerHTML=''; return; } box.hidden=false; box.innerHTML='';
-  const h=document.createElement('h4'); h.textContent=`LLM이 뽑은 지명·용어 ${ENT.length}개: 틀린 것은 체크를 풀거나 한자를 고치세요. 본문에는 처음 나온 곳에 달려요`; box.append(h);
-  for (const cat of ENT_CATS){ const xs=ENT.filter(e=>e.cat===cat); if (!xs.length) continue;
-    const row=document.createElement('div'); row.className='grp'; const b=document.createElement('b'); b.textContent=cat; row.append(b);
-    for (const e of xs){ const l=document.createElement('label'); const c=document.createElement('input'); c.type='checkbox'; c.checked=e.on;
-      c.onchange=()=>{ e.on=c.checked; entApply(); };
-      const t=document.createElement('input'); t.type='text'; t.value=e.hz; t.setAttribute('aria-label',e.f+' 한자'); t.onchange=()=>{ e.hz=t.value.trim(); e.warn=e.warn.filter(w=>w.startsWith('사전')); if ([...e.hz].length!==G(e.f).length) e.warn.push('한자 수가 안 맞음'); else if (!soundOK(G(e.f),e.hz)) e.warn.push('음이 안 맞음'); e.on=true; entApply(); };
-      l.append(c, document.createTextNode(e.f), t); if (e.warn.length){ const w=document.createElement('span'); w.className='w'; w.textContent=e.warn.join(', '); l.append(w); } row.append(l); }
-    box.append(row); }
-}
-async function entRun(){
-  if (LLMRUN || !IN) return; LLMRUN=true; $('llmRun').disabled=true; renderTip();
-  const jobs=[]; IN.pages.forEach(pg=>{ const g=G(pg.text.normalize('NFC')); for (const [a,b] of llmCut(g,2500)) if (g.slice(a,b).some(isH)) jobs.push(g.slice(a,b).join('')); });
-  let done=0, err=null; const raw=[]; const tick=()=>{ $('llmRun').textContent=`LLM이 뽑는 중 ${done}/${jobs.length}`; }; tick();
-  try {
-    const q=[...jobs]; await Promise.all(Array.from({length:Math.min(4,q.length)},async()=>{ while(q.length){ const t=q.shift();
-      for (let k=0;k<3;k++){ try { const j=entParse(await llmChat(t,{json:true,sys:ENT_SYS,max:4000})); if (j){ for (const cat of ENT_CATS) for (const x of (j[cat]||[])) if (Array.isArray(x)) raw.push([cat,x[0],x[1]]); } break; }
-        catch(e){ err=e; if (/401|402|key|키|auth/i.test(String(e.message))) throw e; await new Promise(r=>setTimeout(r,1500*(k+1))); } }
-      done++; tick(); } }));
-    ENT=entFinish(raw); LLMSP=null; entApply(); $('llmBack').hidden=false;
-    $('stat').textContent += ` · LLM(${LLM_NAME[$('llmProv').value]})이 뽑은 이름·용어 ${ENT.length}개를 목록에서 확인하세요`;
-  } catch(e){ $('stat').textContent='LLM으로 뽑지 못했어요: '+e.message; if (CHOICE==='llm' && !ENT){ CHOICE=null; $('chErr').hidden=false; $('chErr').textContent=LLM_NAME[$('llmProv').value]+'에서 답을 받지 못했어요: '+e.message+' 키를 확인하고 다시 눌러 주세요.'; $('chKeyRow').hidden=false; $('chLLM').hidden=true; } }
-  LLMRUN=false; $('llmRun').disabled=false; $('llmRun').textContent='LLM으로 지명·용어 다시 뽑기'; renderStrip();
-}
 async function llmRun(){
   if (LLMRUN || !IN) return;
   LLMRUN=true; $('llmRun').disabled=true; renderTip();
@@ -877,7 +821,7 @@ async function llmRun(){
   LLMRUN=false; $('llmRun').disabled=false; $('llmRun').textContent='LLM으로 후보 다시 고르기'; renderStrip();
 }
 $('llmRun').onclick=llmRun;
-$('llmBack').onclick=()=>{ LLMSP=null; ENT=null; ENTM=null; $('llmBack').hidden=true; render(); renderEnt(); renderStrip(); };
+$('llmBack').onclick=()=>{ LLMSP=null; $('llmBack').hidden=true; render(); renderStrip(); };
 $('cmdForm').onsubmit=e=>{ e.preventDefault(); if ($('cmd').value.trim()) preview($('cmd').value, false, true); };   // 확인(또는 Enter): 규칙으로 알아들은 지시는 바로 적용, LLM이 풀이한 지시는 보여 주고 적용을 받는다
 document.querySelectorAll('.ex code').forEach(c=>c.onclick=()=>{ $('cmd').value=c.textContent; $('cmd').focus(); });
 $('copy').onclick=async()=>{ try{ await navigator.clipboard.writeText($('out').value); $('copied').textContent='복사했어요.'; }catch(e){ $('out').focus(); $('out').select(); $('copied').textContent='선택해 두었어요. Ctrl+C로 복사하세요.'; } };

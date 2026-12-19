@@ -17,6 +17,7 @@
     - 대량 판독: `bulk_ocr.py`
     - 성능 재기: `eval_set.py` (아래 '성능 재기'. `eval_book.py`, `eval_lm_svtrv2.py`를 불러 씀)
     - 학습 자료 만들기: `prep_book_lines.py`(원문+정답 작품 행), `prep_pilsa_all.py`·`prep_aihub.py`(AI허브), 보내준 면 거르기 `inbox_filter.py`
+    - 공개 자료집 만들기: 이름을 적고 보낸 면으로 CC BY 4.0 자료집(드라이브 `9_공개자료/`) `build_open_dataset.py`
     - 필사본 언어 모델 만들기: `build_lm_pilsa.py`
     - 옛한글 익히기(ByT5 분야 적응 사전학습): 말뭉치 `build_oldkor_corpus.py`(KOHICO·AI허브·행자료·장서각, 검증 작품·시험용 제외) → 학습 `pretrain_byt5_oldkor.py`
     - 띄어쓰기 모델: 자료를 기준에 맞추기 `sp_norm.py` → 학습 `train_spacer.py`(자료는 KOHICO·장서각 전사에서 뽑아 저장소에 넣지 않음)

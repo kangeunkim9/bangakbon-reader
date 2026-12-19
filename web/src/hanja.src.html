@@ -98,7 +98,7 @@ details{color:var(--muted);font-size:.86rem} details p{max-width:70ch}
 .khTabs button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)} .khBody ol{margin:0;padding-left:20px;display:grid;gap:6px} .khNote{font-size:.85rem;color:var(--muted);margin:10px 0 0}
 .choose h3{margin:0 0 10px} .choose .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
 .choose .opt{border:1px solid var(--line,#ccc);border-radius:10px;padding:12px 14px;display:grid;gap:8px;align-content:start} .choose .opt.rec{border:2px solid var(--accent)}
-.choose ul{margin:0;padding-left:18px} .choose p{margin:0} .choose .tag{font-size:.75rem;background:var(--accent);color:var(--accent-ink);border-radius:4px;padding:1px 6px;margin-left:4px}
+.choose ul{margin:0;padding-left:18px} .choose p{margin:0} .choose .tag{font-size:.75rem;border:1px solid var(--line,#ccc);border-radius:4px;padding:1px 6px;margin-left:4px;font-weight:500} .choose .tag.paid{border-color:#c77d00;color:#a35f00}
 .choose .err{color:var(--del,#b3261e)}
 .choose .keyrow{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center} .choose .keyrow input[type=password]{flex:1 1 220px}
 #work.choosing>:not(#choose){display:none!important}
@@ -162,22 +162,22 @@ a{color:var(--accent)}
   <div class="card choose" id="choose" hidden>
     <h3>한자를 어떻게 달까요?</h3>
     <div class="opts">
-      <div class="opt rec">
-        <b>LLM으로 달기 <span class="tag">추천</span></b>
+      <div class="opt">
+        <b>판독기 사전으로만 달기 <span class="tag">무료</span></b>
+        <p>키가 없어도 되고 본문이 밖으로 나가지 않아요. 사전에 있는 지명·관직·성어만 미리 달아서 깔끔하지만, <b>작품에만 나오는 지명이나 고사는 잘 못 잡아요.</b></p>
+        <button type="button" id="chDict">사전으로만 달기</button>
+      </div>
+      <div class="opt">
+        <b>LLM으로 달기 <span class="tag paid">유료</span></b>
         <ul><li><b>맞는 한자를 후보 맨 앞에 올려 줘요.</b> 판독기 사전이 낸 후보 목록을 본문과 함께 LLM에게 보내, 문맥에 맞고 병기 기준에 드는 한자를 그 안에서만 고르게 해요. 고른 것은 <b>파란 밑줄</b>로 보이고, 누르면 고른 한자가 맨 앞에 있어요. 사전에 없는 한자를 지어내지 않아요.</li>
           <li>단 뒤에 <i>관직명은 모두 달아 줘</i>, <i>지명은 빼 줘</i>처럼 <b>고칠 내용을 문장으로</b> 쓸 수 있어요.</li></ul>
-        <small>내 LLM API 키(DeepSeek 또는 Claude)가 필요해요. 값이 싼 DeepSeek을 권해요. 띄어 쓴 본문이 고른 회사로 보내지고, 요금은 내 키 계정에 붙어요. 키는 이 브라우저에만 둬요.</small>
+        <small><b>유료예요.</b> 내 LLM API 키(DeepSeek 또는 Claude)가 필요하고, 쓴 만큼 사용료가 내 키 계정에 붙어요(DeepSeek이 더 싸요). 키 계정에 먼저 돈을 충전해야 써져요. 띄어 쓴 본문이 고른 회사로 보내지고, 키는 이 브라우저에만 둬요.</small>
         <div class="keyrow" id="chKeyRow" hidden><select id="chProv" aria-label="LLM 회사"><option value="deepseek">DeepSeek</option><option value="anthropic">Claude (Anthropic)</option></select><input id="chKey" type="password" placeholder="API 키" autocomplete="off" aria-label="API 키">
           <label><input type="checkbox" id="chKeep" checked> 이 브라우저에 기억</label>
           <button type="button" class="pri" id="chGo">시작</button>
           <a id="chGet" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">키 받는 곳</a> <button type="button" class="linkbtn" data-keyhelp>키 받는 방법</button></div>
-        <button type="button" class="pri" id="chLLM">LLM으로 달기</button>
+        <button type="button" id="chLLM">LLM으로 달기</button>
         <small class="err" id="chErr" hidden></small>
-      </div>
-      <div class="opt">
-        <b>판독기 사전으로만 달기</b>
-        <p>키가 없어도 되고 본문이 밖으로 나가지 않아요. 사전에 있는 지명·관직·성어만 미리 달아서 깔끔하지만, <b>작품에만 나오는 지명이나 고사는 잘 못 잡아요.</b></p>
-        <button type="button" id="chDict">사전으로만 달기</button>
       </div>
     </div>
   </div>

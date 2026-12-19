@@ -76,9 +76,15 @@ SYS = ('너는 조선 후기 한글 고소설 전사문에 한자를 병기하�
 
 def cut(plain, n=LS_CH):
     out, cur = [], ''
-    for line in plain.split('\n'):
-        if len(cur) + len(line) > n and cur: out.append(cur); cur = ''
-        cur += line + '\n'
+    lines = []
+    for line in plain.split('\n'):   # 긴 줄은 띄어쓰기 자리에서 잘라 조각이 n자를 크게 넘지 않게
+        while len(line) > n:
+            k = line.rfind(' ', 0, n); k = k if k > n // 2 else n
+            lines.append(line[:k]); line = line[k:]
+        lines.append(line)
+    for i, line in enumerate(lines):
+        if len(cur) + len(line) > n and cur.strip(): out.append(cur); cur = ''
+        cur += line + ('\n' if i + 1 < len(lines) else '')
     if cur.strip(): out.append(cur)
     return out
 
@@ -91,12 +97,12 @@ def messages(chunk):
 
 def call_deepseek(msgs):
     r = requests.post('https://api.deepseek.com/chat/completions', timeout=180, headers={'Authorization': 'Bearer ' + KEYS['deepseek']},
-                      json={'model': globals().get('LS_DEEPSEEK', 'deepseek-chat'), 'messages': [{'role': 'system', 'content': SYS}] + msgs, 'temperature': 0, 'max_tokens': 4000})
+                      json={'model': globals().get('LS_DEEPSEEK', 'deepseek-chat'), 'messages': [{'role': 'system', 'content': SYS}] + msgs, 'temperature': 0, 'max_tokens': 12000})
     r.raise_for_status(); return r.json()['choices'][0]['message']['content']
 def call_claude(msgs):
     r = requests.post('https://api.anthropic.com/v1/messages', timeout=180,
                       headers={'x-api-key': KEYS['claude'], 'anthropic-version': '2023-06-01', 'content-type': 'application/json'},
-                      json={'model': globals().get('LS_CLAUDE', 'claude-sonnet-5-5'), 'system': SYS, 'messages': msgs, 'max_tokens': 4000})
+                      json={'model': globals().get('LS_CLAUDE', 'claude-sonnet-5-5'), 'system': SYS, 'messages': msgs, 'max_tokens': 12000})
     if r.status_code >= 400: raise RuntimeError(f'{r.status_code} {r.text[:300]}')
     return ''.join(b.get('text', '') for b in r.json()['content'])
 def call_gemini(msgs):
@@ -105,7 +111,7 @@ def call_gemini(msgs):
                       headers={'x-goog-api-key': KEYS['gemini'], 'content-type': 'application/json'},
                       json={'systemInstruction': {'parts': [{'text': SYS}]},
                             'contents': [{'role': 'model' if x['role'] == 'assistant' else 'user', 'parts': [{'text': x['content']}]} for x in msgs],
-                            'generationConfig': {'temperature': 0, 'maxOutputTokens': 4000}})
+                            'generationConfig': {'temperature': 0, 'maxOutputTokens': 12000}})
     if r.status_code >= 400: raise RuntimeError(f'{r.status_code} {r.text[:300]}')
     return ''.join(p.get('text', '') for p in r.json()['candidates'][0]['content']['parts'])
 KEYS = {}

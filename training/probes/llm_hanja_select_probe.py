@@ -10,7 +10,7 @@
 #   'LLM만': LLM이 단 것 전부 / 'LLM+음 검사': 한자 음의 첫소리가 표기와 맞는 것만(옛 표기 ㄷ~ㅈ, ㄴ·ㄹ~ㅇ 등 느슨하게)
 # 결과: 드라이브 기록/llm_hanja_select_<시각>.json, 답은 기록/llm_hanja_select_cache_<모델>.json에 모아 두어 끊겨도 이어서 한다.
 # 본문 조각(장서각 공개 전사문)이 LLM 회사 서버로 간다. 이용자 화면 기능과 같은 조건.
-import os, re, json, glob, time, datetime, unicodedata, collections, requests, concurrent.futures as cf
+import os, re, json, glob, time, difflib, datetime, unicodedata, collections, requests, concurrent.futures as cf
 from google.colab import userdata
 ROOT = globals().get('LS_ROOT', '/content/drive/MyDrive/방각본_판독기')
 GOLD = globals().get('LS_GOLD', ROOT + '/5_한자_병기/유이양문록_권11_한자병기_정답'); LOGD = ROOT + '/기록'
@@ -149,18 +149,26 @@ for nm, fn in MODELS:
     for (_, ch), a in zip(TEST, answers):
         if a: cache[ch] = a
     json.dump(cache, open(cpath, 'w', encoding='utf-8'), ensure_ascii=False)
-    # 조각 답을 파일별로 이어 붙여 자리를 되찾는다(본문을 바꾼 조각은 병기를 버리고 원문을 쓴다)
-    bad = 0; per = collections.defaultdict(str)
+    # 조각 답을 원문 조각에 맞춰(글자를 조금 바꾼 답도 difflib로 맞춤) 파일의 한글 글자 자리로 옮긴다
+    bad = 0; SYS_SP = collections.defaultdict(dict); SYS_FM = collections.defaultdict(dict); off = collections.Counter(); covered = collections.Counter()
     for (di, ch), a in zip(TEST, answers):
+        cg = [g for g in G0.findall(ch) if isH(g)]
         a = N(a or '').strip('`\n ')
-        if nospace(ANN.sub('', a)) != nospace(ch): bad += 1; a = ch
-        per[di] += a if a.endswith('\n') else a + '\n'
-    tot = collections.Counter(); bylen = collections.defaultdict(collections.Counter); wrong = []; extra = collections.Counter(); miss = collections.Counter()
+        _, asp, afm = spans(a)
+        ag = [g for g in G0.findall(ANN.sub('', a)) if isH(g)]
+        if ag != cg: bad += 1
+        mp = {}
+        for blk in difflib.SequenceMatcher(None, ag, cg, autojunk=False).get_matching_blocks():
+            for t in range(blk.size): mp[blk.a + t] = blk.b + t
+        for (e, n), hz in asp.items():
+            idx = [mp.get(x) for x in range(e - n, e)]
+            if None in idx or idx != list(range(idx[0], idx[0] + n)): continue
+            key = (off[di] + idx[-1] + 1, n); SYS_SP[di][key] = hz; SYS_FM[di][key] = ''.join(cg[idx[0]:idx[0] + n])
+        off[di] += len(cg); covered[di] = off[di]
     for di, d in enumerate(TESTD):
-        if di not in per: continue
-        _, sp, fm = spans(per[di]); sys_ = first_only(sp, fm)
-        covered = max([k for k, _ in sys_] + [0])
-        gold = {k: v for k, v in d['gold'].items() if not LS_N or k[0] <= covered}
+        if di not in covered: continue
+        fm = SYS_FM[di]; sys_ = first_only(SYS_SP[di], fm)
+        gold = {k: v for k, v in d['gold'].items() if k[0] <= covered[di]}
         for mode, S in (('LLM만', sys_), ('LLM+음 검사', {k: v for k, v in sys_.items() if sound_ok(fm[k], v)})):
             tp = sum(gold.get(k) == v for k, v in S.items())
             tot[mode + ' 단 곳'] += len(S); tot[mode + ' 맞음'] += tp
@@ -175,14 +183,14 @@ for nm, fn in MODELS:
                     bylen[c]['정답'] += 1
                     if S.get(k) != v: miss[(d['fm'].get(k), v)] += 1
         tot['정답'] += len(gold)
-    r = {'조각': len(TEST), '본문을 바꾼 조각': bad}
+    r = {'조각': len(TEST), '글자를 바꾼 조각(맞춰서 씀)': bad}
     for mode in ('LLM만', 'LLM+음 검사'):
         n_, tp = tot[mode + ' 단 곳'], tot[mode + ' 맞음']
         r[mode] = {'단 곳': n_, '맞음': tp, '정확도': round(100 * tp / max(1, n_), 1), '정답 중 잡은 비율': round(100 * tp / max(1, tot['정답']), 1)}
     r['정답'] = tot['정답']; r['길이별'] = {c: dict(v) for c, v in bylen.items()}
     r['한자가 다름'] = wrong[:80]; r['정답에 없이 단 것'] = extra.most_common(80); r['못 단 것'] = miss.most_common(80)
     RES[nm] = r
-    print(f"\n[{nm}] 조각 {len(TEST)}(본문을 바꾼 조각 {bad}) 정답 {tot['정답']}", flush=True)
+    print(f"\n[{nm}] 조각 {len(TEST)}(글자를 바꾼 조각 {bad}, 맞춰서 씀) 정답 {tot['정답']}", flush=True)
     for mode in ('LLM만', 'LLM+음 검사'): print(' ', mode, r[mode], flush=True)
     print('  길이별', r['길이별'], flush=True)
     print('  정답에 없이 단 것(많은 것)', extra.most_common(25), flush=True)

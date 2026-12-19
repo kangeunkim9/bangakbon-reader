@@ -88,7 +88,23 @@ def kind(h):
     return '일반'
 
 
+# 사람이 고친 사전 오류(판독기·병기 검수에서 찾음). 표기 → 바른 한자, None이면 미리 달지 않음
+FIX = {'ᄉᆞ즉동혈': '死則同穴', 'ᄉᆞᄌᆞᆨ동혈': '死則同穴'}
+NOPRE = {N(x) for x in '조용'.split()}   # 調用(벼슬아치를 뽑아 씀)보다 '조용히'의 우리말로 읽히는 일이 훨씬 많음
+
+
+def fix():
+    for f, h in FIX.items():
+        f = N(f)
+        if f in A: A[f] = h
+    D['p'] = sorted(set(D.get('p', [])) - NOPRE)
+
+
 def main(dirs):
+    if dirs == ['--fix']:   # 말뭉치 없이 고침표만 적용
+        fix(); json.dump(D, open(os.path.join(WEB, 'hj_dict.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print('고침표 적용'); return
+    for f, h in FIX.items():
+        if N(f) in A: A[N(f)] = h
     ann, plain = count(dirs)
     rate = lambda f: (ann[f], plain[f], ann[f] / (ann[f] + plain[f]) if ann[f] + plain[f] else None)
     X, P, K = set(), set(), collections.Counter()
@@ -97,6 +113,7 @@ def main(dirs):
         if len(G(f)) < 2 or f in NATIVE or (a + p >= 50 and r < 0.02): X.add(f); K['x'] += 1; continue
         if f not in A: continue
         k = kind(A[f]); K[k] += 1
+        if f in NOPRE: continue
         if k in ('관직', '지명', '성어') and (r is None or a + p < 20 or r >= 0.05): P.add(f)   # 인명·고유는 2026-12-18 기준으로 미리 달지 않음
     D['p'] = sorted(P); D['x'] = sorted(X)
     json.dump(D, open(os.path.join(WEB, 'hj_dict.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))

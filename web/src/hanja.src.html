@@ -268,6 +268,29 @@ $('dictFile').onchange=async e=>{
 const isH=c=>/^[가-힣ᄀ-ᇿꥠ-꥿ힰ-퟿]+$/.test(c);
 const PUN=/^[“”"‘’'(（《「『〔\[]+|[“”"‘’'),.!?）》」』〕\]]+$/g;
 let S=[];
+// 성어 사전(hj_sy.json, libhangul hanja.txt의 4~8음절 한자어): 현대 음 열쇠 → 한자. 옛 표기 본문도 같은 열쇠로 바꿔 찾는다(training/hj_dict_sy.py와 같은 규칙)
+let SY=null;
+const SYP=fetch('hj_sy.json').then(r=>r.ok?r.json():null).then(d=>{ SY=d; }).catch(()=>{});   // 처음 그리기 전에 기다린다(시작 부분)
+const YV={0x1163:0x1161,0x1167:0x1165,0x116D:0x1169,0x1172:0x116E,0x1168:0x1166,0x1164:0x1162}, IY=new Set([...Object.keys(YV).map(Number),0x1175]);
+function syKey(str){ const o=[...str.normalize('NFC').normalize('NFD')].map(c=>c.codePointAt(0)), r=[]; let i=0;
+  while(i<o.length){ let c=o[i];
+    if (c>=0x1100 && c<=0x115F){ let v=i+1<o.length?o[i+1]:0;
+      if (v===0x119E) v=0x1161; else if (v===0x11A1) v=0x1162;
+      if (c===0x1103 && IY.has(v)) c=0x110C; else if (c===0x1110 && IY.has(v)) c=0x110E;
+      if (c===0x1105) c=0x1102; if (c===0x1102 && IY.has(v)) c=0x110B;
+      if ([0x110C,0x110E,0x1109,0x110D,0x110A].includes(c) && YV[v]) v=YV[v];
+      if ([0x1107,0x1111,0x1106,0x1108].includes(c) && v===0x1173) v=0x116E;
+      if (c!==0x110B && v===0x1174) v=0x1175;
+      r.push(c); if (v){ r.push(v); i+=2; } else i++; continue; }
+    if (c===0x119E) c=0x1161; else if (c===0x11A1) c=0x1162; r.push(c); i++; }
+  return String.fromCodePoint(...r).normalize('NFC'); }
+// 어절 안 어디서든 4~8글자 성어를 찾는다(앞쪽에 사전이 못 잡는 글자가 있어도)
+function syHits(g){ const out=[]; if (!SY) return out;
+  for (let i=0;i<=g.length-4;){ let hit=null;
+    for (let L=Math.min(8,g.length-i);L>=4;L--){ const part=g.slice(i,i+L); if (!part.every(isH)) continue; const v=SY[syKey(part.join(''))];
+      if (v){ const opts=Array.isArray(v)?v:[v]; hit={i,L,f:part.join(''),kind:'auto',keep:1,opts:opts.slice(0,4)}; break; } }
+    if (hit){ out.push(hit); i+=hit.L; } else i++; }
+  return out; }
 function annotWord(w){
   const g=G(w), out=[]; let i=0;
   while(i<g.length){ let hit=null;
@@ -283,6 +306,7 @@ function annotWord(w){
       if(C[f] && L>=2){hit={i,L,f,kind:'cand',opts:C[f]};break;} }
     if(!hit) break; out.push(hit); i+=hit.L; }
   while(out.length){ const last=out[out.length-1], rest=g.slice(last.i+last.L).join('').replace(PUN,''); if(rest===''||T.has(rest)||last.keep) break; out.pop(); }
+  const sy=syHits(g); if (sy.length){ const keep=out.filter(h=>!sy.some(y=>h.i<y.i+y.L && y.i<h.i+h.L)); return {g, out:[...keep,...sy].sort((a,b)=>a.i-b.i)}; }
   return {g,out};
 }
 // LLM이 단 병기(LLMSP[면] = [[시작, 끝, 한자], ...], 면 글의 글자(grapheme) 자리)를 어절 안 자리로 바꿔 사전으로 검사한다.
@@ -868,7 +892,7 @@ function start(){
   if (IN){ $('newPasteBar').hidden=false; const n=IN.pages.reduce((a,p)=>a+G(p.text.replace(/\s/g,'')).length,0);
     $('srcInfo').textContent=`${IN.name||'판독 결과'} · ${IN.pages.length}면 · ${n.toLocaleString()}자 (${new Date(IN.made||Date.now()).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}에 넘겨받음)`; }
   else { $('srcTitle').textContent='글 넣기'; }
-  if (await loadDict()) start();
+  if (await loadDict()){ await SYP; start(); }
   else { $('dictCard').hidden=false; if (!IN){ $('pasteBox').hidden=false; } }
 })();
 </script></body></html>

@@ -17,7 +17,7 @@
 # 정답 문장은 이 저장소에 올리지 않는다(드라이브에만 둔다).
 import os, sys, re, io, json, glob, time, zipfile, shutil, unicodedata, requests
 RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
-ROOT = '/content/drive/MyDrive/방각본_판독기'
+ROOT = '/content/drive/MyDrive/고소설_판독기'
 nfc = lambda s: unicodedata.normalize('NFC', s)
 TAG = globals().get('PB_TAG', 'p5'); MAXPAGES = globals().get('PB_MAXPAGES', 160); REDO = globals().get('PB_REDO', False)
 if 'E' not in globals() or 'read_gt' not in globals().get('E', {}) or E.get('_tag') != TAG:

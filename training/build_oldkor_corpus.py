@@ -13,7 +13,7 @@
 #   OK_DRY = True;  exec(requests.get(RAW + 'training/build_oldkor_corpus.py').text)   # 무엇을 넣고 빼는지만 찍어 봄
 #   OK_DRY = False; exec(...)                                                            # 4_말뭉치_비공개/byt5_oldkor/corpus.jsonl.gz 저장
 import os, re, io, json, gzip, glob, zipfile, html, random, collections, unicodedata, time
-ROOT = '/content/drive/MyDrive/방각본_판독기'
+ROOT = '/content/drive/MyDrive/고소설_판독기'
 OUTD = ROOT + '/4_말뭉치_비공개/byt5_oldkor'
 DRY = globals().get('OK_DRY', True)
 nfc = lambda s: unicodedata.normalize('NFC', s)

@@ -15,7 +15,7 @@ LC_FRACS = globals().get('LC_FRACS', [0.25, 0.5, 1.0]); LC_EP = globals().get('L
 LC_BOOKS = globals().get('LC_BOOKS', False); LC_NAH = globals().get('LC_NAH', 25000); LC_NKP = globals().get('LC_NKP', 10**9); LC_REP_BOOK = globals().get('LC_REP_BOOK', 3)
 #   빨리 돌리려면(그래픽 카드가 느릴 때): LC_NAH(AI허브 목판본 행), LC_NKP(경판 행), LC_REP_BOOK(원문+정답 작품 되풀이)을 줄인다. 세 몫에 똑같이 적용된다.
 LC_REF = globals().get('LC_REF', 'p7')
-ROOT = '/content/drive/MyDrive/방각본_판독기'; OUTF = ROOT + '/기록/학습곡선_필사본.json'
+ROOT = '/content/drive/MyDrive/고소설_판독기'; OUTF = ROOT + '/기록/학습곡선_필사본.json'
 RES = json.load(open(OUTF)) if os.path.exists(OUTF) else {}
 tag_of = lambda f: f'lc{int(round(f * 100))}'
 todo_train = [f for f in LC_FRACS if not os.path.exists(ROOT + f'/1_모델/svtrv2_model_{tag_of(f)}.pt') or RES.get(tag_of(f), {}).get('학습') != '끝']

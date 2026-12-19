@@ -4,7 +4,7 @@
 # 지울 덩어리 안에 면 표시(<3-a> 등)나 옛한글(옛 한컴 코드)이 있으면 지우지 않고 알려 준다(원문을 잘못 지우지 않게).
 import os, re, glob, shutil, datetime, unicodedata
 nfc = lambda s: unicodedata.normalize('NFC', s)
-ROOT = '/content/drive/MyDrive/방각본_판독기'; VD = glob.glob(ROOT + '/8_*')[0]
+ROOT = '/content/drive/MyDrive/고소설_판독기'; VD = glob.glob(ROOT + '/8_*')[0]
 GS_WORK = globals().get('GS_WORK', '110'); DRY = globals().get('GS_DRY', True)
 PAT = re.compile(r'《[^《]*?【원전】\s*\d+집\s*\d+면', re.S)
 work = [d for d in glob.glob(VD + '/*/*') if os.path.isdir(d) and re.match(rf'{GS_WORK}\.\s', nfc(os.path.basename(d)))][0]

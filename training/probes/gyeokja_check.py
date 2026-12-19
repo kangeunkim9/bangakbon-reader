@@ -4,7 +4,7 @@
 #   '격자'가 몇 번, 어느 책에, 어떤 모양(홀로 쓴 '격자', 괄호 안, 앞뒤 글자)으로 나오는지 센다. 검증 필사본 정답도 함께 본다.
 # 결과는 화면에만 찍는다(정답 문장은 앞뒤 몇 글자만).
 import os, re, json, glob, collections, unicodedata, requests
-ROOT = '/content/drive/MyDrive/방각본_판독기'
+ROOT = '/content/drive/MyDrive/고소설_판독기'
 RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 nfc = lambda s: unicodedata.normalize('NFC', s)
 _s = requests.get(RAWG + 'training/build_lm_pilsa.py', timeout=60).text

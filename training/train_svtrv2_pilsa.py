@@ -15,10 +15,10 @@ SV_ADD = globals().get('SV_ADD', False)
 # 결과 파일 이름은 SV_TAG(기본: 짧은 학습 p2, 처음부터 학습 p3). 사이트 모델 p1 파일은 덮어쓰지 않는다.
 SV_TAG = globals().get('SV_TAG', 'p2' if SV_ADD else 'p3'); SV_EP = globals().get('SV_EP', 3 if SV_ADD else 6)
 # SV_FROM='p3'처럼 주면 그 모델에서 이어서 배운다(예: SV_FROM='p3'; SV_TAG='p4'; SV_EP=4; SV_LR=5e-5)
-SV_INIT = '/content/drive/MyDrive/방각본_판독기/1_모델/svtrv2_model_' + globals().get('SV_FROM', 'p1' if SV_ADD else 'v2') + '.pt'
+SV_INIT = '/content/drive/MyDrive/고소설_판독기/1_모델/svtrv2_model_' + globals().get('SV_FROM', 'p1' if SV_ADD else 'v2') + '.pt'
 # 끝 시험표는 지금 사이트 모델과 나란히 놓는다. 사이트 모델이 바뀌면 셀에서 SV_BASE='p4'처럼 준다(기본 p1).
 TAG0, TAG1 = globals().get('SV_BASE', 'p1'), SV_TAG
-SV_CMP = '/content/drive/MyDrive/방각본_판독기/1_모델/svtrv2_model_' + TAG0 + '.pt'
+SV_CMP = '/content/drive/MyDrive/고소설_판독기/1_모델/svtrv2_model_' + TAG0 + '.pt'
 import requests
 RAW = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/'
 _src = requests.get(RAW + 'train_svtrv2.py', timeout=60).text

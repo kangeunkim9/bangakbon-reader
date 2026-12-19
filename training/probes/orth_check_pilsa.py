@@ -10,7 +10,7 @@
 # 결과: '기록/필사본_표기점검_<시각>.json'. 정답 문장은 남기지 않고 개수만 남긴다.
 import os, re, json, zipfile, collections, unicodedata, datetime, glob, sys, requests
 import numpy as np
-ROOT = '/content/drive/MyDrive/방각본_판독기'
+ROOT = '/content/drive/MyDrive/고소설_판독기'
 RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 nfc = lambda s: unicodedata.normalize('NFC', s); nfd = lambda s: unicodedata.normalize('NFD', s)
 fixt = lambda s: nfc(nfd(s).replace('ᅌ', 'ᄋ'))

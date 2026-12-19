@@ -11,7 +11,7 @@ import numpy as np, torch, torch.nn as nn, torch.nn.functional as F
 from PIL import Image, ImageOps
 from rapidfuzz.distance import Levenshtein as Lv
 from google.colab import drive; drive.mount('/content/drive')
-ROOT = '/content/drive/MyDrive/방각본_판독기'; DEV = 'cuda' if torch.cuda.is_available() else 'cpu'
+ROOT = '/content/drive/MyDrive/고소설_판독기'; DEV = 'cuda' if torch.cuda.is_available() else 'cpu'
 RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 SV = globals().get('SV_MODEL', ROOT + '/1_모델/svtrv2_model_v2.pt')
 

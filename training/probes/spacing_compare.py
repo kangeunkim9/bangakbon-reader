@@ -20,7 +20,7 @@
 import os, re, gzip, json, time, random, difflib, unicodedata, glob, io
 import numpy as np, requests
 
-ROOT = globals().get('ROOT', '/content/drive/MyDrive/방각본_판독기')
+ROOT = globals().get('ROOT', '/content/drive/MyDrive/고소설_판독기')
 SPD = ROOT + '/4_말뭉치_비공개/띄어쓰기/'
 RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 SPC_RUN = globals().get('SPC_RUN', ['site', 'v2', 'v2_mod', 'byt5'])

@@ -9,7 +9,7 @@
 import json, os, time, shutil, datetime, requests, concurrent.futures as cf
 from google.colab import userdata
 
-REC = '/content/drive/MyDrive/방각본_판독기/기록'
+REC = '/content/drive/MyDrive/고소설_판독기/기록'
 LST = REC + '/한자병기_검토_목록.json'
 OUT_CLS = REC + '/한자병기_검토_분류.json'
 CATS_ON = ['지명', '왕조·연호', '관직', '서명', '성어·고사', '제도·의례', '뜻 구별']

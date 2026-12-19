@@ -13,7 +13,7 @@
 import os, re, json, gzip, random, time, math, datetime
 import numpy as np, torch
 
-ROOT = os.environ.get('ROOT', '/content/drive/MyDrive/방각본_판독기')
+ROOT = os.environ.get('ROOT', '/content/drive/MyDrive/고소설_판독기')
 CORPUS = ROOT + '/4_말뭉치_비공개/byt5_oldkor/corpus.jsonl.gz'
 OUT = ROOT + '/1_모델/byt5_oldkor'
 LOG = ROOT + '/기록'

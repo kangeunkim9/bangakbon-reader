@@ -6,7 +6,7 @@
 # 쓰는 법: LMP_MINC=2; LMP_UNIT='line'; exec(requests.get(RAW + 'training/build_lm_pilsa.py').text)
 #   LMP_UNIT='line'이면 한 행을 한 덩어리로 센다(사이트가 행마다 따로 읽기 때문). 'book'이면 책 하나를 이어 붙여 센다.
 import os, re, json, gzip, zipfile, collections, unicodedata, time, requests
-ROOT = '/content/drive/MyDrive/방각본_판독기'
+ROOT = '/content/drive/MyDrive/고소설_판독기'
 RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 nfc = lambda s: unicodedata.normalize('NFC', s); nfd = lambda s: unicodedata.normalize('NFD', s)
 MINC = globals().get('LMP_MINC', 2); UNIT = globals().get('LMP_UNIT', 'line')

@@ -6,7 +6,7 @@
 import os, json, time, requests, concurrent.futures as cf
 from google.colab import userdata
 KEY = userdata.get('OPENDICT_KEY')
-ROOT = '/content/drive/MyDrive/방각본_판독기'
+ROOT = '/content/drive/MyDrive/고소설_판독기'
 OUT = ROOT + '/기록/hj_gloss_raw.json'
 GL_TEST = globals().get('GL_TEST', True); GL_WORKERS = globals().get('GL_WORKERS', 6)
 D = requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/web/hj_dict.json', timeout=60).json()

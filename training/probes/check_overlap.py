@@ -2,11 +2,11 @@
 # 학습 코드와는 따로 도는 확인용이다. 검증 폴더의 글은 여기서만 읽고 학습에는 쓰지 않는다.
 # 방법: 띄어쓰기·문장부호를 뺀 글자열을 12글자씩 잘라(12-gram), 검증 작품의 12-gram 가운데
 #       학습 자료의 한 책에도 들어 있는 비율을 책마다 센다. 같은 판본이면 대개 50%를 넘고, 다른 판본이면 몇 % 안팎이다.
-# 결과: 화면 출력과 드라이브 방각본_판독기/검증_학습_겹침.tsv
+# 결과: 화면 출력과 드라이브 고소설_판독기/검증_학습_겹침.tsv
 import os, re, json, glob, zipfile, unicodedata, collections, zlib, sys, subprocess
 subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'hypua2jamo'], check=False)
 import hypua2jamo                            # 한양 PUA(옛한글 사용자 정의 영역) -> 첫가끝 자모
-ROOT = '/content/drive/MyDrive/방각본_판독기'
+ROOT = '/content/drive/MyDrive/고소설_판독기'
 N = 12
 nfc = lambda s: unicodedata.normalize('NFC', s)
 KEEP = re.compile(r'[^\w〃□]')

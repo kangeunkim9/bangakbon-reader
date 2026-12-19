@@ -12,7 +12,7 @@ import os, json, csv, shutil, glob, unicodedata, collections, requests
 try:
     from google.colab import drive; drive.mount('/content/drive')
 except Exception: pass
-ROOT = os.environ.get('BANGAKBON_ROOT', '/content/drive/MyDrive/방각본_판독기')
+ROOT = os.environ.get('BANGAKBON_ROOT', '/content/drive/MyDrive/고소설_판독기')
 INBOX = ROOT + '/7_보내준_면'
 OD_NAME = globals().get('OD_NAME', 'bangakbon_corrections_v1')
 OUT = ROOT + '/9_공개자료/' + OD_NAME

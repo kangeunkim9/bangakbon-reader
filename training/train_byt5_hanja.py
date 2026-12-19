@@ -14,7 +14,7 @@
 #      앞 학습 결과에서 이어 더 배우려면  !INIT=1 STEPS=1000 python train_byt5_hanja.py
 #      런타임이 끊기면 같은 명령을 다시 실행하면 저장된 걸음부터 이어 감(1_모델/byt5_hanja/ckpt.pt)
 #      옛한글을 먼저 익힌 모델(pretrain_byt5_oldkor.py)에서 시작하고 결과를 따로 두려면
-#        !BASE=/content/drive/MyDrive/방각본_판독기/1_모델/byt5_oldkor/model OUT=/content/drive/MyDrive/방각본_판독기/1_모델/byt5_hanja_ok python train_byt5_hanja.py
+#        !BASE=/content/drive/MyDrive/고소설_판독기/1_모델/byt5_oldkor/model OUT=/content/drive/MyDrive/고소설_판독기/1_모델/byt5_hanja_ok python train_byt5_hanja.py
 #
 # 사전과 합치기(12월 6일)
 #   학습 자료로 '표기→한자' 사전을 만들어(사이트 사전 방식과 같은 규칙) 어절마다 후보를 내고,
@@ -35,7 +35,7 @@
 import os, re, json, gzip, random, time, math, unicodedata, collections, datetime
 import torch, torch.nn as nn, torch.nn.functional as F
 
-ROOT = os.environ.get('ROOT', '/content/drive/MyDrive/방각본_판독기')
+ROOT = os.environ.get('ROOT', '/content/drive/MyDrive/고소설_판독기')
 DATA = ROOT + '/4_말뭉치_비공개/byt5_hanja'
 OUT = os.environ.get('OUT', ROOT + '/1_모델/byt5_hanja')
 LOG = ROOT + '/기록'

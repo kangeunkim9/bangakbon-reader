@@ -9,7 +9,7 @@ import os, io, re, glob, json, gzip, zipfile, shutil, random, time, collections,
 import numpy as np, torch, torch.nn as nn
 from PIL import Image, ImageOps, ImageFilter
 from google.colab import drive; drive.mount('/content/drive')
-ROOT = '/content/drive/MyDrive/방각본_판독기'
+ROOT = '/content/drive/MyDrive/고소설_판독기'
 RAW = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/'
 get = lambda f: requests.get(RAW + f, timeout=60).text
 

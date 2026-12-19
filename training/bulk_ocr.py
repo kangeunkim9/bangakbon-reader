@@ -1,10 +1,10 @@
 # 한글 고소설 자동 판독기 대량 판독 (Colab에서 돌림)
 #
 # 쓰는 법
-#   1) 드라이브 '방각본_판독기/판독할_PDF' 폴더에 PDF를 넣는다.
+#   1) 드라이브 '고소설_판독기/판독할_PDF' 폴더에 PDF를 넣는다.
 #      위키미디어 공용 파일은 같은 폴더의 commons.txt에 'File:…pdf' 이름을 한 줄에 하나씩 적어도 된다.
 #   2) Colab에서 이 파일을 실행한다(런타임 유형은 GPU 권장, CPU도 된다).
-#   3) '방각본_판독기/판독결과'에 책마다 .json(판독기에서 불러오기용)과 .txt(판독문)가 생긴다.
+#   3) '고소설_판독기/판독결과'에 책마다 .json(판독기에서 불러오기용)과 .txt(판독문)가 생긴다.
 #   4) 판독기에 같은 PDF와 .json을 함께 끌어다 놓고 '판독 시작'을 누르면, 다시 읽지 않고 바로 검수 화면이 뜬다.
 #
 # 행 나누기는 판독기와 같은 seg.py를 GitHub에서 받아 쓴다. 판독은 학습 때와 같은 전처리(prep)를 쓴다.
@@ -14,7 +14,7 @@ import numpy as np, cv2, fitz, regex, requests
 from PIL import Image, ImageOps
 from scipy.signal import find_peaks
 
-ROOT = os.environ.get('BANGAKBON_ROOT', '/content/drive/MyDrive/방각본_판독기')
+ROOT = os.environ.get('BANGAKBON_ROOT', '/content/drive/MyDrive/고소설_판독기')
 IN, OUT = ROOT + '/5_판독할_PDF', ROOT + '/6_판독결과'
 REPO = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 UA = {'User-Agent': 'KoreanWoodblockOCR/0.1 (https://kangeunkim9.github.io; academic research) python-requests'}

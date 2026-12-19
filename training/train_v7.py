@@ -6,7 +6,7 @@ import os, io, re, glob, json, gzip, lzma, base64, zipfile, shutil, random, time
 import numpy as np
 from scipy.signal import find_peaks
 from google.colab import drive; drive.mount('/content/drive')
-ROOT='/content/drive/MyDrive/방각본_판독기'
+ROOT='/content/drive/MyDrive/고소설_판독기'
 # ==== 공통 코드: 데이터 읽기, 모델, 학습, 평가 ====
 import os, glob, random, unicodedata, json, math, time
 import numpy as np, torch, torch.nn as nn, torch.nn.functional as F

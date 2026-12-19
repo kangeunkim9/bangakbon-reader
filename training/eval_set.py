@@ -11,14 +11,14 @@
 #      구간은 첫 모델로 정하고, 두 모델 모두 같은 구간과 비교한다. 첫 모델 오류율이 40%를 넘는 면은 정답에 없는 면으로 보고 뺀다.
 #   4) 작품별, 묶음별(경판·완판·필사본) 오류율을 찍고 '기록/검증세트_<A>_<B>.json'과 .tsv로 남긴다.
 # 채점은 eval_book.py와 같이 한글 글자(옛한글 포함)만 센다. 정답 문장은 저장소에 올리지 않는다.
-# ByT5로 후보 고르기(12월 6일): EV_T5='/content/drive/MyDrive/방각본_판독기/1_모델/byt5_oldkor/model'이면
+# ByT5로 후보 고르기(12월 6일): EV_T5='/content/drive/MyDrive/고소설_판독기/1_모델/byt5_oldkor/model'이면
 #   언어 모델 빔 탐색의 후보 10개를 옛한글을 익힌 ByT5에 보여 주고, 후보끼리 다른 부분을 가린 채 그 자리에 무엇이 오기 쉬운지
 #   (ByT5가 배운 '가린 곳 맞히기' 그대로)를 점수로 받아 빔 점수에 더한다(세기 EV_T5G). 앞 행 판독을 앞 문맥으로 함께 준다.
 #   이때 보정 세기는 사이트와 같이 묶음마다 다르게(경판 0.3·1.0, 완판 0.1·0.3, 필사본 0.2·0.6) 쓴다.
 import os, re, json, time, glob, collections, unicodedata, requests
 import numpy as np
 RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
-ROOT = '/content/drive/MyDrive/방각본_판독기'
+ROOT = '/content/drive/MyDrive/고소설_판독기'
 nfc = lambda s: unicodedata.normalize('NFC', s)
 EV_A = globals().get('EV_A', 'p4'); EV_B = globals().get('EV_B', 'p5'); EV_PAGES = globals().get('EV_PAGES', 12); EV_LM = globals().get('EV_LM', True)
 # EV_AB: 둘째 모델(EV_B)만 언어 모델 세기를 여러 값으로 읽어 본다. [(alpha, beta), ...]

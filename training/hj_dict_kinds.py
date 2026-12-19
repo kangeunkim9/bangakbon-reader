@@ -121,4 +121,4 @@ def main(dirs):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1:] or ['/content/drive/MyDrive/방각본_판독기/4_말뭉치_비공개'])
+    main(sys.argv[1:] or ['/content/drive/MyDrive/고소설_판독기/4_말뭉치_비공개'])

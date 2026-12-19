@@ -15,7 +15,7 @@
 import os, re, glob, gzip, json, time, zlib, difflib, unicodedata, collections
 import numpy as np, requests
 
-ROOT = globals().get('ROOT', '/content/drive/MyDrive/방각본_판독기')
+ROOT = globals().get('ROOT', '/content/drive/MyDrive/고소설_판독기')
 RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 SPD = ROOT + '/4_말뭉치_비공개/띄어쓰기/'
 TEST_SHARE = globals().get('TEST_SHARE', 0.2)

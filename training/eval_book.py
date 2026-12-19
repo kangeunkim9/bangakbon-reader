@@ -12,7 +12,7 @@
 # 정답에 면 표시(<pb>)가 있으면 '면 맞춰 채점'도 한다: 판독 면을 정답 면에 짝지어, 정답에 있는 면끼리 정답 순서로 맞춘다.
 import os, sys, re, json, time, glob, collections, unicodedata, traceback, requests
 RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
-ROOT = '/content/drive/MyDrive/방각본_판독기'
+ROOT = '/content/drive/MyDrive/고소설_판독기'
 nfc = lambda s: unicodedata.normalize('NFC', s)
 natkey = lambda s: [int(x) if x.isdigit() else x for x in re.split(r'(\d+)', nfc(s))]
 IMG = ('.jpg', '.jpeg', '.png', '.tif', '.tiff')

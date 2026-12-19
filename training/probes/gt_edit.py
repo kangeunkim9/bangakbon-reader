@@ -1,7 +1,7 @@
 # 검증 작품 정답 파일을 손으로 정한 대로 고치는 셀(Colab). 모델은 쓰지 않는다.
 # 쓰는 법: GE_OPS = '기록/정답_손수정_2026-12-15.json'; GE_DRY = True; exec(requests.get(RAW + 'training/probes/gt_edit.py').text)  ← 미리 보기
 #          GE_DRY = False 로 다시 돌리면 고친다.
-# GE_OPS: 드라이브 '방각본_판독기' 아래 JSON 파일 경로(또는 목록 자체). 한 항목은
+# GE_OPS: 드라이브 '고소설_판독기' 아래 JSON 파일 경로(또는 목록 자체). 한 항목은
 #   {"work": "23", "file": "정답_권01.txt", "find": "고칠 자리의 글(정답 파일에서 그대로)", "replace": "바꿀 글", "why": "까닭"}
 #   find는 정답 파일에서 꼭 한 곳만 나와야 한다(옛 한컴 코드(PUA) 파일은 풀어 쓴 글로 찾고, 넣는 글은 같은 코드로 바꿔 넣는다).
 #   정답 문장이 들어 있으므로 GE_OPS 파일은 드라이브에만 두고 저장소에 넣지 않는다.
@@ -9,7 +9,7 @@
 # 기록: '기록/정답_손수정_반영_<시각>.json'
 import os, re, json, glob, shutil, datetime, unicodedata
 nfc = lambda s: unicodedata.normalize('NFC', s)
-ROOT = globals().get('GE_ROOT', '/content/drive/MyDrive/방각본_판독기')
+ROOT = globals().get('GE_ROOT', '/content/drive/MyDrive/고소설_판독기')
 VD = glob.glob(ROOT + '/8_*')[0]
 DRY = globals().get('GE_DRY', True)
 try: import hypua2jamo

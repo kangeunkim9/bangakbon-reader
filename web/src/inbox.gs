@@ -1,17 +1,26 @@
 // 한글 고소설 자동 판독기 학습 자료 받는 창구 (Google Apps Script 웹 앱)
 // 판독기에서 '학습용으로 보내기'를 누르면 면 사진(JPEG)과 고친 판독문(JSON)이
-// 내 드라이브 방각본_판독기/7_보내준_면/받은날짜 폴더에 쌓인다.
+// 내 드라이브 고소설_판독기/7_보내준_면/받은날짜 폴더에 쌓인다.
 // 한자 병기 창에서 '검수 끝, 학습용으로 보내기'로 보낸 병기는 5_한자_병기/받은날짜 폴더에 쌓인다.
-// '문제 알리기'로 보낸 글은 방각본_판독기/6_문제_알림 폴더에 하나씩 쌓인다(GitHub 계정 없이 보낼 수 있게).
+// '문제 알리기'로 보낸 글은 고소설_판독기/6_문제_알림 폴더에 하나씩 쌓인다(GitHub 계정 없이 보낼 수 있게).
 // 배포: 배포 → 새 배포 → 웹 앱, 실행 사용자 '나', 액세스 '모든 사용자'
 
-var ROOT = '방각본_판독기', BOX = '7_보내준_면', REPORT = '6_문제_알림', HANJA = '5_한자_병기';
+var ROOT = '고소설_판독기', OLD_ROOT = '방각본_판독기',   // 2026-12-20에 폴더 이름을 바꿈. 예전 이름 폴더가 남아 있으면 그쪽을 쓴다(새로 만들지 않게)
+    BOX = '7_보내준_면', REPORT = '6_문제_알림', HANJA = '5_한자_병기';
 var MAX_IMAGE = 15 * 1024 * 1024;   // 사진 한 장 15MB까지
 var MAX_PER_DAY = 1000;             // 하루에 받는 면 수 상한
 
 function folder_(parent, name) {
   var it = parent.getFoldersByName(name);
   return it.hasNext() ? it.next() : parent.createFolder(name);
+}
+
+// 판독기 폴더: 새 이름 → 예전 이름 → 없으면 새 이름으로 만든다
+function root_() {
+  var d = DriveApp.getRootFolder(), it = d.getFoldersByName(ROOT);
+  if (it.hasNext()) return it.next();
+  var old = d.getFoldersByName(OLD_ROOT);
+  return old.hasNext() ? old.next() : d.createFolder(ROOT);
 }
 
 function out_(o) {
@@ -33,7 +42,7 @@ function addWho_(w, d) {
 }
 // 처음 한 번: 지금까지 받은 JSON을 훑어 목록을 만든다
 function rebuildWho_() {
-  var w = {}, root = folder_(folder_(DriveApp.getRootFolder(), ROOT), BOX), days = root.getFolders();
+  var w = {}, root = folder_(root_(), BOX), days = root.getFolders();
   while (days.hasNext()) {
     var fs = days.next().getFilesByType('application/json');
     while (fs.hasNext()) { try { addWho_(w, JSON.parse(fs.next().getBlob().getDataAsString())); } catch (e) {} }
@@ -58,7 +67,7 @@ function report_(d) {
   var text = String(d.text || '').slice(0, 4000).trim();
   if (!text) return out_({ok: false, error: 'empty'});
   var r = {text: text, env: String(d.env || '').slice(0, 2000), from: String(d.from || '').slice(0, 100), at: String(d.at || ''), receivedAt: new Date().toISOString()};
-  var dir = folder_(folder_(DriveApp.getRootFolder(), ROOT), REPORT);
+  var dir = folder_(root_(), REPORT);
   var id = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd_HHmmss') + '_' + Utilities.getUuid().slice(0, 6);
   dir.createFile(id + '.txt', '[문제 알림] ' + r.receivedAt + '\n\n' + r.text + '\n\n---\n' + r.env + '\n' + r.from, 'text/plain');
   return out_({ok: true, id: id});
@@ -70,7 +79,7 @@ function hanja_(d) {
   var s = JSON.stringify(d); if (s.length > 2000000) return out_({ok: false, error: 'too_large'});
   d.receivedAt = new Date().toISOString();
   var day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
-  var dir = folder_(folder_(folder_(DriveApp.getRootFolder(), ROOT), HANJA), day);
+  var dir = folder_(folder_(root_(), HANJA), day);
   var id = Utilities.formatDate(new Date(), 'Asia/Seoul', 'HHmmss') + '_' + Utilities.getUuid().slice(0, 8);
   dir.createFile(id + '.json', JSON.stringify(d, null, 1), 'application/json');
   return out_({ok: true, id: id});
@@ -99,7 +108,7 @@ function doPost(e) {
     } catch (x) {}
     try { var w = who_() || rebuildWho_(); addWho_(w, d); props.setProperty('who', JSON.stringify(w)); } catch (x) {}
 
-    var root = folder_(folder_(DriveApp.getRootFolder(), ROOT), BOX);
+    var root = folder_(root_(), BOX);
     var dir = folder_(root, day);
     var id = Utilities.formatDate(new Date(), 'Asia/Seoul', 'HHmmss') + '_' + Utilities.getUuid().slice(0, 8);
     var img = dir.createFile(Utilities.newBlob(bytes, 'image/jpeg', id + '.jpg'));

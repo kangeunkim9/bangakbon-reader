@@ -11,7 +11,7 @@
 # 정답 문장은 찍지 않고 글자 짝과 개수만 찍는다.
 import os, re, glob, json, collections, unicodedata
 from rapidfuzz.distance import Levenshtein as Lv
-ROOT = globals().get('ROOT', '/content/drive/MyDrive/방각본_판독기')
+ROOT = globals().get('ROOT', '/content/drive/MyDrive/고소설_판독기')
 _rec = [d for d in os.listdir(ROOT) if unicodedata.normalize('NFC', d) == '기록'][0]   # 드라이브 이름이 NFD일 수 있어 NFC로 맞춰 찾는다
 _fs = sorted(f for f in os.listdir(ROOT + '/' + _rec) if re.match(r'판독_면진단_.*\.json$', unicodedata.normalize('NFC', f)))
 fn = globals().get('ER_FILE') or (ROOT + '/' + _rec + '/' + _fs[-1] if _fs else None)

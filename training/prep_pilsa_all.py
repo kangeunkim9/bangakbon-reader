@@ -4,7 +4,7 @@ import os, glob, tarfile, shutil, collections, requests
 src = requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/prep_aihub.py', timeout=60).text
 G_ = {'__name__': 'prep'}; exec(src, G_)
 from google.colab import drive; drive.mount('/content/drive')
-R = '/content/drive/MyDrive/방각본_판독기'
+R = '/content/drive/MyDrive/고소설_판독기'
 G_['WORK'] = W = '/content/pilsa_all'; G_['OUT'] = '/content/pilsa_lines_all'; G_['SRC'] = R + '/3_AI허브_원본/aihub_pilsa'
 os.makedirs(W, exist_ok=True); os.makedirs(G_['OUT'], exist_ok=True)
 for tf in (R + '/3_AI허브_원본/aihub_pilsa/download.tar', R + '/3_AI허브_원본/aihub_pilsa_ts/TS_2.tar'):

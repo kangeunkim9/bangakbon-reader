@@ -13,7 +13,7 @@
 # 본문 조각(장서각 공개 전사문)이 LLM 회사 서버로 간다. 이용자 화면 기능과 같은 조건.
 import os, re, json, glob, time, difflib, datetime, unicodedata, collections, requests, concurrent.futures as cf
 from google.colab import userdata
-ROOT = globals().get('LS_ROOT', '/content/drive/MyDrive/방각본_판독기')
+ROOT = globals().get('LS_ROOT', '/content/drive/MyDrive/고소설_판독기')
 GOLD = globals().get('LS_GOLD', ROOT + '/5_한자_병기/유이양문록_권11_한자병기_정답'); LOGD = ROOT + '/기록'
 LS_N = globals().get('LS_N', 0); LS_W = globals().get('LS_W', 6); LS_CH = globals().get('LS_CH', 700)
 N = lambda s: unicodedata.normalize('NFC', s)

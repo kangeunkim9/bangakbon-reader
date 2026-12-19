@@ -10,7 +10,7 @@
 # 기록: '기록/정답_반영_<시각>.json' (고친 것, 손으로 고칠 것)
 import os, re, json, glob, shutil, datetime, unicodedata, difflib
 nfc = lambda s: unicodedata.normalize('NFC', s)
-ROOT = '/content/drive/MyDrive/방각본_판독기'
+ROOT = '/content/drive/MyDrive/고소설_판독기'
 VD = glob.glob(ROOT + '/8_*')[0]
 DRY = globals().get('GA_DRY', True)
 HG = re.compile(r'[ᄀ-ᅟꥠ-꥿]+[ᅠ-ᆧힰ-ퟆ]+[ᆨ-ᇿퟋ-ퟻ]*|[가-힣]')

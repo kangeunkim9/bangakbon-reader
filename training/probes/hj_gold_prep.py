@@ -11,8 +11,8 @@ try:
 except ImportError:
     import subprocess; subprocess.run('pip -q install hypua2jamo', shell=True); import hypua2jamo
 
-SRC = glob.glob('/content/drive/MyDrive/방각본_판독기/8_검증용_작품/*/126*/정답/정답_권11.txt')[0]
-OUT = '/content/drive/MyDrive/방각본_판독기/기록/한자병기_새기준_정답작업'
+SRC = glob.glob('/content/drive/MyDrive/고소설_판독기/8_검증용_작품/*/126*/정답/정답_권11.txt')[0]
+OUT = '/content/drive/MyDrive/고소설_판독기/기록/한자병기_새기준_정답작업'
 PART = globals().get('HG_PART', 2000)   # 한 파일의 글자 수(띄어쓰기 빼고) 어림
 HZ = r'[㐀-鿿豈-﫿\U00020000-\U0002ffff]'
 

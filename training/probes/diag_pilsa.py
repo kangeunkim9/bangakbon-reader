@@ -14,7 +14,7 @@ import os, re, io, json, glob, time, collections, unicodedata, requests
 import numpy as np
 from PIL import Image, ImageDraw
 RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
-ROOT = '/content/drive/MyDrive/방각본_판독기'
+ROOT = '/content/drive/MyDrive/고소설_판독기'
 nfc = lambda s: unicodedata.normalize('NFC', s)
 DG_TAG = globals().get('DG_TAG', 'p6'); DG_PAGES = globals().get('DG_PAGES', 12)
 DG_WORKS = globals().get('DG_WORKS', [110, 117, 149, 150, 96, 23])

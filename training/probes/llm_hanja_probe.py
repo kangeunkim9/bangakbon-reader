@@ -14,7 +14,7 @@
 # 본문 조각이 DeepSeek·Anthropic 서버로 간다(장서각 공개 전사문). 이용자 화면 기능과 같은 조건.
 import os, re, json, gzip, random, time, datetime, unicodedata, collections, difflib, requests, concurrent.futures as cf
 from google.colab import userdata
-ROOT = globals().get('LH_ROOT', '/content/drive/MyDrive/방각본_판독기'); DATA = ROOT + '/4_말뭉치_비공개/byt5_hanja'; LOGD = ROOT + '/기록'
+ROOT = globals().get('LH_ROOT', '/content/drive/MyDrive/고소설_판독기'); DATA = ROOT + '/4_말뭉치_비공개/byt5_hanja'; LOGD = ROOT + '/기록'
 RAWT = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/'
 LH_N = globals().get('LH_N', 0); LH_W = globals().get('LH_W', 8); LH_CH = globals().get('LH_CH', 700)
 _s = requests.get(RAWT + 'train_byt5_hanja.py', timeout=60).text

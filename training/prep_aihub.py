@@ -1,8 +1,8 @@
-#@title ⑥ AI허브 목판본 → 행 단위 학습 자료 (드라이브 방각본_판독기/aihub 의 tar 파일들을 씀)
+#@title ⑥ AI허브 목판본 → 행 단위 학습 자료 (드라이브 고소설_판독기/aihub 의 tar 파일들을 씀)
 import os, re, io, glob, json, tarfile, zipfile, unicodedata, collections, shutil, time
 import numpy as np
 from PIL import Image
-SRC = '/content/drive/MyDrive/방각본_판독기/3_AI허브_원본/aihub'
+SRC = '/content/drive/MyDrive/고소설_판독기/3_AI허브_원본/aihub'
 WORK = '/content/aihub_work'; OUT = '/content/aihub_lines'
 os.makedirs(WORK, exist_ok=True); os.makedirs(OUT, exist_ok=True)
 dec = lambda s: re.sub(r'#U([0-9a-fA-F]{4})', lambda m: chr(int(m.group(1), 16)), s)

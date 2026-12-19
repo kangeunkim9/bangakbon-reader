@@ -13,7 +13,7 @@ import numpy as np, torch
 try:
     from google.colab import drive; drive.mount('/content/drive')
 except Exception: pass
-ROOT = '/content/drive/MyDrive/방각본_판독기'
+ROOT = '/content/drive/MyDrive/고소설_판독기'
 PR_N = globals().get('PR_N', 3000)
 PR_T5 = globals().get('PR_T5', ROOT + '/1_모델/byt5_oldkor/model')
 nfc = lambda s: unicodedata.normalize('NFC', s); random.seed(0)

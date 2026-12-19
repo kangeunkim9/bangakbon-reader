@@ -108,8 +108,8 @@ for k, l in SY.items():
 def pscore(h, off): return sum(math.log1p(POS[off + j][c]) for j, c in enumerate(h))
 H1 = {}
 for k, l in H2.items():
-    H1[k] = sorted(l, key=lambda h: (-HALF[0][h] // 3, -pscore(h, 0), h not in GL))[:5]
-    l.sort(key=lambda h: (-HALF[2][h] // 3, -pscore(h, 2), h not in GL)); del l[5:]
+    H1[k] = sorted(l, key=lambda h: (-HALF[0][h] // 3, h not in GL, -pscore(h, 0)))[:5]
+    l.sort(key=lambda h: (-HALF[2][h] // 3, h not in GL, -pscore(h, 2))); del l[5:]
 for k in list(H1):
     if H1[k] == H2[k]: del H1[k]   # 앞 조각 순서가 같으면 '_h'만 쓴다
 J1 = {}

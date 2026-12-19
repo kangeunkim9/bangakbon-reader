@@ -52,6 +52,7 @@ textarea{width:100%;min-height:160px;padding:10px;border:1px solid var(--line);b
 .s.auto{background:var(--autobg)} .s.auto sup,.s.pick sup{color:var(--auto);font-size:.8em;vertical-align:baseline}
 .s.cand{border-bottom:2px dotted var(--cand)} .s{position:relative} .s.cand sup{color:var(--cand);font-size:.7em;display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:100%;white-space:nowrap;background:var(--bg,#fff);padding:0 4px;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.18);z-index:5;line-height:1.4;pointer-events:none} .s.cand:hover sup,.s.cand:focus sup{display:block}   /* 후보 한자는 마우스를 올렸을 때만(본문에 한자가 너무 많아 보이지 않게). 누르면 고르기 */
 .s.pick{background:var(--candbg)}
+.s.cand.llm{border-bottom-style:solid}   /* LLM이 사전 후보 가운데서 고른 자리 */
 .s.off{background:none} .s.off sup{color:var(--off);text-decoration:line-through}
 #pop{position:absolute;z-index:9;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:8px;min-width:180px;max-width:min(380px,calc(100vw - 32px))}
 #pop .t{color:var(--muted);font-size:.78rem;margin-bottom:4px;font-family:var(--f-old)}
@@ -142,7 +143,7 @@ a{color:var(--accent)}
 
 <dialog id="keyHelp" aria-labelledby="khT">
   <div class="khHead"><h3 id="khT">API 키 받는 방법</h3><button type="button" class="khX" aria-label="닫기">✕</button></div>
-  <div class="khTabs" role="tablist"><button type="button" role="tab" data-p="deepseek">DeepSeek</button><button type="button" role="tab" data-p="anthropic">Claude (Anthropic)</button><button type="button" role="tab" data-p="google">Gemini (Google)</button></div>
+  <div class="khTabs" role="tablist"><button type="button" role="tab" data-p="deepseek">DeepSeek</button><button type="button" role="tab" data-p="anthropic">Claude (Anthropic)</button></div>
   <div class="khBody" data-p="deepseek"><ol>
     <li><a href="https://platform.deepseek.com" target="_blank" rel="noopener">platform.deepseek.com</a>에 들어가 가입하고 로그인해요. 채팅 사이트와는 다른 개발자용 사이트예요.</li>
     <li><b>Top up</b>(충전)에서 돈을 먼저 넣어요. 잔액이 없으면 키가 있어도 쓸 수 없어요(‘잔액 부족’ 오류).</li>
@@ -155,12 +156,6 @@ a{color:var(--accent)}
     <li><a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">API keys</a>에서 <b>Create Key</b>를 눌러 만들어요.</li>
     <li>나온 키(<code>sk-ant-</code>로 시작)를 바로 복사해요. 이때 한 번만 보여요.</li>
     <li>판독기에서 회사를 <b>Claude</b>로 고르고 키를 붙여 넣은 뒤 <b>시작</b>을 눌러요.</li></ol></div>
-  <div class="khBody" data-p="google" hidden><ol>
-    <li><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a>에 구글 계정으로 로그인해요.</li>
-    <li><b>Create API key</b>(또는 Get API key)를 눌러 키를 만들어요.</li>
-    <li>나온 키를 복사해요.</li>
-    <li>판독기에서 회사를 <b>Gemini</b>로 고르고 키를 붙여 넣은 뒤 <b>시작</b>을 눌러요.</li></ol>
-    <p class="khNote">결제 없이 무료 사용량으로 시작할 수 있어요. 다만 무료로 쓸 때는 구글 약관상 보낸 글이 구글 서비스 개선에 쓰일 수 있어요.</p></div>
   <p class="khNote">키는 비밀번호처럼 다뤄 주세요. 판독기는 키를 이 브라우저에만 두고 판독기 쪽으로 보내지 않아요. 요금은 키 계정에 붙어요. 회사 화면의 메뉴 이름은 바뀔 수 있어요.</p>
 </dialog>
 <section id="work" hidden>
@@ -169,10 +164,10 @@ a{color:var(--accent)}
     <div class="opts">
       <div class="opt rec">
         <b>LLM으로 달기 <span class="tag">추천</span></b>
-        <ul><li><b>지명·관직·고사를 잘 잡아요.</b> LLM이 본문에서 지명·나라 이름, 왕조·연호, 관직, 서명, 성어·고사, 제도·의례 용어를 한자와 함께 뽑아 목록으로 보여 주고, 확인한 것만 처음 나온 곳에 달아요. 사람 이름은 달지 않아요.</li>
+        <ul><li><b>맞는 한자를 후보 맨 앞에 올려 줘요.</b> 판독기 사전이 낸 후보 목록을 본문과 함께 LLM에게 보내, 문맥에 맞고 병기 기준에 드는 한자를 그 안에서만 고르게 해요. 고른 것은 <b>파란 밑줄</b>로 보이고, 누르면 고른 한자가 맨 앞에 있어요. 사전에 없는 한자를 지어내지 않아요.</li>
           <li>단 뒤에 <i>관직명은 모두 달아 줘</i>, <i>지명은 빼 줘</i>처럼 <b>고칠 내용을 문장으로</b> 쓸 수 있어요.</li></ul>
-        <small>내 LLM API 키(DeepSeek, Claude, Gemini 가운데 하나)가 필요해요. 띄어 쓴 본문이 고른 회사로 보내지고, 요금은 내 키 계정에 붙어요. 키는 이 브라우저에만 둬요.</small>
-        <div class="keyrow" id="chKeyRow" hidden><select id="chProv" aria-label="LLM 회사"><option value="deepseek">DeepSeek</option><option value="anthropic">Claude (Anthropic)</option><option value="google">Gemini (Google)</option></select><input id="chKey" type="password" placeholder="API 키" autocomplete="off" aria-label="API 키">
+        <small>내 LLM API 키(DeepSeek 또는 Claude)가 필요해요. 값이 싼 DeepSeek을 권해요. 띄어 쓴 본문이 고른 회사로 보내지고, 요금은 내 키 계정에 붙어요. 키는 이 브라우저에만 둬요.</small>
+        <div class="keyrow" id="chKeyRow" hidden><select id="chProv" aria-label="LLM 회사"><option value="deepseek">DeepSeek</option><option value="anthropic">Claude (Anthropic)</option></select><input id="chKey" type="password" placeholder="API 키" autocomplete="off" aria-label="API 키">
           <label><input type="checkbox" id="chKeep" checked> 이 브라우저에 기억</label>
           <button type="button" class="pri" id="chGo">시작</button>
           <a id="chGet" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">키 받는 곳</a> <button type="button" class="linkbtn" data-keyhelp>키 받는 방법</button></div>
@@ -188,7 +183,7 @@ a{color:var(--accent)}
   </div>
   <div class="card side" style="display:grid;gap:8px">
     <div class="llmTip" id="llmTip" hidden></div>
-    <div class="bar"><button id="llmRun" hidden title="본문을 LLM에게 보내 지명·관직·서명·성어·고사 같은 말을 한자와 함께 받아요. 목록을 확인하면 본문에 처음 나온 곳마다 달려요">LLM으로 지명·용어 뽑기</button><button id="llmBack" hidden>목록 지우기(사전 제안만)</button><span class="stat" id="stat"></span></div>
+    <div class="bar"><button id="llmRun" hidden title="본문과 사전 후보를 LLM에게 보내 문맥에 맞는 한자를 후보 안에서 고르게 해요. 고른 것은 파란 밑줄로 보여요(미리 달지는 않아요)">LLM으로 후보 고르기</button><button id="llmBack" hidden>LLM이 고른 것 지우기</button><span class="stat" id="stat"></span></div>
     <form class="cmd" id="cmdForm" autocomplete="off"><label for="cmd">고칠 내용</label><input id="cmd" placeholder="예: 부인 → 夫人, 관직명은 모두 달아 줘"><button type="submit" class="pri" id="cmdOk" title="바로 적용해요. LLM이 풀이한 지시는 미리 보기로 보여 주고 적용을 눌러야 바뀌어요">확인</button></form>
     <div class="llmStrip" id="llmStrip"></div>
     <div class="ent" id="entBox" hidden></div>
@@ -200,7 +195,7 @@ a{color:var(--accent)}
         <p>규칙으로 못 알아듣는 지시(예: <i>관직명으로 보이는 건 모두 달아 줘</i>)를 LLM에게 물어 지시로 바꿔요. 바꾼 지시도 먼저 미리 보기로 보여 주고, 적용은 직접 눌러야 해요.</p>
         <p class="warn">요금은 내 API 키 계정에 붙어요. 키는 이 브라우저에만 두고 판독기 쪽으로는 보내지 않아요.</p>
         <div class="bar"><label><input type="checkbox" id="llmOn"> LLM 쓰기</label>
-          <select id="llmProv" aria-label="LLM 회사"><option value="deepseek">DeepSeek</option><option value="anthropic">Anthropic (Claude)</option><option value="google">Google (Gemini)</option></select>
+          <select id="llmProv" aria-label="LLM 회사"><option value="deepseek">DeepSeek</option><option value="anthropic">Anthropic (Claude)</option></select>
           <input id="llmModel" aria-label="모델 이름" size="18">
           <input id="llmKey" type="password" placeholder="API 키" aria-label="API 키" autocomplete="off" size="22">
           <label><input type="checkbox" id="llmKeep"> 이 브라우저에 키 기억</label>
@@ -209,7 +204,7 @@ a{color:var(--accent)}
       </div>
     </details>
     <details id="termBox"><summary>표기 목록 (많이 나온 순, 여기서 고쳐도 같아요)</summary><div class="terms" id="terms"></div></details>
-    <div class="legend"><span><b style="background:var(--autobg)">초록</b> 미리 단 병기(눌러서 끄기·바꾸기)</span><span><b style="border-bottom:2px dotted var(--cand)">파란 점선</b> 후보(눌러서 고르기)</span><span><b style="background:var(--candbg)">파란 바탕</b> 고른 병기</span></div>
+    <div class="legend"><span><b style="background:var(--autobg)">초록</b> 미리 단 병기(눌러서 끄기·바꾸기)</span><span><b style="border-bottom:2px dotted var(--cand)">파란 점선</b> 후보(눌러서 고르기)</span><span><b style="border-bottom:2px solid var(--cand)">파란 밑줄</b> LLM이 고른 후보</span><span><b style="background:var(--candbg)">파란 바탕</b> 고른 병기</span></div>
   </div>
   <div class="main">
   <div id="docs" style="display:grid;gap:12px"></div>
@@ -222,7 +217,7 @@ a{color:var(--accent)}
 </section>
 
 <details><summary>이 기능에 대해</summary>
-<p>한자는 두 가지로 달 수 있어요. <b>LLM으로 달기</b>를 고르면 띄어 쓴 본문을 고른 회사(DeepSeek·Claude·Gemini)로 보내 지명·관직·서명·성어·고사 같은 말 목록을 한자와 함께 받아요. 본문에 없는 말과 한자 수가 안 맞는 말은 버리고, 한자 음이 표기와 안 맞는 말(첫소리로 봄)은 꺼 둔 채 경고를 달아 목록에 보여 줘요. 목록에서 체크를 풀거나 한자를 고치면 본문에 바로 반영돼요. <b>사전으로만 달기</b>를 고르면 판독기 사전만 쓰고 아무것도 밖으로 보내지 않아요.</p>
+<p>한자는 두 가지로 달 수 있어요. <b>LLM으로 달기</b>를 고르면 띄어 쓴 본문과 판독기 사전의 후보 목록을 고른 회사(DeepSeek·Claude)로 보내, 문맥에 맞고 병기 기준에 드는 한자를 후보 안에서 고르게 해요. 목록에 없는 한자는 버려요. 고른 것은 미리 달지 않고 파란 밑줄 후보로 보여 주니, 눌러서 확정하세요. <b>사전으로만 달기</b>를 고르면 판독기 사전만 쓰고 아무것도 밖으로 보내지 않아요.</p>
 <p>사전은 한국학중앙연구원 장서각 원문 텍스트와 국립국어원 21세기 세종계획 역사 말뭉치에서 '표기(漢字)' 꼴 병기 약 16만 곳을 모아 만들었어요(검증용 작품은 빼고, 국문소설 쪽 빈도에 가중치). 병기 기준에 맞춰, 우리말샘 뜻풀이로 보아 지명·관직·성어인 표기만 미리 달고(초록), 나머지 한자어는 후보(파란 점선, 마우스를 올리거나 누르면 한자가 보임)로 둬요. 한 글자 표기와, 전사본에서 거의 늘 한자 없이 쓰인 표기(하여·ᄒᆞᆫ·집의 등, 98% 넘게 맨글)는 띄우지 않아요.</p>
 <p>유이양문록 권11(사전에 넣지 않은 검증 작품)의 정답 본문으로 재 보니, 정답 병기 2,440곳 가운데 미리 맞게 단 곳이 사전만 쓸 때 47%, LLM(DeepSeek)과 사전을 함께 쓸 때 52%였고, 정답에 없는 자리에 단 곳은 190곳에서 99곳으로 줄었어요. 다른 작품에서는 LLM 쪽이 훨씬 많이 맞게 달았지만, 그 전사본이 달지 않은 낱말에도 더 많이 달았어요. 판독 오류와 자동 띄어쓰기 오류가 섞인 글에서는 이보다 낮을 수 있어요.</p>
 <p>병기 기준(연구실에서 정한 것): 지명·국가명, 역사적·제도적 뜻이 있는 관직명, 사자성어·관용적 한자 표현, 고사·전고, 연호·왕조명, 문헌명·작품명, 제도와 의례를 나타내는 어려운 말, 한자를 달아야 뜻이 분명해지는 말은 달아요. 인명, 부인·쇼져·공ᄌᆞ 같은 호칭, 승샹·장군 같은 익숙한 관직명, 부모·혼인·은혜 같은 쉬운 한자어, 성씨(뉴공·니부인처럼 호칭과 붙은 것도)는 달지 않고, 한자를 확정하기 어려운 말에도 달지 않아요. 같은 표기는 처음 나올 때만 달아요. 창을 열면 이 기준이 지시 목록 맨 앞에 두 줄로 들어가 있어요. 다르게 하고 싶으면 그 줄의 ✕를 눌러 취소하면 돼요.</p>
@@ -293,7 +288,7 @@ function syHits(g){ const out=[]; if (!SY) return out;
   return out; }
 // 사전에 없는 네 글자 성어(고소설의 九鼎丹心·含羞無言 등): 어절 첫머리 네 글자를 둘+둘(또는 ㅇㅇ之ㅇ)로 나눠 조각 사전(SY._h, SY._j)에서 맞춘다.
 // 첫 후보가 틀리는 일이 많아(重陽을 重量으로) 미리 달지 않고 후보로만 보인다. 뒤가 조사·어미이거나 ᄒᆞ다 꼴일 때만
-const NOCP=new Set(['ᄒᆞ','ᄒᆞᆫ','ᄒᆞᆯ','ᄒᆞᆷ','ᄒᆞ고','하','ᄂᆞᆫ','ᄅᆞᆯ','ᄋᆞᆯ','을','를','은','는','니','며','시','더','리','다','냐','되','ᄃᆡ','ᄂᆞ','ᄂᆞ니','온','ᄋᆞᆸ','ᄉᆞᆸ','엿','ᄒᆞ엿','ᄒᆡᆺ','앗','엇','겟','물','ᄆᆡ','ᄆᆞᆯ','ᄉᆞ오','오니','ᄒᆞ오','신','실','심']);
+const NOCP=new Set(['ᄒᆞ','ᄒᆞᆫ','ᄒᆞᆯ','ᄒᆞᆷ','ᄒᆞ고','하','ᄂᆞᆫ','ᄅᆞᆯ','ᄋᆞᆯ','을','를','은','는','니','며','더','냐','되','ᄂᆞ','ᄂᆞ니','ᄋᆞᆸ','ᄉᆞᆸ','엿','ᄒᆞ엿','ᄒᆡᆺ','앗','엇','겟','ᄆᆡ','ᄆᆞᆯ','ᄉᆞ오','오니','ᄒᆞ오']);
 function syCompose(g){
   if (!SY || !SY._h || g.length<4 || !g.slice(0,4).every(isH)) return null;
   if (g.slice(0,4).some(x=>NOCP.has(x))) return null;   // ᄒᆞ·니·며 같은 어미·조사 글자가 끼면 성어가 아니다
@@ -330,19 +325,16 @@ const INI={}; [['ㅇ','ᄋᄂᄅ'],['ㅈ','ᄌᄃᄍ'],['ㅊ','ᄎᄐ'],['ㄱ','
 const ini=s=>{ const c=(s||'').normalize('NFD')[0]||''; return INI[c]||c; };
 function soundOK(syl, hz){ const hs=[...hz]; if (!HUN || hs.length!==syl.length) return hs.length===syl.length;
   return syl.every((s,i)=>{ const h=HUN[hs[i]]; if (!h) return true; const rd=h.trim().split(/\s+/).pop(); return ini(s)===ini(rd); }); }
-// 사전에 없는 말을 LLM이 달았을 때 미리 달 것인가: 우리말샘에 없으면(작품 속 지명 등) 달고, 있으면 관직·지명·성어일 때만 단다(쉬운 한자어는 후보로)
-const PROPER=/벼슬|관직|품계|(있는|있던) (산|강|바다|도시|섬|호수|나라|고을)|행정 구역|도읍|우리 한자음으로 읽|여러 나라|오랑캐|왕조/;
-function properLike(hz){ const g=GLOSS && GLOSS[hz]; if (!g || !g.length) return true; const t=g.map(x=>x[1]).join(' ');
-  return PROPER.test(t) || ([...hz].length>=4 && /이르는 말|뜻으로|비유적/.test(t)); }
+// LLM이 사전 후보 가운데서 고른 한자(sp)를 어절의 사전 제안(out)에 얹는다(2026-12-19, 권11 시험: 후보 안에서 고르게 하면 정답의 72%를 잡고 한자를 지어내지 않음).
+// 같은 자리 후보는 고른 한자를 맨 앞으로 올리고 표시만 한다. 미리 달지는 않는다. 사전이 미리 단 것(지명·관직·성어)은 그대로 둔다
 function llmWord(g, out, sp){
-  const res=[];
-  for (const [a,b,hz] of sp){ const f=g.slice(a,b).join(''); if (b-a!==G(hz).length && b-a!==[...hz].length) continue;
-    if (X && X.has(f)) continue;   // 한자어가 아닐 가능성이 큰 표기는 LLM이 달아도 버린다
-    const ok=A[f]===hz || (C[f]||[]).includes(hz), known=!!(A[f]||C[f]);
-    // 병기 기준(P가 있는 사전): 사전에 있는 쉬운 한자어는 LLM이 달았어도 후보로만. 사전에 없는 두 글자 넘는 말(작품 속 지명 등)은 LLM 한자로 미리 단다
-    const auto = P ? (ok ? P.has(f) : (!known && b-a>=2 && soundOK(g.slice(a,b), hz) && properLike(hz))) : ok;
-    res.push(auto ? {i:a,L:b-a,f,kind:'auto',opts:[hz,...(C[f]||[]).filter(x=>x!==hz)].slice(0,4)} : {i:a,L:b-a,f,kind:'cand',opts:[hz,...(C[f]||[]).filter(x=>x!==hz),...(A[f]&&A[f]!==hz?[A[f]]:[])].slice(0,4)}); }
-  for (const h of out){ if (res.some(r=>r.i<h.i+h.L && h.i<r.i+r.L)) continue; res.push({...h, kind:'cand'}); }
+  const res=out.map(h=>({...h}));
+  for (const [a,b,hz] of sp){ const f=g.slice(a,b).join('');
+    const same=res.find(h=>h.i===a && h.L===b-a);
+    if (same){ if (same.kind!=='auto'){ same.opts=[hz,...same.opts.filter(x=>x!==hz)].slice(0,5); same.llm=true; } continue; }
+    const ov=res.filter(h=>h.i<b && a<h.i+h.L); if (ov.some(h=>h.kind==='auto')) continue;   // 사전이 미리 단 자리와 겹치면 사전을 따른다
+    for (const h of ov) res.splice(res.indexOf(h),1);   // 겹치는 사전 후보(쳔디간의 같은 잘못 맞춘 네 글자 등)는 LLM이 고른 자리로 바꾼다
+    res.push({i:a,L:b-a,f,kind:'cand',llm:true,opts:[hz,...(C[f]||[]).filter(x=>x!==hz),...(A[f]&&A[f]!==hz?[A[f]]:[])].slice(0,4)}); }
   return res.sort((x,y)=>x.i-y.i);
 }
 let ENT=null, ENTM=null, ENTSUB=null;   // LLM이 뽑은 지명·왕조·관직·서명·성어·제도 용어 [{f, hz, cat, on, warn}], ENTM: 켜 둔 것만 표기 → 항목
@@ -355,7 +347,7 @@ function annotate(text, pi){
     let {g,out}=annotWord(core); frag.append(lead); let p=0;
     if (L && !L.bad.some(([a,b])=>c0<b && a<c0+g.length)) out=llmWord(g, out, L.sp.filter(x=>x[0]>=c0 && x[1]<=c0+g.length).map(x=>[x[0]-c0,x[1]-c0,x[2]]));   // LLM 답을 못 쓴 조각은 사전 제안 그대로
     for(const h of out){ frag.append(g.slice(p,h.i).join(''));
-      const k=S.length; S.push({form:h.f,kind:h.kind,opts:h.opts,val:h.kind==='auto'?h.opts[0]:null,on:h.kind==='auto',pg:pi,b:{on:h.kind==='auto',val:h.kind==='auto'?h.opts[0]:null}});
+      const k=S.length; S.push({form:h.f,kind:h.kind,opts:h.opts,llm:!!h.llm,val:h.kind==='auto'?h.opts[0]:null,on:h.kind==='auto',pg:pi,b:{on:h.kind==='auto',val:h.kind==='auto'?h.opts[0]:null}});
       const sp=document.createElement('span'); sp.className='s'; sp.dataset.k=k; sp.textContent=h.f; sp.append(document.createElement('sup')); frag.append(sp); p=h.i+h.L; }
     frag.append(g.slice(p).join(''));
   }
@@ -376,7 +368,7 @@ function render(){
 }
 function paint(k){ const s=S[k], el=document.querySelector(`.s[data-k="${k}"]`); if (!el || s.kind==='dead') return; const sup=el.querySelector('sup');
   if (!s.on && (s.kind==='user' || (s.no && s.kind!=='auto'))){ el.className='s'; sup.textContent=''; return; }   // 지시로 새로 만든 자리이거나, 후보인데 사람이 '병기 안 함'을 고른 자리: 표시 없이 본문만
-  el.className='s '+(s.on ? (s.kind==='auto'&&s.val===s.opts[0]?'auto':'pick') : (s.kind==='auto'?'auto off':'cand'));
+  el.className='s '+(s.on ? (s.kind==='auto'&&s.val===s.opts[0]?'auto':'pick') : (s.kind==='auto'?'auto off':'cand'+(s.llm?' llm':'')));
   sup.textContent = s.on ? `(${s.val})` : s.kind==='auto' ? `(${s.opts[0]})` : s.opts.slice(0,3).join('·')+(s.opts.length>3?' …':''); }
 // 면마다 병기한 글
 function pageTexts(){ return [...document.querySelectorAll('#docs .page')].map(box=>{ let t=''; for (const n of box.querySelector('.doc').childNodes){ if (n.nodeType===3) t+=n.textContent; else { const s=S[+n.dataset.k]; t+=s.form+(s.on?`(${s.val})`:''); } } return t; }); }
@@ -664,10 +656,10 @@ document.addEventListener('mouseup',e=>{ if (e.target.id==='selPut') return; set
   b.style.left=Math.max(8,window.scrollX+r.left)+'px'; b.style.top=(window.scrollY+r.bottom+6)+'px'; b.hidden=false; },0); });
 $('selPut').onclick=()=>{ $('selPut').hidden=true; putCmd(SELTXT); getSelection().removeAllRanges(); };
 // ---- LLM(선택): 이용자가 자기 키를 넣고 켠 때만. 지시를 우리 지시 꼴(JSON)로 바꿔 달라고만 한다 ----
-const LLM_DEF={deepseek:'deepseek-flash', anthropic:'claude-haiku-5-5', google:'gemini-3.6-flash'};
-const LLM_NAME={deepseek:'DeepSeek', anthropic:'Claude', google:'Gemini'};
+const LLM_DEF={deepseek:'deepseek-flash', anthropic:'claude-haiku-5-5'};
+const LLM_NAME={deepseek:'DeepSeek', anthropic:'Claude'};
 const store=()=>$('llmKeep').checked ? localStorage : sessionStorage;
-function llmLoad(){ try { const c=JSON.parse(localStorage.getItem('hj-llm')||'{}'); $('llmOn').checked=!!c.on; $('llmProv').value=c.prov||'deepseek'; $('llmModel').value=c.model||LLM_DEF[$('llmProv').value];
+function llmLoad(){ try { const c=JSON.parse(localStorage.getItem('hj-llm')||'{}'); $('llmOn').checked=!!c.on; $('llmProv').value=LLM_DEF[c.prov]?c.prov:'deepseek'; $('llmModel').value=c.model||LLM_DEF[$('llmProv').value];
     $('llmKeep').checked=!!c.keep; $('llmKey').value=(c.keep?localStorage:sessionStorage).getItem('hj-llm-key')||''; } catch(e){} llmMsg(); }
 function llmSave(){ try { localStorage.setItem('hj-llm',JSON.stringify({on:$('llmOn').checked,prov:$('llmProv').value,model:$('llmModel').value.trim(),keep:$('llmKeep').checked}));
     localStorage.removeItem('hj-llm-key'); sessionStorage.removeItem('hj-llm-key'); if ($('llmKey').value.trim()) store().setItem('hj-llm-key',$('llmKey').value.trim()); } catch(e){} llmMsg(); }
@@ -688,13 +680,13 @@ function renderStrip(){ const el=$('llmStrip'); if (!el) return; const ready=llm
 let CHOICE=null;
 function renderTip(){ const show=!CHOICE && !LLMSP && !LLMRUN;
   $('choose').hidden=!show; $('work').classList.toggle('choosing', show); const t=$('llmTip'); if (t) t.hidden=true; }
-const KEY_URL={deepseek:'https://platform.deepseek.com/api_keys', anthropic:'https://console.anthropic.com/settings/keys', google:'https://aistudio.google.com/app/apikey'};
+const KEY_URL={deepseek:'https://platform.deepseek.com/api_keys', anthropic:'https://console.anthropic.com/settings/keys'};
 $('chProv').onchange=()=>{ $('chGet').href=KEY_URL[$('chProv').value]; $('chKey').value = $('chProv').value===$('llmProv').value ? $('llmKey').value : ''; };
 $('chLLM').onclick=()=>{ $('chKeyRow').hidden=false; $('chLLM').hidden=true; $('chProv').value=$('llmProv').value||'deepseek'; $('chGet').href=KEY_URL[$('chProv').value]; $('chKey').value=$('llmKey').value; $('chKeep').checked=$('llmKeep').checked||!$('llmKey').value; $('chKey').focus(); };
 $('chKey').addEventListener('keydown',e=>{ if (e.key==='Enter') $('chGo').click(); });
 $('chGo').onclick=()=>{ const k=$('chKey').value.trim(); if (!k){ $('chKey').focus(); return; }
   const pv=$('chProv').value; if ($('llmProv').value!==pv || !$('llmModel').value.trim()) $('llmModel').value=LLM_DEF[pv]; $('llmOn').checked=true; $('llmProv').value=pv; $('llmKey').value=k; $('llmKeep').checked=$('chKeep').checked; llmSave();
-  CHOICE='llm'; renderTip(); entRun(); };
+  CHOICE='llm'; renderTip(); llmRun(); };
 $('chDict').onclick=()=>{ CHOICE='dict'; renderTip(); };
 // 키 받는 방법 창
 function keyHelp(prov){ const d=$('keyHelp'); const p=prov||($('chKeyRow') && !$('chKeyRow').hidden ? $('chProv').value : $('llmProv').value)||'deepseek';
@@ -722,14 +714,10 @@ async function llmChat(prompt, {json=false, sys='', max=4000}={}){
       body:JSON.stringify({model,messages:(sys?[{role:'system',content:sys}]:[]).concat([{role:'user',content:prompt}]),thinking:{type:'disabled'},...(json?{response_format:{type:'json_object'}}:{}),temperature:0,max_tokens:max,stream:false})});
     const j=await r.json(); if (!r.ok) throw new Error((j.error&&j.error.message)||('HTTP '+r.status)); const ch=(j.choices||[])[0]||{}; txt=ch.message?.content||'';
     if (ch.finish_reason==='length') throw new Error('답이 너무 길어 중간에 끊겼어요. 지시를 좁혀 주세요(예: 쪽 범위를 정하거나 범주를 하나만)');
-  } else if (prov==='anthropic'){
+  } else {
     const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
       body:JSON.stringify({model,max_tokens:max,...(sys?{system:sys}:{}),messages:[{role:'user',content:prompt}]})});
     const j=await r.json(); if (!r.ok) throw new Error((j.error&&j.error.message)||('HTTP '+r.status)); txt=(j.content||[]).map(c=>c.text||'').join('');
-  } else {
-    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},
-      body:JSON.stringify({...(sys?{systemInstruction:{parts:[{text:sys}]}}:{}),contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0,...(json?{responseMimeType:'application/json'}:{})}})});
-    const j=await r.json(); if (!r.ok) throw new Error((j.error&&j.error.message)||('HTTP '+r.status)); txt=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('');
   }
   return txt;
 }
@@ -759,13 +747,24 @@ ${rows.join('\n')}
     else if (c.type==='set' && HJ.test(String(c.val||''))) parts.push({type:'set',form,val:String(c.val),a,b,llm:true}); }
   return {parts, note:String(d.note||'').slice(0,200)};
 }
-// ---- LLM으로 처음부터 달기: 본문을 700자쯤씩 보내 '표기(漢字)' 꼴로 받고, 원문과 맞춰 병기 자리를 되찾는다 ----
-const HJ_SYS='너는 장서각에서 조선 후기 국문장편소설 필사본 전사문에 한자를 병기하는 입력자다.\n규칙\n'+
-  '1. 본문 글자는 한 글자도 바꾸거나 더하거나 빼지 않는다. 옛한글 표기(ᄒᆞ, ᄃᆡ, 뎌, 텬 등)와 띄어쓰기도 그대로 둔다.\n'+
-  '2. 한자어 가운데 병기할 낱말 바로 뒤에 괄호로 한자를 단다. 예: 니경작(李景爵), 한림학ᄉᆞ(翰林學士).\n'+
-  '3. 괄호 안 한자 수는 앞 표기의 음절 수와 같아야 한다. 조사·어미는 괄호 밖에 둔다. 예: 뉴화촌(柳花村)의\n'+
-  '4. 지명·국가명, 왕조명·연호, 역사적·제도적 뜻이 있는 관직명, 문헌명·작품명, 사자성어·관용적 한자 표현, 고사·전고, 제도·의례를 나타내는 어려운 말은 단다. 인명(자·호 포함), 부인·쇼져·공ᄌᆞ 같은 호칭, 승샹·장군 같은 익숙한 관직명, 부모·혼인·은혜 같은 쉬운 한자어, 성씨와 성씨+호칭, 순우리말, 한자를 확정하기 어려운 말에는 달지 않는다.\n'+
-  '5. 병기한 본문만 내놓는다. 설명은 쓰지 않는다.';
+// ---- LLM으로 후보 고르기: 본문 700자쯤과 그 안의 사전 후보 목록을 보내, 목록 안에서만 골라 '표기(漢字)' 꼴로 받는다 ----
+// (training/probes/llm_hanja_select_probe.py의 'pick' 방식과 같은 지시)
+const HJ_SYS='너는 조선 후기 한글 고소설 전사문에 한자를 병기하는 연구 보조자다. 기준은 다음과 같다.\n'+
+  '한자를 다는 말: 지명·국가명, 역사적·제도적 뜻이 있는 관직명, 사자성어·관용적 한자 표현, 고사·전고(글자 수와 관계없이), 연호·왕조명, 문헌명·작품명, 역사적 제도와 의례를 나타내는 어려운 말, 한자를 달아야 뜻이 분명해지는 말(지금 말과 뜻이 다르거나, 옛 글에서만 쓰여 뜻을 알기 어려운 한자어 포함).\n'+
+  '달지 않는 말: 인명(자·호 포함), 부인·쇼져·공ᄌᆞ 같은 호칭, 승샹·장군 같은 익숙한 관직명, 부모·혼인·은혜·평생처럼 지금도 쉽게 쓰는 한자어, 단독 성씨와 성씨+호칭, 관용적 뜻이 없는 한자어의 단순한 나열, 고유어·조사·어미.\n'+
+  '같은 말이라도 문맥에 따라 쓰임이 다르면 따로 판단한다. 한자를 확정하기 어려우면 달지 않는다.\n'+
+  '병기는 그 말 바로 뒤에 괄호로 붙인다. 예: 구뎡단심(九鼎丹心)으로. 표기는 옛 표기 그대로 두고, 본문의 글자·띄어쓰기·줄바꿈을 하나도 바꾸지 않는다. 설명 없이 병기한 본문만 돌려준다.\n'+
+  '사용자가 본문과 함께 사전 후보 목록(표기: 한자1/한자2/…)을 준다. 병기는 이 목록에 있는 표기에만, 목록에 있는 한자 가운데서만 고른다. 목록에 없는 한자를 쓰지 않는다. '+
+  '문맥에 맞는 한자가 목록에 없거나 기준상 달 말이 아니면 달지 않는다. 이 결과는 사람이 검토할 후보로 쓰이니 기준에 맞을 가능성이 있으면 단다.';
+// 조각 안 어절마다 2~8글자 표기의 사전 후보(사전 A·C, 4글자 넘으면 성어 사전)를 모은다
+function pickCands(text){ const out=new Map();
+  for (const tok of text.split(/\s+|<[^<>\s]{1,12}>/)){ const g=G(tok).filter(isH);
+    for (let i=0;i<g.length;i++) for (let L=2;L<=Math.min(8,g.length-i);L++){ const f=g.slice(i,i+L).join(''); if (X && X.has(f)) continue;
+      let hs=(A[f]?[A[f]]:[]).concat(C[f]||[]);
+      if (L>=4 && SY){ const v=SY[syKey(f)]; if (v) hs=hs.concat(Array.isArray(v)?v:[v]); }
+      hs=[...new Set(hs)].filter(h=>[...h].length===L).slice(0,4); if (hs.length && !out.has(f)) out.set(f,hs); }
+    const cp=syCompose(g); if (cp && !out.has(cp.f)) out.set(cp.f, cp.opts.slice(0,6)); }   // 사전에 없는 네 글자 말은 두 글자씩 맞춘 후보
+  return out; }
 function llmCut(g, n=700){ const out=[]; let a=0;
   while (a<g.length){ let b=Math.min(g.length,a+n);
     if (b<g.length){ let k=b; while (k>a+n/2 && !/\s/.test(g[k])) k--; if (k>a+n/2) b=k+1; }
@@ -850,29 +849,32 @@ async function entRun(){
   LLMRUN=false; $('llmRun').disabled=false; $('llmRun').textContent='LLM으로 지명·용어 다시 뽑기'; renderStrip();
 }
 async function llmRun(){
-  if (LLMRUN || !IN) return; if ((CMDS.some(c=>!c.std) || MAN.size) && $('llmRun').dataset.ask!=='1'){ $('llmRun').dataset.ask='1'; $('llmRun').textContent='한 번 더 누르면 고친 것을 지우고 다시 달아요'; return; }
-  delete $('llmRun').dataset.ask; LLMRUN=true; $('llmRun').disabled=true; renderTip();
+  if (LLMRUN || !IN) return;
+  LLMRUN=true; $('llmRun').disabled=true; renderTip();
   const jobs=[]; const SP=IN.pages.map(()=>({sp:[],bad:[]}));
   IN.pages.forEach((pg,pi)=>{ const g=G(pg.text.normalize('NFC')); for (const [a,b] of llmCut(g)) if (g.slice(a,b).some(isH)) jobs.push({pi,a,cg:g.slice(a,b)}); });
-  let done=0, bad=0, err=null; const total=jobs.length;
-  const tick=()=>{ $('llmRun').textContent=`LLM이 다는 중 ${done}/${total}`; };
+  let done=0, bad=0, n=0; const total=jobs.length;
+  const tick=()=>{ $('llmRun').textContent=`LLM이 고르는 중 ${done}/${total}`; };
   tick();
   async function one(jb){
+    const text=jb.cg.join(''), cands=pickCands(text); if (!cands.size) return;
+    const prompt=text+'\n\n[사전 후보]\n'+[...cands].map(([f,h])=>f+': '+h.join('/')).join('\n');
     for (let t=0;t<3;t++){
-      try { const ans=await llmChat(jb.cg.join(''),{sys:HJ_SYS,max:4000}); const sp=llmParse(jb.cg, ans);
-        if (sp) for (const [a,b,hz] of sp) SP[jb.pi].sp.push([jb.a+a, jb.a+b, hz]); else { bad++; SP[jb.pi].bad.push([jb.a, jb.a+jb.cg.length]); } return; }
-      catch(e){ err=e; if (/401|402|key|키|auth/i.test(String(e.message))) throw e; await new Promise(r=>setTimeout(r,1500*(t+1))); }
+      try { const ans=await llmChat(prompt,{sys:HJ_SYS,max:8000}); const sp=llmParse(jb.cg, ans);
+        if (sp){ for (const [a,b,hz] of sp){ const f=jb.cg.slice(a,b).join(''); if (!(cands.get(f)||[]).includes(hz)) continue; SP[jb.pi].sp.push([jb.a+a, jb.a+b, hz]); n++; } }
+        else { bad++; SP[jb.pi].bad.push([jb.a, jb.a+jb.cg.length]); } return; }
+      catch(e){ if (/401|402|key|키|auth/i.test(String(e.message))) throw e; await new Promise(r=>setTimeout(r,1500*(t+1))); }
     } bad++; SP[jb.pi].bad.push([jb.a, jb.a+jb.cg.length]);
   }
   try {
     const q=[...jobs]; await Promise.all(Array.from({length:Math.min(6,q.length)},async()=>{ while(q.length){ await one(q.shift()); done++; tick(); } }));
     LLMSP=SP; render();
-    $('stat').textContent += ` · LLM(${LLM_NAME[$('llmProv').value]})이 단 것을 사전으로 검사함` + (bad?` · ${bad}조각은 LLM 답이 원문과 달라 사전 제안을 썼어요`:'');
+    $('stat').textContent += ` · LLM(${LLM_NAME[$('llmProv').value]})이 후보 ${n}곳을 골랐어요(파란 밑줄)` + (bad?` · ${bad}조각은 답이 원문과 달라 사전 후보만 보여요`:'');
     $('llmBack').hidden=false;
-  } catch(e){ $('stat').textContent='LLM으로 달지 못했어요: '+e.message; if (CHOICE==='llm' && !LLMSP){ CHOICE=null; $('chErr').hidden=false; $('chErr').textContent=LLM_NAME[$('llmProv').value]+'에서 답을 받지 못했어요: '+e.message+' 키를 확인하고 다시 눌러 주세요.'; $('chKeyRow').hidden=false; $('chLLM').hidden=true; } }
-  LLMRUN=false; $('llmRun').disabled=false; $('llmRun').textContent='LLM으로 처음부터 달기'; renderStrip();
+  } catch(e){ $('stat').textContent='LLM으로 고르지 못했어요: '+e.message; if (CHOICE==='llm' && !LLMSP){ CHOICE=null; $('chErr').hidden=false; $('chErr').textContent=LLM_NAME[$('llmProv').value]+'에서 답을 받지 못했어요: '+e.message+' 키를 확인하고 다시 눌러 주세요.'; $('chKeyRow').hidden=false; $('chLLM').hidden=true; } }
+  LLMRUN=false; $('llmRun').disabled=false; $('llmRun').textContent='LLM으로 후보 다시 고르기'; renderStrip();
 }
-$('llmRun').onclick=entRun;
+$('llmRun').onclick=llmRun;
 $('llmBack').onclick=()=>{ LLMSP=null; ENT=null; ENTM=null; $('llmBack').hidden=true; render(); renderEnt(); renderStrip(); };
 $('cmdForm').onsubmit=e=>{ e.preventDefault(); if ($('cmd').value.trim()) preview($('cmd').value, false, true); };   // 확인(또는 Enter): 규칙으로 알아들은 지시는 바로 적용, LLM이 풀이한 지시는 보여 주고 적용을 받는다
 document.querySelectorAll('.ex code').forEach(c=>c.onclick=()=>{ $('cmd').value=c.textContent; $('cmd').focus(); });

@@ -73,7 +73,52 @@ for rd, hz in PREFER.items():
 for k, l in SY.items():
     first = l[0] if any(k == key(r) for r in PREFER) else None
     l.sort(key=lambda h: (h != first, h in BAD, h not in GL))
-json.dump({k: (v[0] if len(v) == 1 else v) for k, v in sorted(SY.items())}, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+# 사전에 없는 네 글자 성어(고소설에만 나오는 九鼎丹心·含羞無言 같은 것)를 후보로 내기 위한 조각:
+#   '_h': 두 글자 열쇠 → 한자 후보(뒤 조각 순서), '_h1': 앞 조각 순서가 다를 때만. 위 성어들을 반으로 나눈 조각에 많이 나온 순서, 그다음 우리말샘에 실린 두 글자 한자어
+#   '_j': 'ㅇㅇ之ㅇ' 꼴의 마지막 한 글자. 음 → 한자 후보(성어 끝에 많이 나온 순서)
+#   병기 창은 이 조각을 맞춘 것을 미리 달지 않고 후보로만 보인다(첫 후보가 틀리는 일이 많아서. 重陽佳節이 重量佳節로 나오는 식)
+from collections import Counter
+HALF, LAST, PAIR = [Counter(), None, Counter()], Counter(), {}
+for k, l in SY.items():
+    if len(k) != 4: continue
+    for hz in l:
+        if len(hz) != 4: continue
+        for j in (0, 2): HALF[j][hz[j:j + 2]] += 1; PAIR[hz[j:j + 2]] = k[j:j + 2]
+        if hz[2] == '之': LAST[(k[3], hz[3])] += 1
+for hz, ents in GLD.items():
+    if len(hz) == 2 and HZ.match(hz):
+        for e in ents:
+            rd = re.sub(r'[^가-힣]', '', e[0])
+            if len(rd) == 2: PAIR.setdefault(hz, key(rd))
+# libhangul의 두 글자 한자어도 더한다(退座·聰俊처럼 성어 조각으로만 쓰이는 말이 많다)
+for line in txt.splitlines():
+    q = line.split(':')
+    if line.startswith('#') or len(q) < 2: continue
+    rd, hz = q[0].strip(), unicodedata.normalize('NFC', q[1].strip())
+    if len(rd) == 2 == len(hz) and re.fullmatch(r'[가-힣]+', rd) and HZ.match(hz): PAIR.setdefault(hz, key(rd))
+H2 = {}
+for hz, k in PAIR.items(): H2.setdefault(k, []).append(hz)
+# 순서: 성어 조각으로 쓰인 횟수, 그다음 두 글자가 성어 속 같은 자리(앞 조각이면 1·2번째, 뒤 조각이면 3·4번째)에 얼마나 자주 나오는가
+import math
+POS = [Counter() for _ in range(4)]
+for k, l in SY.items():
+    for hz in l:
+        if len(hz) == 4:
+            for j, ch in enumerate(hz): POS[j][ch] += 1
+def pscore(h, off): return sum(math.log1p(POS[off + j][c]) for j, c in enumerate(h))
+H1 = {}
+for k, l in H2.items():
+    H1[k] = sorted(l, key=lambda h: (-HALF[0][h] // 3, -pscore(h, 0), h not in GL))[:5]
+    l.sort(key=lambda h: (-HALF[2][h] // 3, -pscore(h, 2), h not in GL)); del l[5:]
+for k in list(H1):
+    if H1[k] == H2[k]: del H1[k]   # 앞 조각 순서가 같으면 '_h'만 쓴다
+J1 = {}
+for (rd, h), n in LAST.most_common(): J1.setdefault(rd, []).append(h)
+for l in J1.values(): del l[4:]
+OUTD = {k: (v[0] if len(v) == 1 else v) for k, v in sorted(SY.items())}
+OUTD['_h'] = {k: ''.join(v) for k, v in H2.items()}; OUTD['_h1'] = {k: ''.join(v) for k, v in H1.items()}; OUTD['_j'] = {k: ''.join(v) for k, v in J1.items()}   # 한자를 이어 붙인 글(두 글자씩·한 글자씩 끊어 읽음)
+json.dump(OUTD, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+print('조각', len(H2), '/ 之 뒤 글자', len(J1))
 print('성어 열쇠', len(SY), '→', OUT, os.path.getsize(OUT) // 1024, 'KB')
 for t in ['진션진미', '혈긔방강', '고진감ᄅᆡ', '식블감미', '듕양가졀', '죠강지쳐', 'ᄉᆞ즉동혈', '결쵸보은', '혈긔방강', '구뎡단심']:
     print(t, key(t), SY.get(key(t)))

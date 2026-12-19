@@ -291,6 +291,19 @@ function syHits(g){ const out=[]; if (!SY) return out;
       if (v){ const opts=Array.isArray(v)?v:[v]; hit={i,L,f:part.join(''),kind:'auto',keep:1,opts:opts.slice(0,4)}; break; } }
     if (hit){ out.push(hit); i+=hit.L; } else i++; }
   return out; }
+// 사전에 없는 네 글자 성어(고소설의 九鼎丹心·含羞無言 등): 어절 첫머리 네 글자를 둘+둘(또는 ㅇㅇ之ㅇ)로 나눠 조각 사전(SY._h, SY._j)에서 맞춘다.
+// 첫 후보가 틀리는 일이 많아(重陽을 重量으로) 미리 달지 않고 후보로만 보인다. 뒤가 조사·어미이거나 ᄒᆞ다 꼴일 때만
+const NOCP=new Set(['ᄒᆞ','ᄒᆞᆫ','ᄒᆞᆯ','ᄒᆞᆷ','ᄒᆞ고','하','ᄂᆞᆫ','ᄅᆞᆯ','ᄋᆞᆯ','을','를','은','는','니','며','시','더','리','다','냐','되','ᄃᆡ','ᄂᆞ','ᄂᆞ니','온','ᄋᆞᆸ','ᄉᆞᆸ','엿','ᄒᆞ엿','ᄒᆡᆺ','앗','엇','겟','물','ᄆᆡ','ᄆᆞᆯ','ᄉᆞ오','오니','ᄒᆞ오','신','실','심']);
+function syCompose(g){
+  if (!SY || !SY._h || g.length<4 || !g.slice(0,4).every(isH)) return null;
+  if (g.slice(0,4).some(x=>NOCP.has(x))) return null;   // ᄒᆞ·니·며 같은 어미·조사 글자가 끼면 성어가 아니다
+  const rest=g.slice(4).join('').replace(PUN,''); if (!(rest==='' || T.has(rest) || ONE.has(G(rest)[0]) || /^(ᄒᆞ|ᄒᆡ|하|호|노|으로|ᄅᆞᆯ|이오|이라)/.test(rest))) return null;
+  const two=v=>v?(v.match(/../g)||[]):null, k=syKey(g.slice(0,4).join('')), H=SY._h, a=two((SY._h1||{})[k.slice(0,2)]||H[k.slice(0,2)]), b=two(H[k.slice(2)]), opts=[];
+  if (a && b) for (let s=0;s<a.length+b.length;s++) for (let x=0;x<=s;x++){ const y=s-x; if (x<a.length && y<b.length) opts.push(a[x]+b[y]); }
+  if (a && k[2]==='지' && SY._j && SY._j[k[3]]) [...SY._j[k[3]]].forEach((c,j)=>opts.splice(Math.min(opts.length,j*2),0,a[0]+'之'+c));
+  if (!opts.length) return null;
+  return {i:0,L:4,f:g.slice(0,4).join(''),kind:'cand',opts:[...new Set(opts)].slice(0,8)};
+}
 function annotWord(w){
   const g=G(w), out=[]; let i=0;
   while(i<g.length){ let hit=null;
@@ -307,6 +320,7 @@ function annotWord(w){
     if(!hit) break; out.push(hit); i+=hit.L; }
   while(out.length){ const last=out[out.length-1], rest=g.slice(last.i+last.L).join('').replace(PUN,''); if(rest===''||T.has(rest)||last.keep) break; out.pop(); }
   const sy=syHits(g); if (sy.length){ const keep=out.filter(h=>!sy.some(y=>h.i<y.i+y.L && y.i<h.i+h.L)); return {g, out:[...keep,...sy].sort((a,b)=>a.i-b.i)}; }
+  const cp=syCompose(g); if (cp && !out.some(h=>h.kind==='auto' && h.i<4)) return {g, out:[cp,...out.filter(h=>h.i>=4)]};
   return {g,out};
 }
 // LLM이 단 병기(LLMSP[면] = [[시작, 끝, 한자], ...], 면 글의 글자(grapheme) 자리)를 어절 안 자리로 바꿔 사전으로 검사한다.
@@ -363,7 +377,7 @@ function render(){
 function paint(k){ const s=S[k], el=document.querySelector(`.s[data-k="${k}"]`); if (!el || s.kind==='dead') return; const sup=el.querySelector('sup');
   if (!s.on && (s.kind==='user' || (s.no && s.kind!=='auto'))){ el.className='s'; sup.textContent=''; return; }   // 지시로 새로 만든 자리이거나, 후보인데 사람이 '병기 안 함'을 고른 자리: 표시 없이 본문만
   el.className='s '+(s.on ? (s.kind==='auto'&&s.val===s.opts[0]?'auto':'pick') : (s.kind==='auto'?'auto off':'cand'));
-  sup.textContent = s.on ? `(${s.val})` : s.kind==='auto' ? `(${s.opts[0]})` : s.opts.join('·'); }
+  sup.textContent = s.on ? `(${s.val})` : s.kind==='auto' ? `(${s.opts[0]})` : s.opts.slice(0,3).join('·')+(s.opts.length>3?' …':''); }
 // 면마다 병기한 글
 function pageTexts(){ return [...document.querySelectorAll('#docs .page')].map(box=>{ let t=''; for (const n of box.querySelector('.doc').childNodes){ if (n.nodeType===3) t+=n.textContent; else { const s=S[+n.dataset.k]; t+=s.form+(s.on?`(${s.val})`:''); } } return t; }); }
 function outText(){

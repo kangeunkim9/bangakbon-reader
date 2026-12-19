@@ -50,7 +50,7 @@ textarea{width:100%;min-height:160px;padding:10px;border:1px solid var(--line);b
 .doc{padding:14px 18px;font:1.2rem/2.3 var(--f-old);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 .s{cursor:pointer;border-radius:4px;padding:0 1px}
 .s.auto{background:var(--autobg)} .s.auto sup,.s.pick sup{color:var(--auto);font-size:.8em;vertical-align:baseline}
-.s.cand{border-bottom:2px dotted var(--cand)} .s.cand sup{color:var(--cand);font-size:.62em;vertical-align:super;display:none} .s.cand:hover sup,.s.cand:focus sup{display:inline}   /* 후보 한자는 마우스를 올렸을 때만(본문에 한자가 너무 많아 보이지 않게). 누르면 고르기 */
+.s.cand{border-bottom:2px dotted var(--cand)} .s{position:relative} .s.cand sup{color:var(--cand);font-size:.7em;display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:100%;white-space:nowrap;background:var(--bg,#fff);padding:0 4px;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.18);z-index:5;line-height:1.4;pointer-events:none} .s.cand:hover sup,.s.cand:focus sup{display:block}   /* 후보 한자는 마우스를 올렸을 때만(본문에 한자가 너무 많아 보이지 않게). 누르면 고르기 */
 .s.pick{background:var(--candbg)}
 .s.off{background:none} .s.off sup{color:var(--off);text-decoration:line-through}
 #pop{position:absolute;z-index:9;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:8px;min-width:180px;max-width:min(380px,calc(100vw - 32px))}
@@ -131,8 +131,10 @@ a{color:var(--accent)}
 <section class="card" id="srcCard">
   <h2 id="srcTitle">넘겨받은 글</h2>
   <p id="srcInfo"></p>
+  <div class="bar" id="newPasteBar" hidden><button type="button" id="newPaste">다른 글 붙여 넣기</button></div>
   <div id="pasteBox" hidden>
     <p>판독기에서 '한자 자동 병기'를 누르면 띄어쓴 글이 여기로 넘어와요. 다른 글을 쓰려면 띄어 쓴 옛한글 본문을 붙여 넣으세요.</p>
+    <input id="inpName" placeholder="작품 이름(예: 유이양문록 권11). 저장할 때 파일 첫 줄과 이름이 돼요" style="width:100%;margin-bottom:6px" aria-label="작품 이름">
     <textarea id="inp" spellcheck="false" aria-label="띄어 쓴 본문"></textarea>
     <div class="bar" style="margin-top:8px"><button class="pri" id="goPaste">병기 제안 받기</button></div>
   </div>
@@ -190,7 +192,7 @@ a{color:var(--accent)}
     <form class="cmd" id="cmdForm" autocomplete="off"><label for="cmd">고칠 내용</label><input id="cmd" placeholder="예: 부인 → 夫人, 관직명은 모두 달아 줘"><button type="submit" class="pri" id="cmdOk" title="바로 적용해요. LLM이 풀이한 지시는 미리 보기로 보여 주고 적용을 눌러야 바뀌어요">확인</button></form>
     <div class="llmStrip" id="llmStrip"></div>
     <div class="ent" id="entBox" hidden></div>
-    <div class="ex">예: <code>부인 → 夫人</code> · <code>소져 병기 안 함</code> · <code>3쪽부터 왈 → 曰</code> · <code>되돌리기</code>. 본문의 병기 자리나 표기를 누르면 칸에 들어가요.</div>
+    <div class="ex">예: <code>부인 → 夫人</code> · <code>소져 병기 안 함</code> · <code>3쪽부터 왈 → 曰</code> · <code>동ᄒᆡ 슈 → 東海水</code>(띄어 쓴 말을 붙여 병기) · <code>듕향가졀 → 듕양가졀</code>(전사 오기 고치기, 원래 글자 뒤 [ ]에 남음) · <code>되돌리기</code>. 본문의 병기 자리나 표기를 누르면 칸에 들어가요.</div>
     <div class="prev" id="prev" hidden></div>
     <div class="hist" id="hist"></div>
     <details id="llmBox"><summary>LLM으로 고치기 (선택, 내 API 키로)</summary>
@@ -309,8 +311,8 @@ let ENT=null, ENTM=null, ENTSUB=null;   // LLM이 뽑은 지명·왕조·관직�
 let LLMRUN=false, LLMSP=null;   // [면] = {sp:[[시작, 끝, 한자], ...], bad:[[시작, 끝], ...](답을 못 쓴 조각)}
 function annotate(text, pi){
   const frag=document.createDocumentFragment(); const L=LLMSP && LLMSP[pi]; let off=0;
-  for(const tok of text.normalize('NFC').split(/(\s+)/)){
-    if(!tok) continue; const tg=G(tok).length; if(/^\s+$/.test(tok)){frag.append(tok);off+=tg;continue;}
+  for(const tok of text.normalize('NFC').split(/(\s+|<[^<>\s]{1,12}>)/)){
+    if(!tok) continue; const tg=G(tok).length; if(/^\s+$/.test(tok) || /^<[^<>\s]{1,12}>$/.test(tok)){frag.append(tok);off+=tg;continue;}
     const lead=tok.match(/^[“”"‘’'(（《「『〔\[]*/)[0], core=tok.slice(lead.length), c0=off+G(lead).length; off+=tg;
     let {g,out}=annotWord(core); frag.append(lead); let p=0;
     if (L && !L.bad.some(([a,b])=>c0<b && a<c0+g.length)) out=llmWord(g, out, L.sp.filter(x=>x[0]>=c0 && x[1]<=c0+g.length).map(x=>[x[0]-c0,x[1]-c0,x[2]]));   // LLM 답을 못 쓴 조각은 사전 제안 그대로
@@ -334,7 +336,7 @@ function render(){
   recompute(); $('work').hidden=false;
   if (IN.inbox){ $('sendBar').hidden=false; try { $('hjBy').value=localStorage.getItem('trainBy')||''; } catch(e){} }
 }
-function paint(k){ const s=S[k], el=document.querySelector(`.s[data-k="${k}"]`), sup=el.querySelector('sup');
+function paint(k){ const s=S[k], el=document.querySelector(`.s[data-k="${k}"]`); if (!el || s.kind==='dead') return; const sup=el.querySelector('sup');
   if (!s.on && (s.kind==='user' || (s.no && s.kind!=='auto'))){ el.className='s'; sup.textContent=''; return; }   // 지시로 새로 만든 자리이거나, 후보인데 사람이 '병기 안 함'을 고른 자리: 표시 없이 본문만
   el.className='s '+(s.on ? (s.kind==='auto'&&s.val===s.opts[0]?'auto':'pick') : (s.kind==='auto'?'auto off':'cand'));
   sup.textContent = s.on ? `(${s.val})` : s.kind==='auto' ? `(${s.opts[0]})` : s.opts.join('·'); }
@@ -397,7 +399,9 @@ function hits(c,k){ const s=S[k]; if (!inRange(c,k)) return false;
   if (c.type==='stdoff') return HJ_COMMON.has(s.form);
   if (c.forms) return c.forms.includes(s.form);   // 같은 낱말의 여러 표기(상셔·상셰)를 한 묶음으로
   if (c.type==='first' && !c.form) return true;
-  return s.form===c.form; }
+  if (c.type==='fix') return false;
+  return formHit(s,c); }
+const formHit=(s,c)=>s.form===c.form || !!(s.alias && s.alias.includes(c.form));
 // 본문에 나온 차례(사전이 잡은 자리와 지시로 새로 만든 자리가 섞여 있어 S 차례와 다를 수 있다)
 function docOrder(){ return [...document.querySelectorAll('#docs .s[data-k]')].map(e=>+e.dataset.k); }
 // 'first'(처음 한 번만 병기): 그 지시 때까지 켜진 병기 가운데 표기마다 본문에서 처음 나온 곳만 남기고 뒤는 끈다
@@ -422,7 +426,7 @@ function recompute(){
 function newSpots(c){
   const out=[]; if (c.type!=='set') return out;   // 빼기는 이미 잡힌 자리만
   document.querySelectorAll('#docs .doc').forEach(d=>{ const pi=+d.dataset.pi, no=IN.pages[pi].no; if ((c.a && no<c.a) || (c.b && no>c.b)) return;
-    for (const n of [...d.childNodes]){ if (n.nodeType!==3) continue; const t=n.textContent; const re=new RegExp('(^|[\\s“”"‘’\'(（《「『〔\\[])'+c.form.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g'); let m;
+    for (const n of [...d.childNodes]){ if (n.nodeType!==3) continue; const t=n.textContent; const re=new RegExp('(^|[\\s“”"‘’\'(（《「『〔\\[>])'+c.form.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g'); let m;
       while ((m=re.exec(t))){ const at=m.index+m[1].length; const nx=G(t.slice(at+c.form.length, at+c.form.length+4))[0]||''; if (nx && /[가-힣ᄀ-ᇿ]/.test(nx) && G(c.form+nx).length===G(c.form).length) continue; out.push({n, at, pi}); } } });
   return out;
 }
@@ -432,8 +436,60 @@ function makeSpots(c){
     for (const x of list){ frag.append(t.slice(p,x.at)); const k=S.length; S.push({form:c.form,kind:'user',opts:[],val:null,on:false,pg:x.pi,b:{on:false,val:null}});
       const el=document.createElement('span'); el.className='s'; el.dataset.k=k; el.textContent=c.form; el.append(document.createElement('sup')); frag.append(el); p=x.at+c.form.length; }
     frag.append(t.slice(p)); n.replaceWith(frag); }
-  return sp.length;
+  return sp.length+crossApply(c);
 }
+// 옛한글 입력을 본문과 같은 꼴로(호환 자모 ㅅ·ㆍ → 첫소리·아래아, 풀어 쓴 음절 → 모아 쓴 음절)
+const canon=x=>String(x).normalize('NFKC').normalize('NFC');
+// 어절 경계(띄어쓰기·면 표시·이미 잡힌 병기 자리)를 넘어 표기를 찾는다. 'set'은 경계를 넘는 곳만(한 어절 안은 newSpots가 맡음), 'fix'는 모든 곳
+function crossUnits(d){ const U=[]; let pos=0;
+  for (const n of d.childNodes){ const t=n.nodeType===3 ? n.textContent : (n.dataset && n.dataset.k!=null ? S[+n.dataset.k].form : n.textContent); U.push({n, t, a:pos, b:pos+t.length, sp:n.nodeType!==3}); pos+=t.length; }
+  return {U, full:U.map(u=>u.t).join('')}; }
+function crossOne(d, c){
+  const {U, full}=crossUnits(d), fg=G(c.form); if (!fg.length) return null;
+  const re=new RegExp('(^|[\\s“”"‘’\'(（《「『〔\\[>])'+fg.map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s*'),'g'); let m;
+  while ((m=re.exec(full))){ const st=m.index+m[1].length, en=m.index+m[0].length;
+    const nx=G(full.slice(en, en+4))[0]||''; if (nx && /[가-힣ᄀ-ᇿ]/.test(nx) && G(c.form+nx).length===fg.length) continue;
+    const cov=U.filter(u=>u.a<en && st<u.b);   // 병기 자리를 반만 걸치면(동ᄒᆡ 슈|로) 그 자리는 풀어서 글로 되돌린 뒤 다시 찾는다(crossApply)
+    if (c.type!=='fix' && cov.length===1 && !/\s/.test(full.slice(st,en))) continue;
+    return {U, st, en, cov}; }
+  return null; }
+function crossFind(c){ const out=[];
+  document.querySelectorAll('#docs .doc').forEach(d=>{ const no=IN.pages[+d.dataset.pi].no; if ((c.a && no<c.a) || (c.b && no>c.b)) return;
+    const {full}=crossUnits(d), fg=G(c.form); if (!fg.length) return;
+    const re=new RegExp('(^|[\\s“”"‘’\'(（《「『〔\\[>])'+fg.map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s*'),'g'); let m;
+    while ((m=re.exec(full))){ const st=m.index+m[1].length, en=m.index+m[0].length; const nx=G(full.slice(en, en+4))[0]||''; if (nx && /[가-힣ᄀ-ᇿ]/.test(nx) && G(c.form+nx).length===fg.length) continue;
+      const {U}=crossUnits(d), cov=U.filter(u=>u.a<en && st<u.b);
+      if (c.type!=='fix' && cov.length===1 && !/\s/.test(full.slice(st,en))) continue; out.push(1); } });
+  return out; }
+// 오기 표시: 다른 글자만 '원래[고친]'으로. 길이가 다르면 통째로 '원래[고친]'
+function fixMark(a,b){ const x=G(a), y=G(b); if (x.length!==y.length) return `${a}[${b}]`; let o='', i=0;
+  while (i<x.length){ if (x[i]===y[i]){ o+=x[i++]; continue; } let j=i; while (j<x.length && x[j]!==y[j]) j++; o+=x.slice(i,j).join('')+'['+y.slice(i,j).join('')+']'; i=j; }
+  return o; }
+function crossApply(c){ let n=0; c.undoX=c.undoX||[];
+  const kill=(rec,k)=>{ rec.dead.push({k, form:S[k].form, kind:S[k].kind}); S[k].form='\u0000'; S[k].kind='dead'; S[k].on=false; };
+  document.querySelectorAll('#docs .doc').forEach(d=>{ const pi=+d.dataset.pi, no=IN.pages[pi].no; if ((c.a && no<c.a) || (c.b && no>c.b)) return;
+    let rec=null;   // 되돌리기용: 고치기 전 본문(복사본)과 없앤·새로 만든 자리
+    for (let guard=0; guard<500; guard++){ const h=crossOne(d,c); if (!h) break;
+      if (!rec){ rec={d, snap:[...d.childNodes].map(x=>x.cloneNode(true)), dead:[], born:[]}; c.undoX.push(rec); }
+      // 병기 자리를 반만 걸치면(동ᄒᆡ 슈|로) 그 자리를 글로 풀고 다시 찾는다
+      const half=h.cov.filter(u=>u.sp && (u.a<h.st || u.b>h.en));
+      if (half.length){ for (const u of half){ const k=+u.n.dataset.k; u.n.replaceWith(document.createTextNode(S[k].form)); kill(rec,k); } continue; }
+      // 걸친 글 마디의 앞뒤를 잘라 걸친 부분만 떼어 낸다(뒤를 먼저 자르면 앞 자리 셈이 그대로다)
+      const first=h.cov[0], last=h.cov[h.cov.length-1];
+      if (!last.sp && last.b>h.en) last.n.splitText(h.en-last.a);
+      const startNode = (!first.sp && first.a<h.st) ? first.n.splitText(h.st-first.a) : first.n;
+      const endNode = first===last ? startNode : last.n;
+      const removed=[]; for (let cur=startNode; cur; cur=cur.nextSibling){ removed.push(cur); if (cur===endNode) break; }
+      removed.filter(x=>x.nodeType!==3 && x.dataset && x.dataset.k!=null).forEach(x=>kill(rec,+x.dataset.k));
+      const k=S.length;
+      S.push(c.type==='fix' ? {form:fixMark(c.form,c.to), alias:[c.form,c.to], kind:'user', opts:[], val:null, on:false, pg:pi, b:{on:false,val:null}}
+                            : {form:c.form, kind:'user', opts:[], val:null, on:false, pg:pi, b:{on:false,val:null}});
+      rec.born.push(k);
+      const el=document.createElement('span'); el.className='s'; el.dataset.k=k; el.textContent=S[k].form; el.append(document.createElement('sup'));
+      removed[0].before(el); removed.forEach(x=>x.remove()); n++; } });
+  return n; }
+function crossUndo(r){ r.d.replaceChildren(...r.snap);
+  for (const b of r.dead){ S[b.k].form=b.form; S[b.k].kind=b.kind; } for (const k of r.born){ S[k].form='\u0000'; S[k].kind='dead'; S[k].on=false; } }
 // 지시 읽기: 규칙으로 알아듣는다(LLM 없음). '부인 → 夫人' 같은 짧은 꼴과
 // '부인은 모두 夫人으로 바꿔 줘', '3쪽부터 소져는 병기하지 마' 같은 문장 꼴을 함께 받는다
 function knownForm(f){ return S.some(s=>s.form===f) || [...document.querySelectorAll('#docs .doc')].some(d=>d.textContent.includes(f)); }
@@ -468,8 +524,13 @@ function parseCmd(line){
   if (!off){
     if ((m=t.match(/^(.+?)\s*(?:→|->|=>|=|:|>)\s*(\S+?)(?:으로|로)?$/))) { val=m[2]; t=m[1].trim(); }
     else if ((m=t.match(/^(.+?)\s+(\S+?)(?:으로|로)?$/)) && HJ.test(m[2].replace(/(?:으로|로)$/,''))) { val=m[2]; t=m[1].trim(); }
-    if (val){ val=val.replace(/(?:으로|로)$/,''); if (!HJ.test(val)) return {type:'bad', text:line.trim()}; }
+    if (val){ val=val.replace(/(?:으로|로)$/,'');
+      if (!HJ.test(val)){ const to=canon(val), fr=canon(t.replace(/\s+/g,''));   // 한글로 고치기: 전사문의 오기를 고친다(원래 글자는 남긴다)
+        if (isH(to) && isH(fr) && fr!==to) return {type:'fix', form:fr, to, a, b}; return {type:'bad', text:line.trim()}; }
+      if (/\s/.test(t) && t.split(' ').every(w=>isH(canon(w)))) t=t.replace(/\s+/g,'');   // 띄어 쓴 두 어절을 한 낱말로 병기(띄어쓰기는 붙인다)
+    }
   }
+  t=canon(t);
   if (/\s/.test(t) || !t) return {type:'bad', text:line.trim()};
   // 표기 뒤 조사(은·는·을·를·에는 등)는 그 조사를 뗀 꼴이 글에 있으면 뗀다
   let form=t; if ((m=form.match(/^(.+?)(?:에서는|에게는|에는|에서|에게|은|는|을|를|이|가|의|에|와|과|도)$/)) && !knownForm(form) && knownForm(m[1])) form=m[1];
@@ -478,14 +539,14 @@ function parseCmd(line){
   return {type:'bad', text:line.trim()};
 }
 const rangeTxt=c=> c.a&&c.b ? (c.a===c.b?`${c.a}쪽 `:`${c.a}~${c.b}쪽 `) : c.a ? `${c.a}쪽부터 ` : c.b ? `${c.b}쪽까지 ` : '';
-function cmdText(c){ return rangeTxt(c)+(c.type==='set'?`${c.form} → ${c.val}` : c.type==='first' ? (c.forms ? `${c.forms.join('·')} 합쳐 처음 한 번만 병기` : `${c.form||'모든 표기'} 처음 한 번만 병기`) : `${c.form} 병기 안 함`); }
+function cmdText(c){ if (c.type==='fix') return rangeTxt(c)+`${c.form} → ${c.to} (전사 고침)`; return rangeTxt(c)+(c.type==='set'?`${c.form} → ${c.val}` : c.type==='first' ? (c.forms ? `${c.forms.join('·')} 합쳐 처음 한 번만 병기` : `${c.form||'모든 표기'} 처음 한 번만 병기`) : `${c.form} 병기 안 함`); }
 // 'first' 지시를 적용하면 꺼질 곳(지금 상태 기준)
 function firstOff(c){ const seen=new Set(), out=[]; for (const k of docOrder()){ if (!hits(c,k) || !S[k].on) continue; const f=c.forms?'*':S[k].form; if (seen.has(f)) out.push(k); else seen.add(f); } return out; }
 async function preview(text, forceLLM, auto){
   let parts=text.split(/[,，\n]/).map(parseCmd).filter(Boolean); const pv=$('prev'); pv.innerHTML=''; let note='';
   document.querySelectorAll('.s.hl').forEach(e=>e.classList.remove('hl'));
   if (!parts.length){ pv.hidden=true; return; }
-  if (parts.length===1 && parts[0].type==='undo'){ if (CMDS.length){ CMDS.pop(); recompute(); pv.hidden=true; $('cmd').value=''; } else { pv.hidden=false; pv.innerHTML='<div class="err">되돌릴 지시가 없어요.</div>'; } return; }
+  if (parts.length===1 && parts[0].type==='undo'){ if (CMDS.length){ dropCmd(CMDS.length-1); pv.hidden=true; $('cmd').value=''; } else { pv.hidden=false; pv.innerHTML='<div class="err">되돌릴 지시가 없어요.</div>'; } return; }
   let bad=parts.filter(c=>c.type==='bad'||c.type==='undo');
   if (forceLLM && llmReady()) bad=[{type:'bad',text}];
   if (bad.length && llmReady()){
@@ -502,9 +563,10 @@ async function preview(text, forceLLM, auto){
     if (c.type==='first'){ const ks=firstOff(c); ks.forEach(k=>document.querySelector(`.s[data-k="${k}"]`).classList.add('hl')); any+=ks.length;
       const fs=new Set(ks.map(k=>S[k].form)); const man=ks.filter(k=>MAN.has(k)).length; manTot+=man;
       rows.push(`<div><b>${esc(cmdText(c))}</b>: ${ks.length ? `처음 나온 곳은 두고, 뒤에 다시 나온 ${ks.length}곳(${fs.size}개 표기)의 병기를 꺼요${man?` · 본문에서 따로 고친 ${man}곳은 그대로 둠`:''}` : '두 번 넘게 병기된 표기가 없어요.'}</div>`); continue; }
-    const ks=S.map((_,k)=>k).filter(k=>S[k].form===c.form && inRange(c,k)); ks.forEach(k=>document.querySelector(`.s[data-k="${k}"]`).classList.add('hl'));
+    if (c.type==='fix'){ const n=crossFind(c).length; any+=n; rows.push(`<div><b>${esc(cmdText(c))}</b>: ${n?`${n}곳의 전사를 고쳐요. 고친 글자는 원래 글자 뒤 [ ] 안에 남아요.`:'이 표기를 찾지 못했어요.'}</div>`); continue; }
+    const ks=S.map((_,k)=>k).filter(k=>formHit(S[k],c) && inRange(c,k)); ks.forEach(k=>document.querySelector(`.s[data-k="${k}"]`).classList.add('hl'));
     const now={}; ks.forEach(k=>{ const v=S[k].on?S[k].val:'병기 없음'; now[v]=(now[v]||0)+1; });
-    const man=ks.filter(k=>MAN.has(k)).length; manTot+=man; const nw=newSpots(c).length;
+    const man=ks.filter(k=>MAN.has(k)).length; manTot+=man; const nw=newSpots(c).length+(c.type==='set'?crossFind(c).length:0);
     any+=ks.length+nw;
     if (!ks.length && !nw){ rows.push(`<div><b>${esc(cmdText(c))}</b>: ${c.type==='off'?'병기가 제안된 곳이 없어요.':'이 표기를 찾지 못했어요.'}</div>`); continue; }
     rows.push(`<div><b>${esc(cmdText(c))}</b>: ${ks.length+nw}곳${ks.length?` (지금 ${Object.entries(now).map(([v,n])=>`${esc(v)} ${n}곳`).join(', ')})`:''}${nw?` · 사전이 잡지 않은 자리 ${nw}곳 새로`:''}${man?` · 본문에서 따로 고친 ${man}곳은 그대로 둠`:''}</div>`);
@@ -520,16 +582,17 @@ async function preview(text, forceLLM, auto){
   const first=document.querySelector('.s.hl'); if (first) first.scrollIntoView({block:'nearest'});
   if (auto && !note && !parts.some(c=>c.llm)) $('pvOk').click();   // '확인': 규칙으로 알아들은 지시는 바로 적용(LLM이 풀이한 것은 미리 보기로 확인받음)
 }
-function addCmd(c, noRecompute){ c.t0=++TICK; if (c.type==='set') makeSpots(c); CMDS.push(c); if (!noRecompute) recompute(); }
+function addCmd(c, noRecompute){ c.t0=++TICK; if (c.type==='set') makeSpots(c); if (c.type==='fix') c.n=crossApply(c); CMDS.push(c); if (!noRecompute) recompute(); }
+function dropCmd(i){ const c=CMDS.splice(i,1)[0]; if (c && c.undoX) for (const u of c.undoX.slice().reverse()) crossUndo(u); recompute(); }
 function renderHist(){
   const h=$('hist'); h.innerHTML='';
-  CMDS.forEach((c,i)=>{ const n=c.type==='first' ? (c.n||0) : S.filter((s,k)=>hits(c,k)).length; const sp=document.createElement('span'); sp.textContent=`${i+1}. ${c.text} (${n}곳)${c.force?' · 따로 고친 곳 포함':''}`;
-    const x=document.createElement('button'); x.type='button'; x.textContent='✕'; x.title='이 지시만 취소'; x.setAttribute('aria-label',c.text+' 취소'); x.onclick=()=>{ CMDS.splice(i,1); recompute(); };
+  CMDS.forEach((c,i)=>{ const n=(c.type==='first'||c.type==='fix') ? (c.n||0) : S.filter((s,k)=>hits(c,k)).length; const sp=document.createElement('span'); sp.textContent=`${i+1}. ${c.text} (${n}곳)${c.force?' · 따로 고친 곳 포함':''}`;
+    const x=document.createElement('button'); x.type='button'; x.textContent='✕'; x.title='이 지시만 취소'; x.setAttribute('aria-label',c.text+' 취소'); x.onclick=()=>dropCmd(i);
     sp.append(x); h.append(sp); });
 }
 function renderTerms(){
   const box=$('terms'); if (!$('termBox').open){ box.innerHTML=''; return; }
-  const by=new Map(); S.forEach(s=>{ if (!by.has(s.form)) by.set(s.form,[]); by.get(s.form).push(s); });
+  const by=new Map(); S.forEach(s=>{ if (s.kind==='dead') return; if (!by.has(s.form)) by.set(s.form,[]); by.get(s.form).push(s); });
   const rows=[...by].sort((a,b)=>b[1].length-a[1].length);
   box.innerHTML='<table><thead><tr><th>표기</th><th>곳</th><th>지금</th><th>모두 바꾸기</th></tr></thead><tbody></tbody></table>';
   const tb=box.querySelector('tbody');
@@ -633,7 +696,7 @@ async function llmChat(prompt, {json=false, sys='', max=4000}={}){
   return txt;
 }
 async function askLLM(instr){
-  const by=new Map(); S.forEach(s=>{ if (!by.has(s.form)) by.set(s.form,[]); by.get(s.form).push(s); });
+  const by=new Map(); S.forEach(s=>{ if (s.kind==='dead') return; if (!by.has(s.form)) by.set(s.form,[]); by.get(s.form).push(s); });
   const rows=[...by].sort((a,b)=>b[1].length-a[1].length).slice(0,400).map(([f,l])=>{ const now={}; l.forEach(s=>{ const v=s.on?s.val:'-'; now[v]=(now[v]||0)+1; });
     const opts=[...new Set(l.flatMap(s=>s.opts))].slice(0,4).join('/'); return `${f}\t${l.length}\t${Object.entries(now).map(([v,n])=>v+':'+n).join(',')}\t${opts}\t${ctxOf(f)}`; });
   const pages=IN.pages.map(p=>p.no).filter(Boolean);
@@ -791,7 +854,9 @@ async function sendHanja(){
 }
 $('sendHj').onclick=sendHanja;
 $('save').onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([$('out').value],{type:'text/plain;charset=utf-8'})); a.download=`${IN.name||'판독'}_한자병기.txt`; document.body.appendChild(a); a.click(); a.remove(); $('copied').textContent='저장했어요.'; };
-$('goPaste').onclick=()=>{ const t=$('inp').value.trim(); if (!t) return; IN={name:'', pages:[{label:'', text:t}]}; render(); };
+$('goPaste').onclick=()=>{ const t=$('inp').value.trim(); if (!t) return; const old=IN||{};   // 판독기에서 넘겨받은 이름은 쓰지 않는다(붙여 넣은 글과 다른 작품일 수 있어서). 보내기 창구는 그대로 쓴다
+  IN={name:$('inpName').value.trim(), pages:[{label:'', text:t}], inbox:old.inbox||'', from:old.from||''}; $('pasteBox').hidden=true; $('srcTitle').textContent='붙여 넣은 글'; $('srcInfo').textContent=`${IN.name||'이름 없음'} · ${G(t.replace(/\s/g,'')).length.toLocaleString()}자`; render(); };
+$('newPaste').onclick=()=>{ $('pasteBox').hidden=false; $('inpName').value=''; $('inp').focus(); };
 // ---- 시작 ----
 function start(){
   if (!A) return;
@@ -800,7 +865,7 @@ function start(){
 }
 (async()=>{
   try { const raw=localStorage.getItem(IN_KEY); if (raw){ const d=JSON.parse(raw); if (d && Array.isArray(d.pages) && d.pages.length) IN=d; } } catch(e){}
-  if (IN){ const n=IN.pages.reduce((a,p)=>a+G(p.text.replace(/\s/g,'')).length,0);
+  if (IN){ $('newPasteBar').hidden=false; const n=IN.pages.reduce((a,p)=>a+G(p.text.replace(/\s/g,'')).length,0);
     $('srcInfo').textContent=`${IN.name||'판독 결과'} · ${IN.pages.length}면 · ${n.toLocaleString()}자 (${new Date(IN.made||Date.now()).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}에 넘겨받음)`; }
   else { $('srcTitle').textContent='글 넣기'; }
   if (await loadDict()) start();

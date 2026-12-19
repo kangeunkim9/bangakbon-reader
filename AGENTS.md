@@ -35,6 +35,15 @@
 - 판독 모델: SVTRv2(OpenOCR)를 옛한글로 다시 학습한 것. 자모 단위(222개 기호)로 읽고 CTC로 푼다. 사이트 파일은 `web/model_vsvtr<판>_*.wasm` 조각들
 - 계산: CPU 워커 여러 개와, 쓸 수 있으면 그래픽 카드(WebGPU)를 함께 쓴다. 화면을 그리는 자리에서 직접 읽는 것은 워커를 전혀 못 쓸 때만이다(읽는 동안 화면이 멈춤).
 
+## 고쳐서 확인하기
+고친 뒤 올리기 전에 이 순서로 확인한다.
+
+```bash
+cd web/src && python3 build.py      # web/src를 합쳐 사이트 파일(web/index.html 등)을 만든다
+cd web && python3 -m http.server    # 내 컴퓨터에서 사이트를 띄워 http://localhost:8000 에서 본다
+cd web/tests && node smoke.js        # 예시 면을 판독해 보는 시험(통과/실패). Node와 playwright가 필요하다
+```
+
 ## 반드시 지킬 것
 - `web/index.html`, `web/contributors.html`은 직접 고치지 않는다. `web/src`를 고친 뒤 `cd web/src && python3 build.py`로 만든다.
 - 고친 뒤에는 브라우저에서 예시 면으로 판독이 되는지 확인한다(`web/tests/smoke.js`. 필사본은 `pilsatest.js`, 옛한글 자판은 `imetest.js`). 필사본·여러 쪽 PDF에 영향이 있는 변경이면 그것도 확인한다.

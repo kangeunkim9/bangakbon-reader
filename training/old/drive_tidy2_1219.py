@@ -1,6 +1,6 @@
 # 드라이브 정리 2 (2026-12-19, 저장소 주인 허락). TIDY_DO=False면 미리 보기만.
 # 지우는 것은 드라이브 휴지통으로 간다(30일 안에 되살릴 수 있음).
-import os, glob, json, shutil, time
+import os, glob, json, shutil, time, unicodedata
 NB = '/content/drive/MyDrive/Colab Notebooks'
 ROOT = '/content/drive/MyDrive/방각본_판독기'
 DO = globals().get('TIDY_DO', False)
@@ -18,7 +18,7 @@ for n in ['Untitled', 'Untitled (1)', 'Untitled (2)', 'Untitled6.ipynb', 'Untitl
         say('건너뜀 ' + n + (' (없음)' if not os.path.exists(p) else ' (비어 있지 않음)'))
 
 # 2. 겹친 노트북: 더 최근에 고친 것을 남김
-dup = sorted(glob.glob(NB + '/현몽쌍룡기_정보흐름_질의화면*.ipynb'), key=os.path.getmtime)
+dup = sorted([os.path.join(NB, f) for f in os.listdir(NB) if '정보흐름_질의' in unicodedata.normalize('NFC', f)], key=os.path.getmtime)
 for p in dup:
     say('  %s %d B %s' % (os.path.basename(p), os.path.getsize(p), time.strftime('%m-%d %H:%M', time.localtime(os.path.getmtime(p)))))
 if len(dup) == 2:

@@ -8,7 +8,7 @@
 # Colab에서 돌리는 법
 #   1. 런타임 유형: GPU(L4나 A100이면 bf16로 빠름. T4는 fp32라 느림)
 #   2. 드라이브 연결 뒤  !pip -q install transformers==4.46.3
-#   3. !wget -q https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/train_byt5_hanja.py
+#   3. !wget -q https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/train_byt5_hanja.py
 #      !python train_byt5_hanja.py
 #      시간만 재 보려면  !STEPS=200 python train_byt5_hanja.py
 #      앞 학습 결과에서 이어 더 배우려면  !INIT=1 STEPS=1000 python train_byt5_hanja.py

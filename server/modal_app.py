@@ -5,7 +5,7 @@
 # 올리기(Colab 셀에서):
 #   !pip -q install modal
 #   !modal token new          # 나오는 주소를 눌러 Modal 계정으로 승인(처음 한 번)
-#   !curl -sLO https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/server/modal_app.py
+#   !curl -sLO https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/server/modal_app.py
 #   !modal deploy modal_app.py
 # 올라가면 https://<계정>--bangakbon-reader-reader-web.modal.run 같은 주소가 나온다. 그 주소를 web/src/page.src.html의 CFG.serverUrl에 넣는다.
 #
@@ -15,7 +15,7 @@ import os, modal
 MODEL_TAG = 'p11'         # 사이트 판독 모델과 같아야 한다(page.src.html의 MSV)
 N_PARTS = 9
 LAYOUT_PARTS = 5          # 필사본 행 찾기 모델(NDLOCR-Lite DEIMv2, web/ndl_layout_*.wasm)
-REPO_RAW = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/web/'
+REPO_RAW = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/web/'
 ORIGINS = ['https://kangeunkim9.github.io', 'http://localhost:8777', 'http://localhost:8000']
 MAX_LINES, MAX_W = 80, 1280
 GPU = os.environ.get('BK_GPU', 'T4')   # 'cpu'로 올리면 그래픽 카드 없이 CPU 4개로 읽는다(Modal에 결제 수단을 넣기 전에도 됨)

@@ -9,7 +9,7 @@
 # 결과: 묶음별 오류율, 작품별 나음·못함, 보정 탓으로 본 짝(디→지 등) 개수. '기록/보정문턱시험_<시각>.json'
 import datetime, math, requests
 EV_A = globals().get('GL_A', 'p7'); EV_B = EV_A; EV_LM = True; EV_AB = []
-_es = requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/eval_set.py', timeout=60).text
+_es = requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/eval_set.py', timeout=60).text
 exec(_es[:_es.index('if True:   # 셀에서 exec로 바로 돈다')])
 GL_TAU = globals().get('GL_TAU', [0.6, 0.7, 0.8, 0.9]); GL_PAGES = globals().get('GL_PAGES', 8)
 GL_GROUPS = globals().get('GL_GROUPS', ['필사본', '완판', '경판'])

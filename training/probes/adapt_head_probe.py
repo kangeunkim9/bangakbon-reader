@@ -16,7 +16,7 @@
 # AD_GROUPS: 묶음 고르기(기본 필사본, 완판, 경판 순서)
 import math, datetime, requests
 EV_A = globals().get('AD_A', 'p7'); EV_B = EV_A; EV_LM = True; EV_AB = []
-_es = requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/eval_set.py', timeout=60).text
+_es = requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/eval_set.py', timeout=60).text
 exec(_es[:_es.index('if True:   # 셀에서 exec로 바로 돈다')])
 AD_K = globals().get('AD_K', [1, 3]); AD_SET = globals().get('AD_SET', [(3e-4, 0.01), (1e-3, 0.01), (1e-3, 0.1), (3e-3, 0.01)])
 AD_SET_LM = globals().get('AD_SET_LM', (1e-3, 0.01)); AD_STEPS = globals().get('AD_STEPS', 60); AD_TEST = globals().get('AD_TEST', 6)

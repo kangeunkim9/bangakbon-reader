@@ -10,7 +10,7 @@ import numpy as np, torch, torch.nn as nn
 from PIL import Image, ImageOps, ImageFilter
 from google.colab import drive; drive.mount('/content/drive')
 ROOT = '/content/drive/MyDrive/방각본_판독기'
-RAW = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/'
+RAW = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/'
 get = lambda f: requests.get(RAW + f, timeout=60).text
 
 # ---------------- 0) 7차의 공통 코드(모델·행 나누기)와 월봉긔 검수 정답 ----------------
@@ -73,7 +73,7 @@ print('경판 학습', len(KTR), '행 / 검증', len(KVA), '행', flush=True)
 # ---------------- 2) 판독기에서 고쳐 보낸 면 → 행 자료 ----------------
 INB = '/content/inbox_lines'; os.makedirs(INB, exist_ok=True); INTR = []; nf = 0
 # 검증 작품과 같은 판의 면은 뺀다(inbox_filter.py, 2026-12-15까지는 금향정기만 뺐음). 같은 면을 여러 번 보냈으면 마지막 것만 쓴다
-exec(requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/inbox_filter.py', timeout=60).text, globals())
+exec(requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/inbox_filter.py', timeout=60).text, globals())
 _last = {}; _skip = collections.Counter()
 for js in sorted(glob.glob(ROOT + '/7_보내준_면/**/*.json', recursive=True)):
     try: d = json.load(open(js, encoding='utf-8'))

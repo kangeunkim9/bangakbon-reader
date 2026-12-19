@@ -13,7 +13,7 @@
 import os, re, io, json, glob, time, collections, unicodedata, requests
 import numpy as np
 from PIL import Image, ImageDraw
-RAWG = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
+RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 ROOT = '/content/drive/MyDrive/방각본_판독기'
 nfc = lambda s: unicodedata.normalize('NFC', s)
 DG_TAG = globals().get('DG_TAG', 'p6'); DG_PAGES = globals().get('DG_PAGES', 12)

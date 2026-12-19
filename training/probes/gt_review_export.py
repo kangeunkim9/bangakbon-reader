@@ -6,7 +6,7 @@
 #   이미 뽑은 그림은 건너뛰고, 목록은 앞서 뽑은 것과 합친다. 고른 결과는 Colab 검토 창과 같은 '정답_검토_결과.json'에 쌓인다.
 import hashlib, requests
 GR_NOUI = True
-exec(requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/probes/gt_review.py', timeout=60).text)
+exec(requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/probes/gt_review.py', timeout=60).text)
 IMGD = VD + '/정답_검토_그림'; os.makedirs(IMGD, exist_ok=True)
 LST = VD + '/정답_검토_목록.json'
 OLD = {x['id']: x for x in (json.load(open(LST)) if os.path.exists(LST) else [])}

@@ -2,7 +2,7 @@
 
 한글 고소설의 면 사진이나 PDF를 넣으면 세로 행을 나누고 글자를 읽어 텍스트로 옮기는 판독기입니다. 경판본, 완판본, 필사본을 읽습니다. 글자 읽기는 기본으로 판독 서버(Modal)에서 하고, 이때 판독할 행 그림만 보내며 서버에는 저장하지 않습니다. 판독 위치를 '내 컴퓨터'로 고르면 모든 판독을 이용자 브라우저 안에서만 합니다.
 
-**바로 쓰기: https://kangeunkim9.github.io/bangakbon-reader/**
+**바로 쓰기: https://kangeunkim9.github.io/gososeol-reader/**
 
 만든 사람들: 성균관대학교 국어국문학과 고전소설 연구실(김강은, 류선희, 이신영)
 
@@ -24,7 +24,7 @@
 
 ## 빠른 시작
 
-1. [판독기](https://kangeunkim9.github.io/bangakbon-reader/)를 엽니다. 설치할 것은 없습니다(크롬·엣지 최신판 권장).
+1. [판독기](https://kangeunkim9.github.io/gososeol-reader/)를 엽니다. 설치할 것은 없습니다(크롬·엣지 최신판 권장).
 2. 판본을 고르고 PDF나 면 사진을 넣습니다. 처음 한 번은 판독 엔진(약 90~130MB)을 내려받고, 그 뒤로는 브라우저에 저장해 둔 것을 씁니다.
 3. 판독문과 띄어쓴 글을 고치고 저장합니다. 해 보기만 하려면 **예시 면으로 해 보기**를 누르세요.
 
@@ -90,7 +90,7 @@ flowchart TB
 | [training/README.md](training/README.md) | 모델 학습·성능 재기·언어 모델 만들기 코드(Colab) |
 | [NOTICE.md](NOTICE.md) | 학습 자료와 외부 모델의 출처, 이용 조건 |
 | [LICENSE](LICENSE) | 코드 이용 조건 |
-| [함께 고친 사람들](https://kangeunkim9.github.io/bangakbon-reader/contributors.html) | 고친 면을 보내 주신 분들 |
+| [함께 고친 사람들](https://kangeunkim9.github.io/gososeol-reader/contributors.html) | 고친 면을 보내 주신 분들 |
 
 ## 저장소 구성
 
@@ -118,7 +118,7 @@ docs/                   사용법과 화면 사진
 ## 함께하기
 
 - **고친 면 보내기**: 판독기에서 고친 면을 학습용으로 보내 주시면 다음 모델 학습에 쓰입니다([사용법 7장](docs/사용법.md#7-판독기를-함께-가르치기)).
-- **문제 알리기**: 판독기 오른쪽 위 '문제 알리기'로 보내 주세요(GitHub 계정 없이 됩니다). GitHub 계정이 있으면 [이슈](https://github.com/kangeunkim9/bangakbon-reader/issues/new?template=problem.yml)로 알려 주세요.
+- **문제 알리기**: 판독기 오른쪽 위 '문제 알리기'로 보내 주세요(GitHub 계정 없이 됩니다). GitHub 계정이 있으면 [이슈](https://github.com/kangeunkim9/gososeol-reader/issues/new?template=problem.yml)로 알려 주세요.
 - **코드 고치기**: 협업자로 등록된 분은 [AGENTS.md](AGENTS.md)의 확인 절차를 거쳐 main에 바로 올립니다. 그 밖의 분은 fork한 뒤 pull request를 보내 주세요.
 
 ## 자료와 권리

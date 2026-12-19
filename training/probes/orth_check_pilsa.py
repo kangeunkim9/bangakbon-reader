@@ -11,7 +11,7 @@
 import os, re, json, zipfile, collections, unicodedata, datetime, glob, sys, requests
 import numpy as np
 ROOT = '/content/drive/MyDrive/방각본_판독기'
-RAWG = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
+RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 nfc = lambda s: unicodedata.normalize('NFC', s); nfd = lambda s: unicodedata.normalize('NFD', s)
 fixt = lambda s: nfc(nfd(s).replace('ᅌ', 'ᄋ'))
 PAIRS = [('디', '지'), ('듕', '즁'), ('뎌', '져'), ('됴', '죠'), ('텬', '쳔'), ('내', 'ᄂᆡ'), ('대', 'ᄃᆡ'), ('하', 'ᄒᆞ'),

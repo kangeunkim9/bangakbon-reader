@@ -20,7 +20,7 @@ SV_INIT = '/content/drive/MyDrive/방각본_판독기/1_모델/svtrv2_model_' + 
 TAG0, TAG1 = globals().get('SV_BASE', 'p1'), SV_TAG
 SV_CMP = '/content/drive/MyDrive/방각본_판독기/1_모델/svtrv2_model_' + TAG0 + '.pt'
 import requests
-RAW = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/'
+RAW = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/'
 _src = requests.get(RAW + 'train_svtrv2.py', timeout=60).text
 exec(_src[:_src.index('\n# ---------------- 4) 학습')], globals())        # 1)~3): 자료, 모델(v2에서 출발), 전처리
 

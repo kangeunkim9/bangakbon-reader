@@ -2,7 +2,7 @@
 # 첫 면이 정답 앞머리에, 끝 면이 정답 끝에 닿고 면 순서대로 위치가 늘어나면 원문이 다 들어간 것으로 본다.
 # 쓰는 법: CC_NUMS=[37, 54]; CC_PAGES=8; exec(requests.get(RAW + 'training/cover_check.py').text)
 import requests
-RAWG = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
+RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 EV_A = EV_B = globals().get('CC_MODEL', 'p5'); EV_LM = False
 _s = requests.get(RAWG + 'training/eval_set.py', timeout=60).text
 exec(_s[:_s.index('def eval_work')])

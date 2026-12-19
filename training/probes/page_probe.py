@@ -10,7 +10,7 @@ import datetime, requests
 from PIL import Image, ImageDraw
 EV_A = globals().get('PP_A', 'p7'); EV_B = EV_A; EV_LM = True; EV_AB = []
 PP_WORKS = globals().get('PP_WORKS', [(6, '경판'), (149, '필사본')]); EV_GROUPS = sorted({g for _, g in PP_WORKS})
-_es = requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/eval_set.py', timeout=60).text
+_es = requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/eval_set.py', timeout=60).text
 exec(_es[:_es.index('if True:   # 셀에서 exec로 바로 돈다')])
 PP_PAGES = globals().get('PP_PAGES', 16); PP_SHOW = globals().get('PP_SHOW', 3)
 GE = EA['G']

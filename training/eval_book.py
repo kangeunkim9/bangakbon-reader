@@ -11,7 +11,7 @@
 # 채점은 한글 글자(옛한글 포함)만 남겨 책 전체를 한 줄로 이어 맞춘다(면 나눔·띄어쓰기·부호·한자·반복 부호는 빼고 셈).
 # 정답에 면 표시(<pb>)가 있으면 '면 맞춰 채점'도 한다: 판독 면을 정답 면에 짝지어, 정답에 있는 면끼리 정답 순서로 맞춘다.
 import os, sys, re, json, time, glob, collections, unicodedata, traceback, requests
-RAWG = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
+RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 ROOT = '/content/drive/MyDrive/방각본_판독기'
 nfc = lambda s: unicodedata.normalize('NFC', s)
 natkey = lambda s: [int(x) if x.isdigit() else x for x in re.split(r'(\d+)', nfc(s))]

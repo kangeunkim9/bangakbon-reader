@@ -8,9 +8,9 @@
 # 결과: 작품별 오류율(그대로 / 표기만 / 모든 짝), 반영해서 고친 자리와 새로 틀린 자리, 자주 쓴 짝. '기록/표기_반영_시험_<모델>_<시각>.json'. 정답 문장은 남기지 않는다.
 import datetime, requests
 EV_A = globals().get('OA_A', 'p11'); EV_B = EV_A; EV_LM = True; EV_AB = []; EV_GROUPS = ['필사본']
-_es = requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/eval_set.py', timeout=60).text
+_es = requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/eval_set.py', timeout=60).text
 exec(_es[:_es.index('if True:   # 셀에서 exec로 바로 돈다')])
-_oe = requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/probes/ocr_errors.py', timeout=60).text
+_oe = requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/probes/ocr_errors.py', timeout=60).text
 exec(_oe[_oe.index('def parts('):_oe.index('RES = {}')])   # parts, modern, run_reads, diff_ops
 GE = EA['G']; AB = SITE_AB['필사본']
 OA_PAGES = globals().get('OA_PAGES', 12); OA_MIN = globals().get('OA_MIN', 2); OA_RATIO = globals().get('OA_RATIO', 0.6)

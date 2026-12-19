@@ -2,7 +2,7 @@
 # export_svtrv2_p1.py와 같은 일을 모델 이름만 바꿔서 한다. 결과: 1_모델/web_svtrv2_<TAG>/model_vsvtr<TAG>_N.wasm
 import os, requests
 TAG = globals().get('SV_TAG', 'p4')
-RAWG = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
+RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 src = requests.get(RAWG + 'training/eval_lm_svtrv2.py', timeout=60).text
 src = src.replace("from google.colab import drive; drive.mount('/content/drive')", "pass")
 src = src.replace("/result_lm_svtrv2.json'", f"/result_lm_svtrv2_{TAG}.json'").replace("/web_svtrv2'", f"/web_svtrv2_{TAG}'")

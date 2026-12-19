@@ -16,7 +16,7 @@ ROOT = os.environ.get('BANGAKBON_ROOT', '/content/drive/MyDrive/방각본_판독
 INBOX = ROOT + '/7_보내준_면'
 OD_NAME = globals().get('OD_NAME', 'bangakbon_corrections_v1')
 OUT = ROOT + '/9_공개자료/' + OD_NAME
-RAWT = globals().get('RAW', 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/')
+RAWT = globals().get('RAW', 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/')
 exec(requests.get(RAWT + 'training/inbox_filter.py').text)   # why_excluded(), VAL_CNTS
 nfc = lambda s: unicodedata.normalize('NFC', str(s or ''))
 
@@ -87,7 +87,7 @@ print('작품', len({nfc(d.get('src')) for d in pages}), '종')
 n_works = len({nfc(d.get('src')) for d in pages})
 readme = f"""# 한글 고소설 자동 판독기 고쳐 보낸 면 자료집 (Corrected Pages from the Korean Old Novel Reader)
 
-한글 고소설 자동 판독기(https://kangeunkim9.github.io/bangakbon-reader/)가 읽은 판독문을
+한글 고소설 자동 판독기(https://kangeunkim9.github.io/gososeol-reader/)가 읽은 판독문을
 연구자가 원문 사진과 대조해 고친 결과입니다. 면 사진, 판독기가 처음 읽은 글, 사람이 고친 글을
 행 단위로 짝지어 담았습니다.
 

@@ -16,7 +16,7 @@ from scipy.signal import find_peaks
 
 ROOT = os.environ.get('BANGAKBON_ROOT', '/content/drive/MyDrive/방각본_판독기')
 IN, OUT = ROOT + '/5_판독할_PDF', ROOT + '/6_판독결과'
-REPO = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
+REPO = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 UA = {'User-Agent': 'KoreanWoodblockOCR/0.1 (https://kangeunkim9.github.io; academic research) python-requests'}
 H, MAXW = 64, 1600
 nfc = lambda s: unicodedata.normalize('NFC', s)

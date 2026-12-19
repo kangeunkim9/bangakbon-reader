@@ -13,4 +13,4 @@ for w in sorted(glob.glob(BW + '/*')):
     if has: nums.append(int(m.group(1)))
 nums.sort(); print('원문이 있는 작품', len(nums), nums, flush=True)
 CC_NUMS = nums; CC_PAGES = globals().get('CC_PAGES', 8)
-exec(requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/cover_check.py', timeout=60).text)
+exec(requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/cover_check.py', timeout=60).text)

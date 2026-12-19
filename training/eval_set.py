@@ -17,7 +17,7 @@
 #   이때 보정 세기는 사이트와 같이 묶음마다 다르게(경판 0.3·1.0, 완판 0.1·0.3, 필사본 0.2·0.6) 쓴다.
 import os, re, json, time, glob, collections, unicodedata, requests
 import numpy as np
-RAWG = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
+RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 ROOT = '/content/drive/MyDrive/방각본_판독기'
 nfc = lambda s: unicodedata.normalize('NFC', s)
 EV_A = globals().get('EV_A', 'p4'); EV_B = globals().get('EV_B', 'p5'); EV_PAGES = globals().get('EV_PAGES', 12); EV_LM = globals().get('EV_LM', True)

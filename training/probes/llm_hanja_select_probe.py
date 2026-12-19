@@ -83,7 +83,7 @@ if LS_MODE == 'pick':
     SYS += (' 사용자가 본문과 함께 사전 후보 목록(표기: 한자1/한자2/…)을 준다. 병기는 이 목록에 있는 표기에만, 목록에 있는 한자 가운데서만 고른다. '
             '목록에 없는 한자를 쓰지 않는다. 문맥에 맞는 한자가 목록에 없거나 기준상 달 말이 아니면 달지 않는다. '
             '이 결과는 사람이 검토할 후보로 쓰이니 기준에 맞을 가능성이 있으면 단다.')
-    _W = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
+    _W = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
     _D = requests.get(_W + 'web/hj_dict.json', timeout=120).json(); _SYD = requests.get(_W + 'web/hj_sy.json', timeout=300).json()
     _src = requests.get(_W + 'training/hj_dict_sy.py', timeout=60).text
     exec(_src[_src.index('L_D, L_T'):_src.index('\nHZ =')], globals()); sykey = key   # 옛 표기 → 현대 음 열쇠
@@ -158,7 +158,7 @@ print('잴 모델', [m for m, _ in MODELS], flush=True)
 if not MODELS: raise SystemExit('Colab 보안 비밀에 DEEPSEEK_KEY·ANTHROPIC_KEY·GEMINI_KEY 가운데 하나 이상을 넣고 이 노트북에 접근을 허용해 주세요.')
 
 # 한자 음 검사용 글자 뜻풀이(사이트 파일): 한자 → '뜻 음'
-HUN = requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/web/hj_hun.json', timeout=60).json()
+HUN = requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/web/hj_hun.json', timeout=60).json()
 INI = {}
 for k, cs in (('ㅇ', 'ᄋᄂᄅ'), ('ㅈ', 'ᄌᄃᄍ'), ('ㅊ', 'ᄎᄐ'), ('ㄱ', 'ᄀᄁ'), ('ㅅ', 'ᄉᄊ'), ('ㅂ', 'ᄇᄈ')):
     for c in cs: INI[c] = k

@@ -10,7 +10,7 @@ if not os.path.isdir('/content/openocr'):
     subprocess.run(['git', '-C', '/content/openocr', 'checkout', '-q', '1ccfc6ee6161f7133b192e16af3a9265273997ba'], check=True)
 sys.path.insert(0, '/content/openocr')
 import requests
-RAW = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/'
+RAW = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/'
 src10 = requests.get(RAW + 'train_v10.py', timeout=60).text
 exec(src10[:src10.index('# ---------------- 4)')], globals())     # 10차와 같은 학습 자료
 exec(src10[src10.index('# ---------------- 4)'):src10.index('def prep9')], globals())   # lowres

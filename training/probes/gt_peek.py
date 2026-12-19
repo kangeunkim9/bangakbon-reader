@@ -2,7 +2,7 @@
 # 쓰는 법: exec(requests.get(RAW + 'training/probes/gt_peek.py').text)
 # 가장 최근 '기록/정답_반영_*.json'에서 고른다. 고치기 전 원본(백업)이 있으면 원본을 읽는다. 정답 글은 화면에만 찍고 저장하지 않는다.
 import requests
-_src = requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/probes/gt_apply.py').text
+_src = requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/probes/gt_apply.py').text
 exec(_src[:_src.index('R = json.load')])
 LOG = ROOT + '/기록/' + sorted(f for f in os.listdir(ROOT + '/기록') if nfc(f).startswith('정답_반영_') and f.endswith('.json'))[-1]   # 드라이브 이름이 NFD일 수 있어 glob 대신
 J = json.load(open(LOG))

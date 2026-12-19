@@ -6,7 +6,7 @@
 import datetime, requests
 EV_A = globals().get('FG_A', 'p11'); EV_B = EV_A; EV_LM = True; EV_AB = []; EV_GROUPS = ['필사본']
 EV_PAGES = globals().get('FG_PAGES', 11)
-_es = requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/eval_set.py', timeout=60).text
+_es = requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/eval_set.py', timeout=60).text
 exec(_es[:_es.index('if True:   # 셀에서 exec로 바로 돈다')])
 CNT = {'더한 행': 0}
 _fg = B['fill_gaps']

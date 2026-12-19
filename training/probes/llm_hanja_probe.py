@@ -15,7 +15,7 @@
 import os, re, json, gzip, random, time, datetime, unicodedata, collections, difflib, requests, concurrent.futures as cf
 from google.colab import userdata
 ROOT = globals().get('LH_ROOT', '/content/drive/MyDrive/방각본_판독기'); DATA = ROOT + '/4_말뭉치_비공개/byt5_hanja'; LOGD = ROOT + '/기록'
-RAWT = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/'
+RAWT = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/'
 LH_N = globals().get('LH_N', 0); LH_W = globals().get('LH_W', 8); LH_CH = globals().get('LH_CH', 700)
 _s = requests.get(RAWT + 'train_byt5_hanja.py', timeout=60).text
 exec(_s[_s.index('# ── 음절 나누기'):_s.index('\ndef decide_comb')], globals())   # units, words_of, build_dict, dict_spans 등(토치 없이)

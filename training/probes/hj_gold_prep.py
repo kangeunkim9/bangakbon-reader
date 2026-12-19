@@ -58,7 +58,7 @@ for i, p in enumerate(parts, 1):
     print(f'작업_{i}: {p[0][0]}~{p[-1][0]} 면 {len(p)}개, {sum(n_(" ".join(v)) for _, v in p)}자')
 GUIDE = """유이양문록 권11 한자 병기 정답 만들기 (새 기준, 2026-12-18)
 
-1. 판독기 한자 병기 창을 엽니다: https://kangeunkim9.github.io/bangakbon-reader/hanja.html
+1. 판독기 한자 병기 창을 엽니다: https://kangeunkim9.github.io/gososeol-reader/hanja.html
 2. '작업_n.txt'의 글을 모두 복사해 '글 넣기' 칸에 붙여 넣고, '판독기 사전으로만 달기'를 고릅니다.
    (이 작품은 시험용이라 LLM으로 보내지 않습니다.)
 3. 미리 달린 것(초록)과 후보(파란 점선)를 하나하나 보고 아래 기준대로 켜고 끕니다. 사전이 못 잡은 말은

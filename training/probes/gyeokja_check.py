@@ -5,7 +5,7 @@
 # 결과는 화면에만 찍는다(정답 문장은 앞뒤 몇 글자만).
 import os, re, json, glob, collections, unicodedata, requests
 ROOT = '/content/drive/MyDrive/방각본_판독기'
-RAWG = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
+RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 nfc = lambda s: unicodedata.normalize('NFC', s)
 _s = requests.get(RAWG + 'training/build_lm_pilsa.py', timeout=60).text
 _s = _s[:_s.index("print('책', len(books)")]

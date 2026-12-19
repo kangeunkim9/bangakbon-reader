@@ -15,14 +15,14 @@
 #   !pip -q install "pykospacing[v2] @ git+https://github.com/haven-jeon/PyKoSpacing.git" onnxruntime
 #   from google.colab import drive; drive.mount('/content/drive')
 #   import requests; SPC_RUN = ['site', 'v2', 'v2_mod', 'byt5']        # v1ft는 TensorFlow가 있어야 함
-#   exec(requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/probes/spacing_compare.py').text)
+#   exec(requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/probes/spacing_compare.py').text)
 # 결과: 기록/띄어쓰기_비교_<날짜시각>.json
 import os, re, gzip, json, time, random, difflib, unicodedata, glob, io
 import numpy as np, requests
 
 ROOT = globals().get('ROOT', '/content/drive/MyDrive/방각본_판독기')
 SPD = ROOT + '/4_말뭉치_비공개/띄어쓰기/'
-RAWG = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
+RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 SPC_RUN = globals().get('SPC_RUN', ['site', 'v2', 'v2_mod', 'byt5'])
 SPC_NOISE = globals().get('SPC_NOISE', [0, 0.05, 0.10])
 BYT5_BASE = globals().get('BYT5_BASE', ROOT + '/1_모델/byt5_oldkor/model')

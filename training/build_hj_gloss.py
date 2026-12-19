@@ -9,7 +9,7 @@ KEY = userdata.get('OPENDICT_KEY')
 ROOT = '/content/drive/MyDrive/방각본_판독기'
 OUT = ROOT + '/기록/hj_gloss_raw.json'
 GL_TEST = globals().get('GL_TEST', True); GL_WORKERS = globals().get('GL_WORKERS', 6)
-D = requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/web/hj_dict.json', timeout=60).json()
+D = requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/web/hj_dict.json', timeout=60).json()
 W = set(D['a'].values())
 for v in D['c'].values(): W.update(v)
 W = sorted(w for w in W if 2 <= len(w) <= 12)

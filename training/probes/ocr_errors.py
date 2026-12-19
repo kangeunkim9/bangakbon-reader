@@ -9,7 +9,7 @@
 # 결과: '기록/판독_오류분석_<시각>.json'. 정답 문장은 남기지 않고 글자 짝과 개수만 남긴다.
 import datetime, requests
 EV_A = globals().get('OE_A', 'p7'); EV_B = EV_A; EV_LM = True; EV_AB = []; EV_GROUPS = globals().get('OE_GROUPS', ['경판', '완판', '필사본'])
-_es = requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/eval_set.py', timeout=60).text
+_es = requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/eval_set.py', timeout=60).text
 exec(_es[:_es.index('if True:   # 셀에서 exec로 바로 돈다')])
 CF_PAGES = globals().get('OE_PAGES', 8); CF_TOP = globals().get('OE_TOP', 30)
 GE = EA['G']

@@ -5,7 +5,7 @@
 #
 # 쓰는 법
 #   !pip -q install transformers==4.46.3
-#   !wget -q -O pretrain_byt5_oldkor.py https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/pretrain_byt5_oldkor.py
+#   !wget -q -O pretrain_byt5_oldkor.py https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/pretrain_byt5_oldkor.py
 #   !python pretrain_byt5_oldkor.py                  # 말뭉치를 처음부터 끝까지 한 번(EPOCHS=1)
 #   시간만 재 보려면 !STEPS=100 python pretrain_byt5_oldkor.py
 #   런타임이 끊기면 같은 명령을 다시 실행하면 저장된 걸음부터 이어 감(1_모델/byt5_oldkor/ckpt.pt)

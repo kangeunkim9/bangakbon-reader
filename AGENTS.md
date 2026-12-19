@@ -1,7 +1,8 @@
 # 한글 고소설 자동 판독기 작업 안내 (AI 코딩 도구·협업자용)
 
 이 저장소는 성균관대학교 국어국문학과 고전소설 연구실의 한글 고소설 자동 판독기입니다.
-사이트: https://kangeunkim9.github.io/bangakbon-reader/ (main에 올라가면 GitHub Actions가 몇 분 안에 자동 배포)
+사이트: https://kangeunkim9.github.io/gososeol-reader/ (main에 올라가면 GitHub Actions가 몇 분 안에 자동 배포)
+저장소는 2026-12-20에 `bangakbon-reader`에서 `gososeol-reader`로 이름을 바꿨다. 판독 서버(Modal 앱 이름 `bangakbon-reader`, 서버 주소)와 브라우저 저장소 열쇠(`bangakbon-reader:…`), 드라이브 폴더 `방각본_판독기`는 일부러 예전 이름 그대로 둔다(바꾸면 서버를 다시 올려야 하고 이용자가 저장해 둔 작업이 사라진다).
 글자 읽기와 필사본 행 찾기는 기본으로 판독 서버(Modal, `server/modal_app.py`)에서 하고, 판독할 행 그림(필사본은 800×800 흑백 면 그림도)만 보내며 저장하지 않습니다. 행 나누기·보정·띄어쓰기는 브라우저가 합니다. 이용자가 '내 컴퓨터'를 고르거나 서버가 응답하지 않으면 모두 브라우저 안에서 읽습니다. 올린 파일 자체는 어디에도 보내지 않습니다.
 
 ## 고칠 곳

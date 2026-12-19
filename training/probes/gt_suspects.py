@@ -10,7 +10,7 @@
 #   '확인' 칸에 정답 틀림 / 판독 틀림 / 모르겠음을 적고, 정답 파일을 고친 뒤 '고침' 칸에 표시하면 된다.
 import datetime, requests
 EV_A = globals().get('GS_A', 'p7'); EV_B = EV_A; EV_LM = True; EV_AB = []; EV_GROUPS = globals().get('GS_GROUPS', ['경판', '완판', '필사본'])
-_es = requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/eval_set.py', timeout=60).text
+_es = requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/eval_set.py', timeout=60).text
 exec(_es[:_es.index('if True:   # 셀에서 exec로 바로 돈다')])
 GS_PAGES = globals().get('GS_PAGES', 0); GS_ONLY = globals().get('GS_ONLY', None); GS_SKIP = globals().get('GS_SKIP', [43])
 GS_CONF = globals().get('GS_CONF', 0.97)   # 글자 의심으로 올릴 행 확신도 문턱

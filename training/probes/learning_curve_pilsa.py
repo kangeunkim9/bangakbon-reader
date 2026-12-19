@@ -10,7 +10,7 @@
 #   중간에 끊기면 같은 셀을 다시 돌린다. 끝난 몫은 건너뛰고, 하던 몫은 에폭 단위로 이어서 배운다.
 # 결과: '기록/학습곡선_필사본.json' (몫마다 책 수·행 수·검증 필사본 오류율, 작품별 오류율)
 import os, json, math, random, requests, gc
-RAW = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/'
+RAW = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/'
 LC_FRACS = globals().get('LC_FRACS', [0.25, 0.5, 1.0]); LC_EP = globals().get('LC_EP', 3); LC_NPS = globals().get('LC_NPS', 60000)
 LC_BOOKS = globals().get('LC_BOOKS', False); LC_NAH = globals().get('LC_NAH', 25000); LC_NKP = globals().get('LC_NKP', 10**9); LC_REP_BOOK = globals().get('LC_REP_BOOK', 3)
 #   빨리 돌리려면(그래픽 카드가 느릴 때): LC_NAH(AI허브 목판본 행), LC_NKP(경판 행), LC_REP_BOOK(원문+정답 작품 되풀이)을 줄인다. 세 몫에 똑같이 적용된다.

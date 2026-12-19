@@ -7,7 +7,7 @@ import sys, types, os, json, random, collections, re, gzip, unicodedata, request
 _g = types.ModuleType('google'); _c = types.ModuleType('google.colab'); _d = types.ModuleType('google.colab.drive')
 _d.mount = lambda *a, **k: None; _c.drive = _d; _g.colab = _c
 sys.modules.update({'google': _g, 'google.colab': _c, 'google.colab.drive': _d})   # 터미널에서는 드라이브가 이미 연결돼 있다
-RAW = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/'
+RAW = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/'
 src = requests.get(RAW + 'train_svtrv2_pilsa.py', timeout=60).text
 G = {'__name__': 'evalg', 'SV_EP': 6}
 exec(src[:src.index('\n# ---------------- 4) 학습 (')], G)        # 자료와 v2 모델, 정답 점검 결과(저장된 것)까지

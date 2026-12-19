@@ -1,12 +1,12 @@
 # 서버 판독을 올리고(deploy) 시간을 재 본다(Colab 셀에서). 처음 한 번은 `modal token new`로 계정 승인이 되어 있어야 한다.
-#   exec(__import__('requests').get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/server/try_server.py').text)
+#   exec(__import__('requests').get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/server/try_server.py').text)
 # 고를 것(셀에서 먼저 정하면 바뀜): TS_GPU='cpu' 또는 'T4', TS_DEPLOY=True/False, TS_REV='main'(올릴 코드의 커밋)
 import os, subprocess, time, base64, requests, numpy as np
 g = globals()
 GPU, DEPLOY, REV = g.get('TS_GPU', 'cpu'), g.get('TS_DEPLOY', True), g.get('TS_REV', 'main')
 U = 'https://kangeunkim9--bangakbon-reader-reader-web.us-east.modal.run'
 if DEPLOY:
-    subprocess.run(f'curl -sL -o modal_app.py https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/{REV}/server/modal_app.py', shell=True)
+    subprocess.run(f'curl -sL -o modal_app.py https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/{REV}/server/modal_app.py', shell=True)
     r = subprocess.run(['modal', 'deploy', 'modal_app.py'], capture_output=True, text=True, env={**os.environ, 'COLUMNS': '200', 'TERM': 'dumb', 'BK_GPU': GPU})
     print('\n'.join((r.stdout + r.stderr).splitlines()[-6:]))
 for k in range(2):

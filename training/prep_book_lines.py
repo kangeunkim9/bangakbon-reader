@@ -16,7 +16,7 @@
 #   PB_REDO=True면 저장된 작품도 다시 만든다(PB_SINCE=유닉스 시각을 주면 그 뒤에 만든 묶음은 그대로 두고 이어서 한다). PB_ONLY='필사본|판종미상'처럼 주면 이름이 맞는 작품만 (다시) 만든다(합치기는 모두).
 # 정답 문장은 이 저장소에 올리지 않는다(드라이브에만 둔다).
 import os, sys, re, io, json, glob, time, zipfile, shutil, unicodedata, requests
-RAWG = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
+RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 ROOT = '/content/drive/MyDrive/방각본_판독기'
 nfc = lambda s: unicodedata.normalize('NFC', s)
 TAG = globals().get('PB_TAG', 'p5'); MAXPAGES = globals().get('PB_MAXPAGES', 160); REDO = globals().get('PB_REDO', False)

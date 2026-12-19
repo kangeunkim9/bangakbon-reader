@@ -1,7 +1,7 @@
 #@title ㉕ AI허브 필사본 전체(학습 TS_2 21GB + 검증 VS_2) → 행 단위 학습 자료 aihub_pilsa_lines_all.zip
 # 드라이브의 tar를 /content로 복사하지 않고 바로 풀어 디스크를 아낀다. 조각(.part)은 합치면서 지운다.
 import os, glob, tarfile, shutil, collections, requests
-src = requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/prep_aihub.py', timeout=60).text
+src = requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/prep_aihub.py', timeout=60).text
 G_ = {'__name__': 'prep'}; exec(src, G_)
 from google.colab import drive; drive.mount('/content/drive')
 R = '/content/drive/MyDrive/방각본_판독기'

@@ -11,12 +11,12 @@
 # 결과: 4_말뭉치_비공개/띄어쓰기/sp_inbox_train.txt.gz, sp_inbox_test.txt.gz(저장소에 넣지 않음),
 #       기록/보낸면_띄어쓰기_<날짜시각>.json
 # 쓰는 법: from google.colab import drive; drive.mount('/content/drive')
-#          import requests; exec(requests.get('https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/training/probes/inbox_spacing.py').text)
+#          import requests; exec(requests.get('https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/training/probes/inbox_spacing.py').text)
 import os, re, glob, gzip, json, time, zlib, difflib, unicodedata, collections
 import numpy as np, requests
 
 ROOT = globals().get('ROOT', '/content/drive/MyDrive/방각본_판독기')
-RAWG = 'https://raw.githubusercontent.com/kangeunkim9/bangakbon-reader/main/'
+RAWG = 'https://raw.githubusercontent.com/kangeunkim9/gososeol-reader/main/'
 SPD = ROOT + '/4_말뭉치_비공개/띄어쓰기/'
 TEST_SHARE = globals().get('TEST_SHARE', 0.2)
 exec(requests.get(RAWG + 'training/inbox_filter.py', timeout=60).text)   # why_excluded

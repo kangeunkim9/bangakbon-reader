@@ -150,6 +150,7 @@ for nm, fn in MODELS:
         if a: cache[ch] = a
     json.dump(cache, open(cpath, 'w', encoding='utf-8'), ensure_ascii=False)
     # 조각 답을 원문 조각에 맞춰(글자를 조금 바꾼 답도 difflib로 맞춤) 파일의 한글 글자 자리로 옮긴다
+    tot = collections.Counter(); bylen = collections.defaultdict(collections.Counter); wrong = []; extra = collections.Counter(); miss = collections.Counter()
     bad = 0; SYS_SP = collections.defaultdict(dict); SYS_FM = collections.defaultdict(dict); off = collections.Counter(); covered = collections.Counter()
     for (di, ch), a in zip(TEST, answers):
         cg = [g for g in G0.findall(ch) if isH(g)]

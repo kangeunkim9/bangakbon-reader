@@ -149,6 +149,12 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 #magBtn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .facs .lens{position:absolute;width:240px;height:240px;border:2px solid var(--accent);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.28);background-repeat:no-repeat;background-color:var(--surface);pointer-events:none;z-index:6}
 .facs .lens small{position:absolute;right:4px;bottom:3px;font:600 11px/1.4 var(--f-ui);color:var(--ink);background:var(--surface);padding:0 5px;border-radius:4px;opacity:.85}
+/* 원문 사진 크게·작게: 키우면 사진 칸 안에서 위아래·좌우로 움직여 본다 */
+.zoomCtl{display:inline-flex} .zoomCtl button{min-width:34px;padding-inline:8px} .zoomCtl button+button{margin-left:-1px}
+.zoomCtl button:first-child{border-radius:8px 0 0 8px} .zoomCtl button:last-child{border-radius:0 8px 8px 0} .zoomCtl button:nth-child(2){border-radius:0;font-variant-numeric:tabular-nums;min-width:58px}
+.facs.zoomed{overflow:auto;max-height:calc(100vh - 110px - var(--stepH,0px));overscroll-behavior:contain}
+.facs.zoomed .stage{max-width:none!important;margin:0}
+.facs.zoomed img{max-width:none!important;max-height:none!important}
 /* 판독문을 아래로 내려도 판본 사진이 화면에 남도록: 넓은 화면에서는 사진 쪽 판을 붙여 두고 화면 높이에 맞춘다 */
 @media (min-width:821px){
   .bench>.panel:first-child{position:sticky;top:12px}
@@ -387,7 +393,7 @@ textarea.copybox{width:100%;height:120px;font:.85rem var(--f-old);border:1px sol
 
   <section class="bench" id="bench">
     <div class="panel">
-      <div class="ph"><h2 id="facsTitle">판본</h2><span class="sp"></span><small id="boxHint">틀을 누르면 그 행으로 가요</small><button type="button" id="boxBtn" aria-pressed="true" title="행을 어떻게 나눴는지 보여 주는 구분선을 켜고 끕니다">행 구분선 숨기기</button><button type="button" id="magBtn" aria-pressed="false" title="원문 사진 위에 마우스를 올리면(폰은 손가락으로 누른 채 움직이면) 그 자리를 크게 보여 줘요. 휠을 돌리면 배율이 바뀌어요">돋보기</button></div>
+      <div class="ph"><h2 id="facsTitle">판본</h2><span class="sp"></span><small id="boxHint">틀을 누르면 그 행으로 가요</small><button type="button" id="boxBtn" aria-pressed="true" title="행을 어떻게 나눴는지 보여 주는 구분선을 켜고 끕니다">행 구분선 숨기기</button><button type="button" id="magBtn" aria-pressed="false" title="원문 사진 위에 마우스를 올리면(폰은 손가락으로 누른 채 움직이면) 그 자리를 크게 보여 줘요. 휠을 돌리면 배율이 바뀌어요">돋보기</button><span class="zoomCtl" role="group" aria-label="원문 사진 크기"><button type="button" id="zoomOut" title="원문 사진 작게" aria-label="원문 사진 작게">−</button><button type="button" id="zoomFit" title="화면에 맞추기"><span id="zoomPct">맞춤</span></button><button type="button" id="zoomIn" title="원문 사진 크게(Ctrl+휠로도 돼요)" aria-label="원문 사진 크게">+</button></span></div>
       <div class="facs" id="facs"></div>
       <div class="ctxPages" id="ctxPages" hidden aria-label="앞뒤 면"></div>
     </div>
@@ -1185,6 +1191,18 @@ const SAMPLE = {"name": "뉴효공션ᄒᆡᆼ녹 권3", "title": "뉴효공션�
 const $ = (id)=>document.getElementById(id);
 const state = { name:'', fileKey:'', file:null, pages:[], cur:0, running:false, stop:false, vert:false, eng:null, engs:{}, lmReady:null, kind:'bang', showBox:true };
 // 행 상자 켜고 끄기: 행을 어떻게 나눴는지 사진 위에 상자로 보여 준다. 끄면 사진만 깨끗이 본다
+// 원문 사진 크게·작게(맞춤=화면에 맞춘 크기의 100%). 키운 동안은 사진 칸 안에서 스크롤해 본다
+const ZSTEPS=[0.5,0.75,1,1.25,1.5,2,2.5,3,4]; let ZOOM=1;
+function applyZoom(keep){ const facs=$('facs'), img=facs.querySelector('.stage img'); $('zoomPct').textContent = ZOOM===1 ? '맞춤' : Math.round(ZOOM*100)+'%'; if (!img) return;
+  const cx=facs.scrollWidth ? (facs.scrollLeft+facs.clientWidth/2)/facs.scrollWidth : .5, cy=facs.scrollHeight ? (facs.scrollTop+facs.clientHeight/2)/facs.scrollHeight : .5;
+  facs.classList.remove('zoomed'); img.style.width='';   // 맞춘 크기를 새로 잰다(창 크기가 바뀌었을 수 있어서)
+  if (ZOOM===1) return;
+  const fit=img.getBoundingClientRect().width; facs.classList.add('zoomed'); img.style.width=Math.round(fit*ZOOM)+'px';
+  if (keep){ facs.scrollLeft=cx*facs.scrollWidth-facs.clientWidth/2; facs.scrollTop=cy*facs.scrollHeight-facs.clientHeight/2; } }
+function zoomBy(d){ let i=ZSTEPS.indexOf(ZOOM); if (i<0) i=2; i=Math.max(0, Math.min(ZSTEPS.length-1, i+d)); if (ZSTEPS[i]===ZOOM) return; ZOOM=ZSTEPS[i]; applyZoom(true); }
+$('zoomIn').onclick=()=>{ zoomBy(1); gc('원문크게'); }; $('zoomOut').onclick=()=>zoomBy(-1); $('zoomFit').onclick=()=>{ ZOOM=1; applyZoom(); };
+$('facs').addEventListener('wheel', e=>{ if (!(e.ctrlKey||e.metaKey) || MAG) return; e.preventDefault(); zoomBy(e.deltaY<0?1:-1); }, {passive:false});
+addEventListener('resize', ()=>{ if (ZOOM!==1) applyZoom(true); });
 // 돋보기: 켜면 원문 사진 위의 마우스(폰은 손가락) 자리를 크게 보여 준다. 사진만 키우고 행 틀은 그리지 않는다
 let MAG=0, magLast=null;
 function magHide(){ const L=$('facs').querySelector('.lens'); if (L) L.hidden=true; }
@@ -1942,6 +1960,7 @@ function renderCurrent(partial){
       return `<rect class="c${k%2}" data-k="${k}" x="${a}" y="${y0}" width="${c-a}" height="${y1-y0}"/><text x="${(a+c)/2}" y="${Math.max(24,y0-10)}">${k+1}</text>`; }).join('');
     facs.innerHTML=`<div class="stage"><img src="${P.url}" alt="${esc(label)} 사진" width="${P.W}" height="${P.H}"><svg viewBox="0 0 ${P.W} ${P.H}" preserveAspectRatio="none" role="img" aria-label="행 나눈 틀 ${P.cols.length}개">${rects}</svg></div>`;
     facs.querySelectorAll('rect').forEach(r=>r.addEventListener('click',()=>{ select(lineOfCol(state.pages[state.cur], +r.dataset.k), true); }));
+    if (ZOOM!==1) applyZoom();
   }
   if (partial && state.cmp && body.dataset.no==plab(P)) return;
   if (partial && body.querySelector('ol') && body.dataset.no==plab(P)){
@@ -2334,6 +2353,9 @@ setupKbd(); $('imeOn').addEventListener('change',e=>imeToggle(e.target.checked))
 function select(k, scroll){
   active=k;
   const ck=colOf(state.pages[state.cur], k); document.querySelectorAll('.facs rect').forEach(r=>r.classList.toggle('on', +r.dataset.k===ck));
+  if (ZOOM>1){ const r=document.querySelector('.facs rect.on'), f=$('facs'); if (r){ const a=r.getBoundingClientRect(), b=f.getBoundingClientRect();   // 키운 사진에서는 고른 행이 보이게 옮긴다
+    if (a.left<b.left || a.right>b.right) f.scrollLeft+=a.left-b.left-(f.clientWidth-a.width)/2;
+    if (a.top>b.bottom-40 || a.bottom<b.top+40) f.scrollTop+=a.top-b.top-20; } }
   document.querySelectorAll('.lines li').forEach(li=>li.classList.toggle('on', +li.dataset.k===k));
   if (scroll){ const li=document.querySelector(`.lines li[data-k="${k}"]`); if (li){ li.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'}); const t=li.querySelector('.tx'); if (IME.on) focusLine(t); else t.focus({preventScroll:true}); } }
 }

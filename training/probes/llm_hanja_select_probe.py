@@ -133,7 +133,7 @@ def sound_ok(form, hz):
         if rd and ini(g) != ini(rd[-1]): return False
     return True
 
-TEST = [(di, ch) for di, d in enumerate(TESTD) for ch in cut(d['plain'])]
+TEST = [(di, ch) for di, d in enumerate(TESTD) for ch in cut(d['plain']) if ch.strip()]   # 빈 줄만 있는 조각은 빼기(Claude가 받지 않음)
 if LS_N: TEST = TEST[:LS_N]
 print('시험 조각', len(TEST), '글자', sum(len(c) for _, c in TEST), flush=True)
 nospace = lambda s: re.sub(r'\s', '', s)
